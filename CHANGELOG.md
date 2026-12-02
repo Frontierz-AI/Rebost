@@ -10,6 +10,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - macOS: Rebost now needs macOS 13.3 Ventura or later. Its window is drawn with the WebKit that comes with macOS, and the first version to include one that can draw it by default is 13.3. On older versions the window stayed blank; now macOS says Rebost needs a newer macOS instead of opening it.
+- Updated the AI engine to llama.cpp 1.1.0 (build b12774), including Windows PCs with NVIDIA graphics, which download newly signed CUDA packages. Answers, citations and saving documents were checked with a real AI on a Mac.
 - Updated Tauri 2.13, the document reader (Xberg 1.5.5), Vite 8.4, marked 18.4, pnpm 12.25.1, and current frontend and Rust packages. On Linux this moves to the current GTK and WebKitGTK Rust bindings.
 
 ## [1.3.0] - 2026-11-26
