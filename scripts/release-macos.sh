@@ -29,8 +29,9 @@ set +a
 : "${APPLE_TEAM_ID:?Set APPLE_TEAM_ID in .env.signing}"
 : "${TAURI_SIGNING_PRIVATE_KEY:?Set TAURI_SIGNING_PRIVATE_KEY in .env.signing (in-app updater)}"
 
-# xberg/tesseract uses C++ filesystem (macOS 10.15+). Tauri's Intel default is older.
-export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-11.0}"
+# Matches bundle.macOS.minimumSystemVersion: the UI needs the WebKit of Safari 16.4,
+# which macOS 13.3 is the first to ship by default.
+export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-13.3}"
 
 UPDATER_CONFIG="$(mktemp)"
 cleanup() { rm -f "$UPDATER_CONFIG"; }
