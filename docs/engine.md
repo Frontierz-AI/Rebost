@@ -6,12 +6,12 @@ Each installer contains **one** archive for that OS/arch. There is no universal 
 
 ## Pin
 
-Rebost follows official llama.cpp `v*` releases, not nightlies. The `v*` tag does not attach OS archives; those live on the nightly tag named in that release. [v1.0.0](https://github.com/ggml-org/llama.cpp/releases/tag/v1.0.0) names `b12359` in its [`nightly-tag.txt`](https://github.com/ggml-org/llama.cpp/releases/download/v1.0.0/nightly-tag.txt). The archive SHA-256 values come from the `digest` fields in the [official build's release metadata](https://api.github.com/repos/ggml-org/llama.cpp/releases/tags/b12359).
+Rebost follows official llama.cpp `v*` releases, not nightlies. The `v*` tag does not attach OS archives; those live on the nightly tag named in that release. [v1.1.0](https://github.com/ggml-org/llama.cpp/releases/tag/v1.1.0) names `b12774` in its [`nightly-tag.txt`](https://github.com/ggml-org/llama.cpp/releases/download/v1.1.0/nightly-tag.txt). The archive SHA-256 values come from the `digest` fields in the [official build's release metadata](https://api.github.com/repos/ggml-org/llama.cpp/releases/tags/b12774).
 
 `src-tauri/src/engine/pin.rs`:
 
-- `ENGINE_RELEASE` (e.g. `1.0.0`) — official semver; Settings diagnostics and extract folders use this
-- `ENGINE_BUILD` (e.g. `b12359`) — GitHub tag that hosts the archives
+- `ENGINE_RELEASE` (e.g. `1.1.0`) — official semver; Settings diagnostics and extract folders use this
+- `ENGINE_BUILD` (e.g. `b12774`) — GitHub tag that hosts the archives
 - `ENGINE_PINS`: one GitHub archive URL + SHA-256 per OS/arch (what the installer ships)
 - `ENGINE_OPTIONAL_PINS`: faster GPU archives downloaded at first warmup when the hardware matches. Not bundled.
 
@@ -68,7 +68,7 @@ Spawn flags follow the machine and the loaded file (`src-tauri/src/engine/tune.r
 
 The pinned release includes the [upstream fix for older Metal toolchains](https://github.com/ggml-org/llama.cpp/pull/31360).
 
-Extracted binaries live in `engine/<release>-<accelerator>/` (for example `1.0.0-metal`, `1.0.0-cuda`). An older `engine/<release>/` folder is still used for the bundled pin.
+Extracted binaries live in `engine/<release>-<accelerator>/` (for example `1.1.0-metal`, `1.1.0-cuda`). An older `engine/<release>/` folder is still used for the bundled pin.
 
 ## First run
 
