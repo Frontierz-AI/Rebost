@@ -786,13 +786,13 @@ dependencies = [
 
 [[package]]
 name = "calamine"
-version = "0.39.0"
+version = "0.38.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9398389a38765d5f346e2c6fff6515d2b222b3d1578c1177bc2222e9e5f17710"
+checksum = "f431b67cba6122a1f7d26b7adafc71bbdf07026095fe811f5efc025d8748e1d8"
 dependencies = [
  "atoi_simd",
  "byteorder",
- "cfb 0.16.0",
+ "chrono",
  "codepage",
  "encoding_rs",
  "fast-float2",
@@ -2596,9 +2596,9 @@ checksum = "d45ed4d99334da2a2f221504e8ffc8ad09baf2a452b154465a976bfde697b004"
 
 [[package]]
 name = "html-to-markdown-rs"
-version = "3.24.0"
+version = "3.23.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "03596a4f3dee51c55d2a357c887c4831fd31275bcd363a6e045ff42eab239997"
+checksum = "1a1a17227a85c244c94c5983ad23f1627fab2814e211abba344f6e8ed9e8ec06"
 dependencies = [
  "ahash",
  "astral-html",
@@ -3168,12 +3168,10 @@ dependencies = [
  "jiff-core 1.1.0",
  "jiff-static 1.1.0",
  "jiff-tzdb-platform 1.0.0",
- "js-sys",
  "log",
  "portable-atomic",
  "portable-atomic-util",
  "serde_core",
- "wasm-bindgen",
  "windows-link",
 ]
 
@@ -3941,18 +3939,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "nix"
-version = "0.32.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "77730ed34f01f4990cb2ea67fec715ecebc6fab9a6396cf83c5529b13f581bdc"
-dependencies = [
- "bitflags 2.13.2",
- "cfg-if",
- "cfg_aliases",
- "libc",
-]
-
-[[package]]
 name = "no_std_io2"
 version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4518,7 +4504,7 @@ checksum = "9cf20a545b305cf1da722b236b5155c9bb35f1d5ceb28c048bd96ca842f41b5b"
 dependencies = [
  "android_system_properties",
  "log",
- "nix 0.31.4",
+ "nix",
  "objc2",
  "objc2-foundation",
  "objc2-ui-kit",
@@ -5888,7 +5874,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b8050abb251097357e24aff63ba2c52a6309ecb7d23a5474023df960a02694d8"
 dependencies = [
  "annotate-snippets",
- "base64 0.23.1",
+ "base64 0.21.7",
  "encoding_rs_io",
  "granit-parser",
  "nohash-hasher",
@@ -8688,9 +8674,9 @@ dependencies = [
 
 [[package]]
 name = "xberg"
-version = "1.5.5"
+version = "1.5.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bf32fd9ebe504eff3aad3e1b0de82ee421b4f06a7d22c5db6b7fc48d88c4b40f"
+checksum = "1809059855238bbbba637a8865410b6c64c409b97db9af360366c0d0b1d414ef"
 dependencies = [
  "ahash",
  "aho-corasick",
@@ -8703,6 +8689,7 @@ dependencies = [
  "calamine",
  "cfb 0.16.0",
  "chardetng",
+ "chrono",
  "codepage",
  "comrak",
  "dbase",
@@ -8721,7 +8708,6 @@ dependencies = [
  "image",
  "indexmap 2.14.2",
  "infer",
- "jiff 1.1.0",
  "jotdown",
  "jpeg-decoder",
  "libc",
@@ -8768,7 +8754,6 @@ dependencies = [
  "urlencoding",
  "v_htmlescape 1.0.0",
  "whatlang",
- "windows-sys 0.61.2",
  "xberg-native-pdf",
  "xberg-tesseract",
  "yaml_serde",
@@ -8777,17 +8762,17 @@ dependencies = [
 
 [[package]]
 name = "xberg-native-pdf"
-version = "1.5.5"
+version = "1.5.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bb365ad778a921ba71168f6b6103d069693db0dd04fe343ff206631c6f927944"
+checksum = "7edd2eb5147962927f2bd5b23b3b1625182657694ccd6d62e268d03dcf14f101"
 dependencies = [
  "aes",
- "ahash",
  "base64 0.23.1",
  "brotli",
  "byteorder",
  "bytes",
  "cbc",
+ "chrono",
  "encoding_rs",
  "fast_image_resize",
  "fax 0.3.0",
@@ -8798,7 +8783,6 @@ dependencies = [
  "hayro-jbig2",
  "hayro-jpeg2000",
  "image",
- "jiff 1.1.0",
  "jpeg-decoder",
  "md-5",
  "memchr",
@@ -8826,9 +8810,9 @@ dependencies = [
 
 [[package]]
 name = "xberg-tesseract"
-version = "1.5.5"
+version = "1.5.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "08c1d675db877bac2e99558bbecd793203b77d530c07eff8bc0bb7124a5eeda3"
+checksum = "4c8c4f9434233716a094499af70c722af9a31edacef654271f6ebb2760834e47"
 dependencies = [
  "cc",
  "cmake",
@@ -9066,7 +9050,7 @@ dependencies = [
  "indexmap 2.14.2",
  "libc",
  "memchr",
- "nix 0.32.0",
+ "nix",
  "typed-path",
  "windows-sys 0.61.2",
  "zeroize",

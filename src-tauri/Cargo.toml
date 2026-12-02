@@ -38,7 +38,7 @@ tauri-plugin-window-state = "2.5.0"
 # enabled so the binary stays lean and fully offline. OCR is vendored
 # tesseract, statically linked, with English data bundled at build time.
 # Extra `*.traineddata` packs in `resources/tessdata/` are copied on first extract.
-xberg = { version = "=1.5.5", default-features = false, features = [
+xberg = { version = "=1.5.4", default-features = false, features = [
     "tokio-runtime",
     "simd-utf8",
     "pdf",
