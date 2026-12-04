@@ -5,6 +5,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-04
+
+### Added
+
+- Macs with 64 GB of memory or more, and PCs with 96 GB or more, now get Alibaba's new Qwen4 35B A3B as the suggested AI instead of Qwen3.8 27B. It scores higher on Artificial Analysis's independent index and answers faster, because only 3B of its 35B parameters work on each token. 128 GB computers keep Ornith-1.5 122B, and smaller computers keep their current picks. On a Mac with an M5 Max it generated about 80 tokens per second and passed Rebost's cited-answer checks in English, Spanish and Catalan.
+
+### Changed
+
+- Updated the AI engine to llama.cpp 1.1.1 (build b12977), which can run Qwen4. Windows PCs with NVIDIA graphics download newly signed CUDA packages for it.
+- Updated Svelte 5.60, Vite 8.4.1, DOMPurify 3.5.1, Rust 1.100.1, pnpm 12.26.0 (also in the Flatpak) and current frontend and Rust packages.
+
+### Fixed
+
+- Explore no longer offers a 2 GB speculative-decoding add-on (`mtp-….gguf`) as if it were the AI, in repositories where every real model file is split into parts.
+
 ## [1.3.1] - 2026-12-02
 
 ### Changed
@@ -771,7 +786,8 @@ First release. Rebost is a desktop application that runs an AI on the machine wh
 - App data on Mac and Linux is readable only by the operating-system user account that installed it.
 - Diagnostics do not send log contents into the window.
 
-[Unreleased]: https://github.com/Frontierz-AI/Rebost/compare/v1.3.1...HEAD
+[Unreleased]: https://github.com/Frontierz-AI/Rebost/compare/v1.3.2...HEAD
+[1.3.2]: https://github.com/Frontierz-AI/Rebost/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/Frontierz-AI/Rebost/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/Frontierz-AI/Rebost/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/Frontierz-AI/Rebost/compare/v1.2.0...v1.2.1

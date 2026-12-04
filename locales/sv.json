@@ -715,6 +715,7 @@
   },
   "catalog": {
     "blurbs": {
+      "qwen4_35b_a3b": "Många språk. Snabb och stark på dokument, för datorer med 64 GB minne eller mer.",
       "qwen3_8_27b": "Många språk. Stark på dokument och vardagligt skrivande.",
       "muse_glimmer": "Från Meta. Behöver en dator med gott om minne.",
       "gemma_4_26b_a4b": "Större Gemma från Google. Stor nedladdning.",

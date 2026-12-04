@@ -715,6 +715,7 @@
   },
   "catalog": {
     "blurbs": {
+      "qwen4_35b_a3b": "Viele Sprachen. Schnell und stark bei Dokumenten, für Computer mit 64 GB Arbeitsspeicher oder mehr.",
       "qwen3_8_27b": "Viele Sprachen. Stark bei Dokumenten und alltäglichem Schreiben.",
       "muse_glimmer": "Von Meta. Braucht einen Computer mit viel Arbeitsspeicher.",
       "gemma_4_26b_a4b": "Die größere Gemma von Google. Großer Download.",

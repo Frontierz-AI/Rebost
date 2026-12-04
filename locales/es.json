@@ -714,6 +714,7 @@
   },
   "catalog": {
     "blurbs": {
+      "qwen4_35b_a3b": "Muchos idiomas. Rápida y potente con documentos, para ordenadores con 64 GB de memoria o más.",
       "qwen3_8_27b": "Muchos idiomas. Buena con documentos y escritura cotidiana.",
       "muse_glimmer": "De Meta. Necesita un ordenador con bastante memoria.",
       "gemma_4_26b_a4b": "Gemma más grande de Google. Descarga grande.",

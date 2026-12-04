@@ -47,10 +47,14 @@ fn is_unusable_artifact(name: &str) -> bool {
     .any(|t| lower.contains(t))
 }
 
-/// Importance-matrix data shipped beside the quants (`imatrix-….gguf`).
-/// Repo names may say "imatrix", so this only looks at file names.
-fn is_imatrix_file(name: &str) -> bool {
-    name.to_ascii_lowercase().starts_with("imatrix")
+/// Files shipped beside the quants that hold no model of their own:
+/// importance-matrix data (`imatrix-….gguf`) and standalone
+/// multi-token-prediction draft heads (`mtp-….gguf`, as ggml-org and Unsloth
+/// name them). Repo names may say "imatrix" or "mtp", so this only looks at
+/// file names.
+fn is_companion_file(name: &str) -> bool {
+    let base = name.rsplit('/').next().unwrap_or(name).to_ascii_lowercase();
+    base.starts_with("imatrix") || base.starts_with("mtp-") || base.starts_with("mtp_")
 }
 
 /// Builds that carry an extra multi-token-prediction head. Same answers,
@@ -207,7 +211,7 @@ pub fn pick_gguf_with(
         if let Some(hit) = files.iter().find(|(name, _)| {
             !name.contains("-of-")
                 && !is_hidden_catalog_name(name)
-                && !is_imatrix_file(name)
+                && !is_companion_file(name)
                 && file_has_quant(name, quant)
         }) {
             return Some(hit.clone());
@@ -221,7 +225,7 @@ pub fn pick_gguf(files: &[(String, Option<u64>)]) -> Option<(String, Option<u64>
     let mut candidates: Vec<&(String, Option<u64>)> = files
         .iter()
         .filter(|(name, _)| name.to_lowercase().ends_with(".gguf"))
-        .filter(|(name, _)| !is_hidden_catalog_name(name) && !is_imatrix_file(name))
+        .filter(|(name, _)| !is_hidden_catalog_name(name) && !is_companion_file(name))
         // Multi-part files (…-00001-of-00003.gguf) need merging — skip.
         .filter(|(name, _)| !name.contains("-of-"))
         .collect();
@@ -857,6 +861,20 @@ mod tests {
         assert_eq!(pick_gguf(&only_mtp).unwrap().0, "Model-IQ2_S-mtp.gguf");
         assert!(pick_gguf(&[("imatrix-model.gguf".into(), None)]).is_none());
         assert!(!has_mtp_head("smtp-assistant-Q4_K_M.gguf"));
+
+        // unsloth/Qwen4-35B-A3B-GGUF: every quant is split, and the only
+        // single file besides mmproj is the MTP draft head.
+        let split_with_draft: Vec<(String, Option<u64>)> = [
+            "MTP/mtp-Qwen4-35B-A3B-Q8_0.gguf",
+            "Q8_0/Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf",
+            "Q8_0/Qwen4-35B-A3B-Q8_0-00002-of-00002.gguf",
+            "mmproj-BF16.gguf",
+        ]
+        .into_iter()
+        .map(|name| (name.to_string(), None))
+        .collect();
+        assert!(pick_gguf(&split_with_draft).is_none());
+        assert!(pick_gguf_with(&split_with_draft, Some("Q8_0")).is_none());
         let xxs = vec![
             ("m-IQ3_XXS.gguf".to_string(), None),
             ("m-IQ3_XS.gguf".to_string(), None),

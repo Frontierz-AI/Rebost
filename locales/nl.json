@@ -715,6 +715,7 @@
   },
   "catalog": {
     "blurbs": {
+      "qwen4_35b_a3b": "Veel talen. Snel en sterk met documenten, voor computers met 64 GB geheugen of meer.",
       "qwen3_8_27b": "Veel talen. Sterk met documenten en alledaags schrijfwerk.",
       "muse_glimmer": "Van Meta. Heeft een computer met veel geheugen nodig.",
       "gemma_4_26b_a4b": "De grotere Gemma van Google. Flinke download.",
