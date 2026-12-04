@@ -714,6 +714,7 @@
   },
   "catalog": {
     "blurbs": {
+      "qwen4_35b_a3b": "Molts idiomes. Ràpida i potent amb documents, per a ordinadors amb 64 GB de memòria o més.",
       "qwen3_8_27b": "Molts idiomes. Bona amb documents i escriptura quotidiana.",
       "muse_glimmer": "De Meta. Cal un ordinador amb prou memòria.",
       "gemma_4_26b_a4b": "Gemma més gran de Google. Baixada gran.",

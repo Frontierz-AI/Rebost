@@ -715,6 +715,7 @@
   },
   "catalog": {
     "blurbs": {
+      "qwen4_35b_a3b": "Mange sprog. Hurtig og stærk til dokumenter, til computere med 64 GB hukommelse eller mere.",
       "qwen3_8_27b": "Mange sprog. Stærk til dokumenter og almindelige skriveopgaver.",
       "muse_glimmer": "Fra Meta. Kræver en computer med masser af hukommelse.",
       "gemma_4_26b_a4b": "Større Gemma fra Google. Meget at hente.",

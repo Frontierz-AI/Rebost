@@ -97,14 +97,14 @@ modules:
         cp -P build/bin/llama-server build/bin/*.so* "$stage/"
         dest=/app/lib/Rebost/resources/engine
         mkdir -p "$dest"
-        tar -czf "$dest/llama-b12774-bin-ubuntu-vulkan-$suffix.tar.gz" -C stage build
+        tar -czf "$dest/llama-b12977-bin-ubuntu-vulkan-$suffix.tar.gz" -C stage build
         rm "$stage"/libggml-vulkan.so*
-        tar -czf "$dest/llama-b12774-bin-ubuntu-$suffix.tar.gz" -C stage build
+        tar -czf "$dest/llama-b12977-bin-ubuntu-$suffix.tar.gz" -C stage build
     sources:
       - type: git
         url: https://github.com/ggml-org/llama.cpp.git
-        tag: b12774
-        commit: 171527522610996f5f0acf12334e185156ca8f44
+        tag: b12977
+        commit: 1579b02545274244eb159d204218d8dfab37baf0
 
   - name: rebost
     buildsystem: simple
@@ -163,13 +163,13 @@ modules:
       # pnpm itself, as the native build pnpm publishes (packageManager in package.json).
       - type: archive
         only-arches: [x86_64]
-        url: https://registry.npmjs.org/@pnpm/exe.linux-x64/-/exe.linux-x64-12.25.1.tgz
-        sha256: d87a4f26827e8fb8e7f3f32ce67817980b0881ae716ccc94820e65ed7c46669b
+        url: https://registry.npmjs.org/@pnpm/exe.linux-x64/-/exe.linux-x64-12.26.0.tgz
+        sha256: 672f6842cc67f2141b1d452f456d8dcb262d091e4671afaa3c612667806e54ce
         dest: pnpm-bin
       - type: archive
         only-arches: [aarch64]
-        url: https://registry.npmjs.org/@pnpm/exe.linux-arm64/-/exe.linux-arm64-12.25.1.tgz
-        sha256: 5af93b74d5cfbb4c8ce24de398f3bff6b24471322a547a9c2ad8380108c6e914
+        url: https://registry.npmjs.org/@pnpm/exe.linux-arm64/-/exe.linux-arm64-12.26.0.tgz
+        sha256: 7f0777954c0226f16879c05a1d4e3bec164de9a38613dd03893517768a8eed28
         dest: pnpm-bin
       # The sources xberg-tesseract 1.4.0 pins (its build.rs), in the layout
       # of its artifact cache: <cache>/source-artifacts/<key>/<sha256>/<name>.

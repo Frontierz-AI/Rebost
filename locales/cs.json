@@ -715,6 +715,7 @@
   },
   "catalog": {
     "blurbs": {
+      "qwen4_35b_a3b": "Mnoho jazyků. Rychlá a silná v dokumentech, pro počítače s 64 GB paměti a více.",
       "qwen3_8_27b": "Hodně jazyků. Silná v dokumentech i běžném psaní.",
       "muse_glimmer": "Od Mety. Potřebuje počítač s dostatkem paměti.",
       "gemma_4_26b_a4b": "Větší Gemma od Googlu. Velký soubor ke stažení.",

@@ -11,13 +11,13 @@ use anyhow::{anyhow, Result};
 use std::path::{Path, PathBuf};
 
 /// Official llama.cpp semver. Bump only when they cut a new `v*` release.
-pub const ENGINE_RELEASE: &str = "1.1.0";
+pub const ENGINE_RELEASE: &str = "1.1.1";
 /// GitHub tag that hosts the archives for [`ENGINE_RELEASE`].
-pub const ENGINE_BUILD: &str = "b12774";
+pub const ENGINE_BUILD: &str = "b12977";
 /// Authenticode-signed copies of the Windows CUDA archives for [`ENGINE_BUILD`]
 /// (`release-windows.yml` with `cuda_build`), on their own prerelease.
 pub const SIGNED_WINDOWS_ARCHIVES: &str =
-    "https://github.com/Frontierz-AI/Rebost/releases/download/engine-b12774/";
+    "https://github.com/Frontierz-AI/Rebost/releases/download/engine-b12977/";
 
 pub fn can_download_archive(os: &str, url: &str) -> bool {
     os != "windows" || url.starts_with(SIGNED_WINDOWS_ARCHIVES)
@@ -52,49 +52,49 @@ pub const ENGINE_PINS: &[EnginePin] = &[
     EnginePin {
         os: "macos",
         arch: "aarch64",
-        url: "https://github.com/ggml-org/llama.cpp/releases/download/b12774/llama-b12774-bin-macos-arm64.tar.gz",
-        sha256: "70311c4751ed3221e63f47769327dd088d7400f76dcfb81c66ec843db165814d",
-        file_name: "llama-b12774-bin-macos-arm64.tar.gz",
+        url: "https://github.com/ggml-org/llama.cpp/releases/download/b12977/llama-b12977-bin-macos-arm64.tar.gz",
+        sha256: "3eca6041c3a4e1a42c56136c34b88c55f5dc52028b8947f3e688548de1d7b1c9",
+        file_name: "llama-b12977-bin-macos-arm64.tar.gz",
         accelerator: "Metal",
     },
     EnginePin {
         os: "macos",
         arch: "x86_64",
-        url: "https://github.com/ggml-org/llama.cpp/releases/download/b12774/llama-b12774-bin-macos-x64.tar.gz",
-        sha256: "0368e3dbdae70065a928c130aa235efc84090bb7817c3267998f00df4e6ed862",
-        file_name: "llama-b12774-bin-macos-x64.tar.gz",
+        url: "https://github.com/ggml-org/llama.cpp/releases/download/b12977/llama-b12977-bin-macos-x64.tar.gz",
+        sha256: "3c8fd1a9910907f13bb47481499222bad2ad47d23772347cb1c16663ace83a0f",
+        file_name: "llama-b12977-bin-macos-x64.tar.gz",
         accelerator: "Metal",
     },
     EnginePin {
         os: "windows",
         arch: "x86_64",
-        url: "https://github.com/ggml-org/llama.cpp/releases/download/b12774/llama-b12774-bin-win-vulkan-x64.zip",
-        sha256: "d29a16265d26ef7598209caaf1a544cbfa6abe2858c24b0ce4ae6bff87a76f22",
-        file_name: "llama-b12774-bin-win-vulkan-x64.zip",
+        url: "https://github.com/ggml-org/llama.cpp/releases/download/b12977/llama-b12977-bin-win-vulkan-x64.zip",
+        sha256: "7eb25d19b6279242eadcd6bca45a1ffb2660b7de7fe074014ae6e2dc739c511f",
+        file_name: "llama-b12977-bin-win-vulkan-x64.zip",
         accelerator: "Vulkan",
     },
     EnginePin {
         os: "windows",
         arch: "aarch64",
-        url: "https://github.com/ggml-org/llama.cpp/releases/download/b12774/llama-b12774-bin-win-cpu-arm64.zip",
-        sha256: "0ba8524390eee562ce196a5a901ea26cc4af1ea539b932fef0e91f4a5f7c8b3c",
-        file_name: "llama-b12774-bin-win-cpu-arm64.zip",
+        url: "https://github.com/ggml-org/llama.cpp/releases/download/b12977/llama-b12977-bin-win-cpu-arm64.zip",
+        sha256: "623c2062368a14660c16d837c6b9c71e36981f21ed0bb80e226ac631552f0782",
+        file_name: "llama-b12977-bin-win-cpu-arm64.zip",
         accelerator: "CPU",
     },
     EnginePin {
         os: "linux",
         arch: "x86_64",
-        url: "https://github.com/ggml-org/llama.cpp/releases/download/b12774/llama-b12774-bin-ubuntu-vulkan-x64.tar.gz",
-        sha256: "75b7044df1232bd5bc78ffc753f14a5a44d9f3b5c67228b6103705c57084d02d",
-        file_name: "llama-b12774-bin-ubuntu-vulkan-x64.tar.gz",
+        url: "https://github.com/ggml-org/llama.cpp/releases/download/b12977/llama-b12977-bin-ubuntu-vulkan-x64.tar.gz",
+        sha256: "0c594d3959fc30b3bec61f7a6a488552bc78d97f3793ebd9e96400a4c168381a",
+        file_name: "llama-b12977-bin-ubuntu-vulkan-x64.tar.gz",
         accelerator: "Vulkan",
     },
     EnginePin {
         os: "linux",
         arch: "aarch64",
-        url: "https://github.com/ggml-org/llama.cpp/releases/download/b12774/llama-b12774-bin-ubuntu-vulkan-arm64.tar.gz",
-        sha256: "e5023727501802ee7692396cf2a018790bb2f0acf989d8c8964bb44ea2b25c7b",
-        file_name: "llama-b12774-bin-ubuntu-vulkan-arm64.tar.gz",
+        url: "https://github.com/ggml-org/llama.cpp/releases/download/b12977/llama-b12977-bin-ubuntu-vulkan-arm64.tar.gz",
+        sha256: "de471cf4f19b56cf41e08ea224ab821977a5d04073e493719e1b37fea0148611",
+        file_name: "llama-b12977-bin-ubuntu-vulkan-arm64.tar.gz",
         accelerator: "Vulkan",
     },
 ];
@@ -107,56 +107,56 @@ pub const ENGINE_OPTIONAL_PINS: &[EnginePin] = &[
         os: "windows",
         arch: "aarch64",
         accelerator: "CUDA",
-        url: "https://github.com/Frontierz-AI/Rebost/releases/download/engine-b12774/llama-b12774-bin-win-cuda-13.5-arm64.zip",
-        sha256: "e395a7c102c5b3a3af3a8099a6503f5bb2236b1783e89940d260f7b73522bc08",
-        file_name: "llama-b12774-bin-win-cuda-13.5-arm64.zip",
+        url: "https://github.com/Frontierz-AI/Rebost/releases/download/engine-b12977/llama-b12977-bin-win-cuda-13.5-arm64.zip",
+        sha256: "c7e2f47615f8590ac90be98232af95145e1af24a7ea81623c9a2222642537b79",
+        file_name: "llama-b12977-bin-win-cuda-13.5-arm64.zip",
     },
     EnginePin {
         os: "linux",
         arch: "aarch64",
         accelerator: "CUDA",
-        url: "https://github.com/ggml-org/llama.cpp/releases/download/b12774/llama-b12774-bin-ubuntu-cuda-13.5-arm64.tar.gz",
-        sha256: "3f654b5d2043a6706af30a506fe732dd8a13e01dcb006a0ba54bf767df7fcca9",
-        file_name: "llama-b12774-bin-ubuntu-cuda-13.5-arm64.tar.gz",
+        url: "https://github.com/ggml-org/llama.cpp/releases/download/b12977/llama-b12977-bin-ubuntu-cuda-13.5-arm64.tar.gz",
+        sha256: "add44c88a3ba71f6738f7d8532786d1281a93606410e6e1cd53dd219828e0ca1",
+        file_name: "llama-b12977-bin-ubuntu-cuda-13.5-arm64.tar.gz",
     },
     EnginePin {
         os: "windows",
         arch: "x86_64",
-        url: "https://github.com/ggml-org/llama.cpp/releases/download/b12774/llama-b12774-bin-win-cpu-x64.zip",
-        sha256: "44b70b20f3374eec3d16a002beceefef33cc3565678caeb3eea5f6cacba61836",
-        file_name: "llama-b12774-bin-win-cpu-x64.zip",
+        url: "https://github.com/ggml-org/llama.cpp/releases/download/b12977/llama-b12977-bin-win-cpu-x64.zip",
+        sha256: "1c61e1b217253870cd32b1f8b066c8d9873776b30a3f26720f33468361dd78f8",
+        file_name: "llama-b12977-bin-win-cpu-x64.zip",
         accelerator: "CPU",
     },
     EnginePin {
         os: "windows",
         arch: "x86_64",
-        url: "https://github.com/Frontierz-AI/Rebost/releases/download/engine-b12774/llama-b12774-bin-win-cuda-12.4-x64.zip",
-        sha256: "762dab6f376a2e9c600c5ce4a7a9566b620519c2458ea9b8a882f14b13f5b39d",
-        file_name: "llama-b12774-bin-win-cuda-12.4-x64.zip",
+        url: "https://github.com/Frontierz-AI/Rebost/releases/download/engine-b12977/llama-b12977-bin-win-cuda-12.4-x64.zip",
+        sha256: "143ff755a321f289aec7dc2bc80a84f9a18c2eb92420533db33e1097c75523f7",
+        file_name: "llama-b12977-bin-win-cuda-12.4-x64.zip",
         accelerator: "CUDA",
     },
     EnginePin {
         os: "windows",
         arch: "aarch64",
-        url: "https://github.com/ggml-org/llama.cpp/releases/download/b12774/llama-b12774-bin-win-opencl-adreno-arm64.zip",
-        sha256: "af7a4cb04682c5cb9991bb7974eb68fad78dea4ae97447bbf01048963f8568c6",
-        file_name: "llama-b12774-bin-win-opencl-adreno-arm64.zip",
+        url: "https://github.com/ggml-org/llama.cpp/releases/download/b12977/llama-b12977-bin-win-opencl-adreno-arm64.zip",
+        sha256: "10087b29ce4b7ea665cc3f4e2f869c5d27cbb5f88a2969e9fd5899d4ad420257",
+        file_name: "llama-b12977-bin-win-opencl-adreno-arm64.zip",
         accelerator: "OpenCL",
     },
     EnginePin {
         os: "linux",
         arch: "x86_64",
-        url: "https://github.com/ggml-org/llama.cpp/releases/download/b12774/llama-b12774-bin-ubuntu-x64.tar.gz",
-        sha256: "ab5837cca2317cfb7ecb5f85b550934e7355cd9df74cdde6e106581457034dbb",
-        file_name: "llama-b12774-bin-ubuntu-x64.tar.gz",
+        url: "https://github.com/ggml-org/llama.cpp/releases/download/b12977/llama-b12977-bin-ubuntu-x64.tar.gz",
+        sha256: "59087e9af2e630a53bc41949c297b69a34d8c2b5aa6b60e1aa1fe11804d0a76b",
+        file_name: "llama-b12977-bin-ubuntu-x64.tar.gz",
         accelerator: "CPU",
     },
     EnginePin {
         os: "linux",
         arch: "aarch64",
-        url: "https://github.com/ggml-org/llama.cpp/releases/download/b12774/llama-b12774-bin-ubuntu-arm64.tar.gz",
-        sha256: "068e15b27cfaf2733855c313baad26fbce84952cbb770500e806073c41aa4214",
-        file_name: "llama-b12774-bin-ubuntu-arm64.tar.gz",
+        url: "https://github.com/ggml-org/llama.cpp/releases/download/b12977/llama-b12977-bin-ubuntu-arm64.tar.gz",
+        sha256: "529eec8ca95e3efda5bfe0adc5d9b14ea034dfeb43d6916028f75e74aa071b8d",
+        file_name: "llama-b12977-bin-ubuntu-arm64.tar.gz",
         accelerator: "CPU",
     },
 ];
@@ -166,7 +166,7 @@ pub const ENGINE_OPTIONAL_RUNTIMES: &[EngineRuntimePin] = &[
         os: "windows",
         arch: "aarch64",
         accelerator: "CUDA",
-        url: "https://github.com/Frontierz-AI/Rebost/releases/download/engine-b12774/cudart-llama-bin-win-cuda-13.5-arm64.zip",
+        url: "https://github.com/Frontierz-AI/Rebost/releases/download/engine-b12977/cudart-llama-bin-win-cuda-13.5-arm64.zip",
         sha256: "2a377b294542a124313bd314137c01c63fcbb974694da6bd1bf03a63dba9cbbc",
         file_name: "cudart-llama-bin-win-cuda-13.5-arm64.zip",
         sidecar: "cudart64_13.dll",
@@ -175,17 +175,17 @@ pub const ENGINE_OPTIONAL_RUNTIMES: &[EngineRuntimePin] = &[
         os: "linux",
         arch: "aarch64",
         accelerator: "CUDA",
-        url: "https://github.com/ggml-org/llama.cpp/releases/download/b12774/cudart-llama-b12774-bin-ubuntu-cuda-13.5-arm64.tar.gz",
-        sha256: "1037bcd9fafa31d1d348cba306af4150da2fdb642fe2535c776a1e89bfac744e",
-        file_name: "cudart-llama-b12774-bin-ubuntu-cuda-13.5-arm64.tar.gz",
+        url: "https://github.com/ggml-org/llama.cpp/releases/download/b12977/cudart-llama-b12977-bin-ubuntu-cuda-13.5-arm64.tar.gz",
+        sha256: "30ce779518936d77631f76c507dfe944074b3b1e3018e900c4252377e1378853",
+        file_name: "cudart-llama-b12977-bin-ubuntu-cuda-13.5-arm64.tar.gz",
         sidecar: "libcudart.so.13",
     },
 EngineRuntimePin {
     os: "windows",
     arch: "x86_64",
     accelerator: "CUDA",
-    url: "https://github.com/Frontierz-AI/Rebost/releases/download/engine-b12774/cudart-llama-bin-win-cuda-12.4-x64.zip",
-        sha256: "81518a49702a6075d8bb74042eb98b1d9c48523faaf86ad72446bab1a41f5f7d",
+    url: "https://github.com/Frontierz-AI/Rebost/releases/download/engine-b12977/cudart-llama-bin-win-cuda-12.4-x64.zip",
+        sha256: "95983c8a868f6b6b3676641445dfe418b23650d99c57b3542e0ec72b4d359db8",
         file_name: "cudart-llama-bin-win-cuda-12.4-x64.zip",
     sidecar: "cudart64_12.dll",
 }];
@@ -332,8 +332,8 @@ mod tests {
 
     #[test]
     fn official_release_uses_named_nightly_archives() {
-        assert_eq!(ENGINE_RELEASE, "1.1.0");
-        assert_eq!(ENGINE_BUILD, "b12774");
+        assert_eq!(ENGINE_RELEASE, "1.1.1");
+        assert_eq!(ENGINE_BUILD, "b12977");
     }
 
     #[test]
@@ -411,37 +411,37 @@ mod tests {
             pin_for_target_triple("aarch64-apple-darwin")
                 .unwrap()
                 .file_name,
-            "llama-b12774-bin-macos-arm64.tar.gz"
+            "llama-b12977-bin-macos-arm64.tar.gz"
         );
         assert_eq!(
             pin_for_target_triple("x86_64-apple-darwin")
                 .unwrap()
                 .file_name,
-            "llama-b12774-bin-macos-x64.tar.gz"
+            "llama-b12977-bin-macos-x64.tar.gz"
         );
         assert_eq!(
             pin_for_target_triple("x86_64-pc-windows-msvc")
                 .unwrap()
                 .file_name,
-            "llama-b12774-bin-win-vulkan-x64.zip"
+            "llama-b12977-bin-win-vulkan-x64.zip"
         );
         assert_eq!(
             pin_for_target_triple("aarch64-pc-windows-msvc")
                 .unwrap()
                 .file_name,
-            "llama-b12774-bin-win-cpu-arm64.zip"
+            "llama-b12977-bin-win-cpu-arm64.zip"
         );
         assert_eq!(
             pin_for_target_triple("x86_64-unknown-linux-gnu")
                 .unwrap()
                 .file_name,
-            "llama-b12774-bin-ubuntu-vulkan-x64.tar.gz"
+            "llama-b12977-bin-ubuntu-vulkan-x64.tar.gz"
         );
         assert_eq!(
             pin_for_target_triple("aarch64-unknown-linux-gnu")
                 .unwrap()
                 .file_name,
-            "llama-b12774-bin-ubuntu-vulkan-arm64.tar.gz"
+            "llama-b12977-bin-ubuntu-vulkan-arm64.tar.gz"
         );
         assert!(pin_for_target_triple("wasm32-unknown-unknown").is_err());
     }
@@ -489,13 +489,13 @@ mod tests {
     fn extract_dir_is_release_plus_accelerator() {
         assert_eq!(
             extract_dir_name(pin_for("macos", "aarch64").unwrap()),
-            "1.1.0-metal"
+            "1.1.1-metal"
         );
         for arch in ["x86_64", "aarch64"] {
             let cuda = optional_pin_for("windows", arch, "CUDA").unwrap();
             assert_eq!(
                 extract_dir_name(cuda),
-                format!("1.1.0-cuda-{arch}-signed-v1")
+                format!("1.1.1-cuda-{arch}-signed-v1")
             );
         }
     }
@@ -504,12 +504,12 @@ mod tests {
     fn only_a_gpu_bundle_has_a_cpu_fallback() {
         let fallback = cpu_fallback_pin_for("windows", "x86_64").unwrap();
         assert_eq!(fallback.accelerator, "CPU");
-        assert_eq!(fallback.file_name, "llama-b12774-bin-win-cpu-x64.zip");
+        assert_eq!(fallback.file_name, "llama-b12977-bin-win-cpu-x64.zip");
         assert!(cpu_fallback_pin_for("windows", "aarch64").is_none());
         assert!(cpu_fallback_pin_for("macos", "aarch64").is_none());
         for (arch, file_name) in [
-            ("x86_64", "llama-b12774-bin-ubuntu-x64.tar.gz"),
-            ("aarch64", "llama-b12774-bin-ubuntu-arm64.tar.gz"),
+            ("x86_64", "llama-b12977-bin-ubuntu-x64.tar.gz"),
+            ("aarch64", "llama-b12977-bin-ubuntu-arm64.tar.gz"),
         ] {
             let fallback = cpu_fallback_pin_for("linux", arch).unwrap();
             assert_eq!(fallback.accelerator, "CPU");

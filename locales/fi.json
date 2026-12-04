@@ -715,6 +715,7 @@
   },
   "catalog": {
     "blurbs": {
+      "qwen4_35b_a3b": "Monta kieltä. Nopea ja vahva asiakirjoissa, tietokoneille, joissa on vähintään 64 Gt muistia.",
       "qwen3_8_27b": "Tukee monia kieliä. Hyvä asiakirjojen käsittelyssä ja arjen kirjoitustöissä.",
       "muse_glimmer": "Metalta. Tarvitsee tietokoneen, jossa on runsaasti muistia.",
       "gemma_4_26b_a4b": "Googlen suurempi Gemma. Iso lataus.",

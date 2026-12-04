@@ -714,6 +714,7 @@
   },
   "catalog": {
     "blurbs": {
+      "qwen4_35b_a3b": "Many languages. Fast and strong on documents, for computers with 64 GB of memory or more.",
       "qwen3_8_27b": "Many languages. Strong on documents and everyday writing.",
       "muse_glimmer": "From Meta. Needs a computer with plenty of memory.",
       "gemma_4_26b_a4b": "Larger Gemma from Google. Big download.",

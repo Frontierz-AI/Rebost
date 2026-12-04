@@ -715,6 +715,7 @@
   },
   "catalog": {
     "blurbs": {
+      "qwen4_35b_a3b": "Nombreuses langues. Rapide et solide sur les documents, pour les ordinateurs avec 64 Go de mémoire ou plus.",
       "qwen3_8_27b": "De nombreuses langues. Solide pour les documents et l’écriture de tous les jours.",
       "muse_glimmer": "De Meta. Nécessite un ordinateur avec beaucoup de mémoire.",
       "gemma_4_26b_a4b": "La plus grande Gemma de Google. Gros téléchargement.",

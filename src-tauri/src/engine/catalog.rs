@@ -155,7 +155,7 @@ pub const CATALOG: &[CatalogEntry] = &[
     // bench (Terminal-Bench 2.1 81.2 vs 71.9, HLE 48.0 vs 31.3, SciCode
     // 53.8 vs 43.6). 122B MoE, 8 of 256 experts active, so it decodes faster
     // than a dense 27B. Q6_K for 192 GB+, Q4_K_M for 128 GB, IQ3_XXS only where Q4 misses
-    // (Windows 128 GB). 96 GB machines get Qwen3.8 27B Q8_0 instead: no 3-bit file.
+    // (Windows 128 GB). 96 GB machines get Qwen4 35B A3B instead: no 3-bit file.
     CatalogEntry {
         name: "Ornith-1.5 122B",
         family: "Ornith",
@@ -195,19 +195,26 @@ pub const CATALOG: &[CatalogEntry] = &[
         released: "2026-10",
         blurb: "Many languages. The strongest pick, for computers with 96 GB of memory or more.",
     },
-    // Near-lossless Qwen3.8 27B for 96 GB machines, the safe pick there.
+    // No Progress Index yet. Artificial Analysis's Intelligence Index puts it
+    // at 25 against 20 for Qwen3.8 27B (xhigh), and Qwen's card leads it on
+    // Terminal-Bench 4.1 (21.2 vs 5.6), DeepSWE v1.1 (61.8 vs 42.2) and
+    // APEX-Agents v1.1 (59.0 vs 47.5); GPQA is the one slip (86.9 vs 89.2).
+    // 35B MoE with 3B active, so it answers faster than the dense 27B. Its
+    // 20B n-gram table makes the file large: 64 GB Macs, 96 GB PCs with
+    // Vulkan or CUDA. Unsloth and ggml-org split every quant in two; this
+    // repo has single files. Needs llama.cpp 1.1.1 (b12969 or newer).
     CatalogEntry {
-        name: "Qwen3.8 27B",
+        name: "Qwen4 35B A3B",
         family: "Qwen",
         provider: "Alibaba",
-        standing: CatalogStanding::Scored(303),
-        hf_repo: "unsloth/Qwen3.8-27B-GGUF",
-        quant: Some("Q8_0"),
-        min_ram_gib: 88,
-        approx_bytes: 27701 * MIB,
+        standing: CatalogStanding::BenchLead { above: 303 },
+        hf_repo: "bartowski/Qwen4-35B-A3B-GGUF",
+        quant: None,
+        min_ram_gib: 0,
+        approx_bytes: 35580 * MIB,
         license: "Apache-2.0",
-        released: "2026-08",
-        blurb: "Many languages. Strong on documents and everyday writing.",
+        released: "2026-12",
+        blurb: "Many languages. Fast and strong on documents, for computers with 64 GB of memory or more.",
     },
     CatalogEntry {
         name: "Qwen3.8 27B",
@@ -739,6 +746,8 @@ mod tests {
             process_arch: "test".into(),
             os_arch: "test".into(),
         };
+        assert_eq!(recommend(&mk(96)).name, "Qwen4 35B A3B");
+        assert_eq!(recommend(&mk(64)).name, "Qwen4 35B A3B");
         assert_eq!(recommend(&mk(48)).name, "Qwen3.8 27B");
         assert_eq!(recommend(&mk(32)).name, "Qwen3.8 27B");
         assert_eq!(recommend(&mk(24)).name, "Ornith-1.5 9B");
@@ -783,11 +792,15 @@ mod tests {
         assert_eq!(recommend(&windows(12, "CUDA")).name, "Ornith-1.5 9B");
 
         let reference = |profile: &MachineProfile| recommend(profile).reference;
-        assert_eq!(reference(&mk(64)), "unsloth/Qwen3.8-27B-GGUF");
-        assert_eq!(reference(&mk(96)), "unsloth/Qwen3.8-27B-GGUF:Q8_0");
+        assert_eq!(reference(&mk(64)), "bartowski/Qwen4-35B-A3B-GGUF");
+        assert_eq!(reference(&mk(96)), "bartowski/Qwen4-35B-A3B-GGUF");
         assert_eq!(
             reference(&windows(96, "CUDA")),
-            "unsloth/Qwen3.8-27B-GGUF:Q8_0"
+            "bartowski/Qwen4-35B-A3B-GGUF"
+        );
+        assert_eq!(
+            reference(&windows(64, "Vulkan")),
+            "unsloth/Qwen3.8-27B-GGUF"
         );
         assert_eq!(reference(&mk(128)), "ornith-ai/Ornith-1.5-122B-GGUF:Q4_K_M");
         assert_eq!(
