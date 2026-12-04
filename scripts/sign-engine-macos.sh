@@ -40,13 +40,36 @@ trap cleanup EXIT
 mkdir -p "$WORKDIR/src"
 tar -xzf "$ARCHIVE" -C "$WORKDIR/src"
 
+# Apple's timestamp service sometimes answers with a time several minutes
+# off, and codesign then fails with "timestamps differ by N seconds - check
+# your system clock" even when the local clock is right. A llama.cpp archive
+# has dozens of Mach-O files, so one such answer used to fail the whole build.
+# Retry timestamp and network failures with a growing pause; fail fast on
+# anything else (a wrong identity or a damaged file will not get better).
+CODESIGN_ATTEMPTS="${CODESIGN_ATTEMPTS:-5}"
+sign_file() {
+  local file="$1" attempt output
+  for ((attempt = 1; attempt <= CODESIGN_ATTEMPTS; attempt++)); do
+    if output="$(codesign --force --options runtime --timestamp \
+      --entitlements "$ENTITLEMENTS" \
+      --sign "$APPLE_SIGNING_IDENTITY" \
+      "$file" 2>&1)"; then
+      return 0
+    fi
+    if ! grep -qiE 'timestamp|timed out|network|connection' <<<"$output" ||
+      ((attempt == CODESIGN_ATTEMPTS)); then
+      echo "$output" >&2
+      return 1
+    fi
+    echo "sign-engine-macos: $(basename "$file"): ${output##*: } (attempt ${attempt}/${CODESIGN_ATTEMPTS}, retrying)" >&2
+    sleep $((attempt * 5))
+  done
+}
+
 signed=0
 while IFS= read -r -d '' file; do
   if is_macho "$file"; then
-    codesign --force --options runtime --timestamp \
-      --entitlements "$ENTITLEMENTS" \
-      --sign "$APPLE_SIGNING_IDENTITY" \
-      "$file"
+    sign_file "$file"
     signed=$((signed + 1))
   fi
 done < <(find "$WORKDIR/src" -type f -print0)
