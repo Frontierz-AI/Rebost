@@ -712,9 +712,9 @@ fn small_machine_alternatives(
     out
 }
 
-/// Up to `n` catalog models that fit this machine and are not already
-/// installed. Same order as first run: the default document pick, then
-/// smaller alternatives from other families.
+/// Up to `n` catalog models for this machine that are not already
+/// installed. Same as first run: the pick, then smaller alternatives from
+/// other families.
 pub fn uninstalled_suggestions(
     profile: &MachineProfile,
     installed_references: &[&str],
@@ -730,7 +730,7 @@ pub fn uninstalled_suggestions(
     };
     let mut out = Vec::new();
     let primary = recommend(profile);
-    if fits(pick(profile), profile) && !skip(&primary.reference) {
+    if !skip(&primary.reference) {
         out.push(primary);
     }
     for alt in smaller_alternatives(profile, n) {
@@ -920,7 +920,14 @@ mod tests {
             .collect();
         assert!(!both.iter().any(|name| name == "Ornith-1.5 9B"));
         assert!(!both.iter().any(|name| name == "Qwen3.8 27B"));
-        assert!(uninstalled_suggestions(&mk(4), &[], 2).is_empty());
+        let small = |gb: u64| -> Vec<String> {
+            uninstalled_suggestions(&mk(gb), &[], 2)
+                .into_iter()
+                .map(|r| r.name)
+                .collect()
+        };
+        assert_eq!(small(8), ["Nanbeige4.3 3B", "LFM3 1.7B"]);
+        assert_eq!(small(4), ["LFM3 1.7B"]);
     }
 
     #[test]
