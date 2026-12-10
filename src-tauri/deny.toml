@@ -8,12 +8,6 @@ yanked = "warn"
 # Transitive GTK/unic/paste from Tauri/xberg; we cannot patch them here.
 unmaintained = "workspace"
 unsound = "workspace"
-# calamine 0.38 can hang or run out of memory on a crafted .xls/.xlsb/.ods.
-# The fix (0.39) needs Xberg 1.5.5, whose OCR (xberg-tesseract) does not build
-# for Linux ARM64. Drop this once an Xberg with calamine 0.39 builds there.
-ignore = [
-    { id = "RUSTSEC-2026-0628", reason = "calamine 0.38 via Xberg 1.5.4; Xberg 1.5.5 does not build for Linux ARM64" },
-]
 
 [licenses]
 version = 2

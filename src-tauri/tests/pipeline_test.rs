@@ -108,6 +108,25 @@ async fn unchanged_files_are_skipped_and_changed_files_reprocessed() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn files_read_by_an_older_extraction_are_read_again() {
+    let app = test_app();
+    let shelf_id = make_shelf(&app, "Docs");
+    let file = fixture_invoice_md(app.dir.path());
+    let first = ingest_file(&app, &shelf_id, &file).await;
+    assert_eq!(first.extraction, rebost::ingest::extract::EXTRACTION);
+
+    let mut older = first.clone();
+    older.extraction = 0;
+    app.ctx.library.write().unwrap().upsert_document(older);
+
+    let second = ingest_file(&app, &shelf_id, &file).await;
+    assert_ne!(second.updated_at, first.updated_at);
+    assert_eq!(second.extraction, rebost::ingest::extract::EXTRACTION);
+    let third = ingest_file(&app, &shelf_id, &file).await;
+    assert_eq!(third.updated_at, second.updated_at);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn missing_index_entry_is_rebuilt_from_cache() {
     let app = test_app();
     let shelf_id = make_shelf(&app, "Docs");
@@ -238,6 +257,7 @@ async fn interrupted_reading_finishes_on_the_next_pass() {
             pii_total: 0,
             pii_categories: Default::default(),
             ocr: false,
+            extraction: 0,
             updated_at: "2026-01-01T00:00:00Z".into(),
             source_label: "Imported".into(),
         });
@@ -510,6 +530,7 @@ async fn a_full_shelf_does_not_take_another_file() {
                 pii_total: 0,
                 pii_categories: Default::default(),
                 ocr: false,
+                extraction: 0,
                 updated_at: "2026-01-01T00:00:00Z".into(),
                 source_label: "Imported".into(),
             });

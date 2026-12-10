@@ -733,6 +733,7 @@
       "phi_4_mini": "Från Microsoft. Noggranna svar i en liten fil.",
       "granite_4_2_3b": "Liten fil, korta svar.",
       "lfm3_1_7b": "Många språk. En liten fil för vardagligt skrivande.",
+      "nanbeige4_3_3b": "Starka svar i en liten fil, för datorer med 8 eller 12 GB minne.",
       "gemma_3_1b": "Det minsta valet. Installeras på en minut.",
       "granite_4_2_30b": "Från IBM. Kräver en dator med gott om minne.",
       "granite_4_2_8b": "Från IBM. Dokument och chatt.",

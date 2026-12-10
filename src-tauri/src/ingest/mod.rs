@@ -657,11 +657,13 @@ pub async fn process_file(ctx: &Arc<Ctx>, job: &ProcessJob) -> Result<()> {
                             pii_total: 0,
                             pii_categories: Default::default(),
                             ocr: false,
+                            extraction: 0,
                             updated_at: crate::timestamps::now_string(),
                             source_label: job.source_label.clone(),
                         });
                 meta.status = DocStatus::Error;
                 meta.error = Some(friendly_error(error));
+                meta.extraction = extract::EXTRACTION;
                 library.upsert_document(meta.clone());
                 persist_docs(ctx, &library, &job.shelf_id);
                 emit_file_event(ctx, &meta);
@@ -716,8 +718,12 @@ async fn process_file_inner(ctx: &Arc<Ctx>, job: &ProcessJob) -> Result<()> {
         library.document(&job.shelf_id, &doc_id)
     };
     let fp = file_fingerprint(&job.abs_path).ok();
+    let reread = job.force
+        || existing
+            .as_ref()
+            .is_some_and(|e| e.extraction != extract::EXTRACTION);
 
-    if !job.force {
+    if !reread {
         if let (Some(existing), Some(fp)) = (existing.as_ref(), fp.as_ref()) {
             match unchanged_on_disk(existing, fp) {
                 Some(Unchanged::Error) => return Ok(()),
@@ -743,7 +749,7 @@ async fn process_file_inner(ctx: &Arc<Ctx>, job: &ProcessJob) -> Result<()> {
     }
     let fp = file_fingerprint(&job.abs_path).ok().or(fp);
 
-    if !job.force {
+    if !reread {
         if let Some(existing) = existing.as_ref() {
             if existing.hash == hash {
                 match existing.status {
@@ -807,6 +813,7 @@ async fn process_file_inner(ctx: &Arc<Ctx>, job: &ProcessJob) -> Result<()> {
         pii_total: 0,
         pii_categories: Default::default(),
         ocr: false,
+        extraction: extract::EXTRACTION,
         updated_at: now,
         source_label: job.source_label.clone(),
     };
@@ -1033,6 +1040,7 @@ mod tests {
             pii_total: 0,
             pii_categories: Default::default(),
             ocr: false,
+            extraction: 0,
             updated_at: "2026-01-01T00:00:00Z".into(),
             source_label: "Imported".into(),
         }

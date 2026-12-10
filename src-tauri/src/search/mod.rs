@@ -410,6 +410,7 @@ mod tests {
             pii_total: 0,
             pii_categories: Default::default(),
             ocr: false,
+            extraction: 0,
             updated_at: "2026-01-01T00:00:00Z".into(),
             source_label: "Imported".into(),
         }

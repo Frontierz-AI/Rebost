@@ -732,6 +732,7 @@
       "phi_4_mini": "From Microsoft. Careful answers in a small file.",
       "granite_4_2_3b": "Small file, short answers.",
       "lfm3_1_7b": "Many languages. A small file for everyday writing.",
+      "nanbeige4_3_3b": "Strong answers from a small file, for computers with 8 or 12 GB of memory.",
       "gemma_3_1b": "Smallest pick. Installs in a minute.",
       "granite_4_2_30b": "From IBM. Needs a computer with plenty of memory.",
       "granite_4_2_8b": "From IBM. Documents and chat.",

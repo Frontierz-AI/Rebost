@@ -17,6 +17,11 @@ use xberg::{
 use crate::search::normalize_lang;
 use crate::types::OutlineEntry;
 
+/// Raise when an Xberg update or a change here reads files noticeably
+/// better: every Shelf file is read again once, and offline sources when
+/// they come back. 1 is Xberg 1.5.5 (PDF reading order, tables, hyphens).
+pub const EXTRACTION: u32 = 1;
+
 /// The formats Rebost accepts, intersected with Xberg's format registry at
 /// startup (the registry is the source of truth for what the build handles).
 const REBOST_EXTENSIONS: &[&str] = &[

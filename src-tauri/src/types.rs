@@ -76,6 +76,10 @@ pub struct DocumentMeta {
     /// Text came from local OCR rather than a native text layer.
     #[serde(default)]
     pub ocr: bool,
+    /// [`EXTRACTION`](crate::ingest::extract::EXTRACTION) that read this
+    /// file. Older registries have 0, so their files are read again once.
+    #[serde(default)]
+    pub extraction: u32,
     /// RFC 3339.
     #[serde(alias = "updated_at")]
     pub updated_at: String,
