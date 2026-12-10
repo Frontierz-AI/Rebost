@@ -70,6 +70,9 @@
   },
   "settings": {
     "title": "Nastavení",
+    "paneGeneral": "Obecné",
+    "paneAnswers": "Odpovědi",
+    "paneAdvanced": "Pokročilé",
     "textSize": "Velikost textu",
     "textSizeHelp": "Normální je původní velikost. Volby Velký a Větší zvětší text v tomto okně.",
     "textSizeKeysMac": "⌘+ a ⌘- mění velikost.",
@@ -799,6 +802,9 @@
   "whatsNew": {
     "title": "Novinky v Rebostu %{version}",
     "continue": "Pokračovat",
+    "published": "Vydáno %{date}",
+    "new": "Nové",
+    "allChanges": "Všechny změny",
     "releases": {
       "v1_4": {
         "talk": {

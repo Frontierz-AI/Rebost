@@ -1,9 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { emptyManifest, whatsNewManifest } from "../../scripts/latest-json.mjs";
 import { APP_LOCALES, catalogsByLocale } from "./i18n.svelte";
-import { releaseKey, updateItems, whatsNewItems } from "./whats-new";
+import changelog from "../../CHANGELOG.md?raw";
+import { lineVersion, publishedOn, releaseKey, updateItems, whatsNewItems } from "./whats-new";
 
 describe("What's new", () => {
+  it("dates the 1.4 line as the changelog dates 1.4.0", () => {
+    expect(lineVersion("1.4")).toBe("1.4.0");
+    expect(changelog).toContain(`## [1.4.0] - ${publishedOn("1.4")}`);
+    expect(publishedOn("0.1")).toBeUndefined();
+  });
+
   it("lists the 1.4 items in every catalog with a bold lead and a body", () => {
     expect(releaseKey("1.4")).toBe("v1_4");
     for (const locale of APP_LOCALES) {

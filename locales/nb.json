@@ -70,6 +70,9 @@
   },
   "settings": {
     "title": "Innstillinger",
+    "paneGeneral": "Generelt",
+    "paneAnswers": "Svar",
+    "paneAdvanced": "Avansert",
     "textSize": "Tekststørrelse",
     "textSizeHelp": "Normal er den opprinnelige størrelsen. Stor og Større gjør teksten i dette vinduet større.",
     "textSizeKeysMac": "⌘+ og ⌘- endrer størrelsen.",
@@ -799,6 +802,9 @@
   "whatsNew": {
     "title": "Nytt i Rebost %{version}",
     "continue": "Fortsett",
+    "published": "Utgitt %{date}",
+    "new": "Nytt",
+    "allChanges": "Alle endringer",
     "releases": {
       "v1_4": {
         "talk": {

@@ -153,6 +153,9 @@ textarea,
   .card {
     @apply rounded-2xl border border-paper-line bg-surface shadow-card dark:shadow-none;
   }
+  .switch {
+    @apply relative h-5 w-9 shrink-0 cursor-default appearance-none rounded-full bg-navy-900/15 transition-colors after:absolute after:top-0.5 after:left-0.5 after:size-4 after:rounded-full after:bg-white after:shadow-card after:transition-transform after:content-[''] checked:bg-navy-500 checked:after:translate-x-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-800 disabled:opacity-45 dark:bg-white/15 dark:checked:bg-navy-500;
+  }
   .chip {
     @apply inline-flex shrink-0 cursor-default items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-medium whitespace-nowrap select-none;
   }

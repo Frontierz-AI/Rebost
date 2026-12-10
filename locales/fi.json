@@ -70,6 +70,9 @@
   },
   "settings": {
     "title": "Asetukset",
+    "paneGeneral": "Yleiset",
+    "paneAnswers": "Vastaukset",
+    "paneAdvanced": "Lisäasetukset",
     "textSize": "Tekstin koko",
     "textSizeHelp": "Normaali on alkuperäinen koko. Suuri ja Suurempi suurentavat tämän ikkunan tekstiä.",
     "textSizeKeysMac": "⌘+ ja ⌘- muuttavat kokoa.",
@@ -799,6 +802,9 @@
   "whatsNew": {
     "title": "Uutta Rebostissa %{version}",
     "continue": "Jatka",
+    "published": "Julkaistu %{date}",
+    "new": "Uutta",
+    "allChanges": "Kaikki muutokset",
     "releases": {
       "v1_4": {
         "talk": {

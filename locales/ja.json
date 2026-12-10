@@ -70,6 +70,9 @@
   },
   "settings": {
     "title": "設定",
+    "paneGeneral": "一般",
+    "paneAnswers": "回答",
+    "paneAdvanced": "詳細",
     "textSize": "文字サイズ",
     "textSizeHelp": "「標準」が元のサイズです。「大きめ」と「さらに大きめ」にすると、このウィンドウの文字が大きくなります。",
     "textSizeKeysMac": "⌘+ と ⌘- でサイズを変えられます。",
@@ -799,6 +802,9 @@
   "whatsNew": {
     "title": "Rebost %{version} の新機能",
     "continue": "続ける",
+    "published": "%{date} 公開",
+    "new": "新機能",
+    "allChanges": "すべての変更",
     "releases": {
       "v1_4": {
         "talk": {

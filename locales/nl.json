@@ -70,6 +70,9 @@
   },
   "settings": {
     "title": "Instellingen",
+    "paneGeneral": "Algemeen",
+    "paneAnswers": "Antwoorden",
+    "paneAdvanced": "Geavanceerd",
     "textSize": "Tekstgrootte",
     "textSizeHelp": "Standaard is de oorspronkelijke grootte. Groot en Groter maken de tekst in dit venster groter.",
     "textSizeKeysMac": "⌘+ en ⌘- veranderen de grootte.",
@@ -799,6 +802,9 @@
   "whatsNew": {
     "title": "Nieuw in Rebost %{version}",
     "continue": "Doorgaan",
+    "published": "Uitgebracht op %{date}",
+    "new": "Nieuw",
+    "allChanges": "Alle wijzigingen",
     "releases": {
       "v1_4": {
         "talk": {

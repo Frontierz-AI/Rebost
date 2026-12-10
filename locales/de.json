@@ -70,6 +70,9 @@
   },
   "settings": {
     "title": "Einstellungen",
+    "paneGeneral": "Allgemein",
+    "paneAnswers": "Antworten",
+    "paneAdvanced": "Erweitert",
     "textSize": "Textgröße",
     "textSizeHelp": "Standard ist die ursprüngliche Größe. Groß und Größer vergrößern den Text in diesem Fenster.",
     "textSizeKeysMac": "⌘+ und ⌘- ändern die Größe.",
@@ -799,6 +802,9 @@
   "whatsNew": {
     "title": "Neu in Rebost %{version}",
     "continue": "Weiter",
+    "published": "Veröffentlicht am %{date}",
+    "new": "Neu",
+    "allChanges": "Alle Änderungen",
     "releases": {
       "v1_4": {
         "talk": {

@@ -69,6 +69,9 @@
   },
   "settings": {
     "title": "Ajustos",
+    "paneGeneral": "General",
+    "paneAnswers": "Respostes",
+    "paneAdvanced": "Avançat",
     "textSize": "Mida del text",
     "textSizeHelp": "Normal és la mida original. Gran i Més gran fan més gran el text d'aquesta finestra.",
     "textSizeKeysMac": "⌘+ i ⌘- canvien la mida.",
@@ -798,6 +801,9 @@
   "whatsNew": {
     "title": "Novetats de Rebost %{version}",
     "continue": "Continua",
+    "published": "Publicada el %{date}",
+    "new": "Nou",
+    "allChanges": "Tots els canvis",
     "releases": {
       "v1_4": {
         "talk": {

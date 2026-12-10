@@ -8,6 +8,19 @@ import { catalogsByLocale, type AppLocale } from "./i18n.svelte";
 
 type Releases = Record<string, Record<string, WhatsNewItem>>;
 
+/** The day each release line came out, as CHANGELOG.md dates its first version. */
+const PUBLISHED: Record<string, string> = { "1.4": "2026-12-10" };
+
+/** The version that opened a release line: "1.4" came out as 1.4.0. */
+export function lineVersion(line: string): string {
+  return `${line}.0`;
+}
+
+/** The ISO day `line` came out, when Rebost knows it. */
+export function publishedOn(line: string): string | undefined {
+  return PUBLISHED[line];
+}
+
 /** Catalog key of a release line: "1.4" is `whatsNew.releases.v1_4`. */
 export function releaseKey(line: string): string {
   return `v${line.replaceAll(".", "_")}`;
