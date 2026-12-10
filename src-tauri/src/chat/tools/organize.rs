@@ -236,12 +236,13 @@ pub(super) async fn organize_files(tool: &ToolCtx<'_>, arguments: &str) -> ToolO
         }
         return ToolOutcome::reply(notes.join("\n"));
     }
+    let full = spans_folders(&planned);
     let review = json!({
         "kind": "move",
         "shelf": read_lock(&tool.ctx.library).shelf(shelf_id).map(|s| s.name.clone()),
         "moves": planned.iter().map(|p| json!({
-            "from": shown_under(&p.root, &p.from),
-            "to": shown_under(&p.root, &p.to),
+            "from": shown_under(&p.root, &p.from, full),
+            "to": shown_under(&p.root, &p.to, full),
         })).collect::<Vec<_>>(),
     });
     if !crate::chat::approval::request(tool.ctx, tool.thread_id, review, || true, tool.cancel).await
@@ -460,8 +461,9 @@ fn execute(ctx: &Ctx, shelf_id: &str, planned: Vec<Planned>) -> (MoveBatch, Vec<
     };
     let mut report = Vec::new();
     let mut follow = Vec::new();
+    let full = spans_folders(&planned);
     for p in planned {
-        let old = shown_under(&p.root, &p.from);
+        let old = shown_under(&p.root, &p.from, full);
         let Some(parent) = p.to.parent().filter(|_| p.from.is_file()) else {
             report.push(format!("{old} could not be moved."));
             continue;
@@ -487,7 +489,7 @@ fn execute(ctx: &Ctx, shelf_id: &str, planned: Vec<Planned>) -> (MoveBatch, Vec<
             report.push(format!("{old} could not be moved."));
             continue;
         }
-        let new = shown_under(&p.root, &to);
+        let new = shown_under(&p.root, &to, full);
         report.push(if kept_both {
             format!(
                 "{old} -> {new} (a file with the asked name was already there, so both were kept)"
@@ -546,8 +548,18 @@ fn rel_under(root: &Path, path: &Path) -> String {
         .into_owned()
 }
 
-fn shown_under(root: &Path, path: &Path) -> String {
-    shown(&rel_under(root, path))
+fn spans_folders(planned: &[Planned]) -> bool {
+    planned.iter().any(|p| p.root != planned[0].root)
+}
+
+/// A path as the user reads it: inside its linked folder, or in `full` when
+/// the moves span linked folders and two could read the same.
+fn shown_under(root: &Path, path: &Path, full: bool) -> String {
+    if full {
+        shown(&path.to_string_lossy())
+    } else {
+        shown(&rel_under(root, path))
+    }
 }
 
 fn shown(rel: &str) -> String {
@@ -643,6 +655,22 @@ mod tests {
         let theirs = shown(&other.join("readme.md").to_string_lossy());
         assert!(prompt.contains(&format!("\n{theirs}\n")), "{prompt}");
         assert!(prompt.contains("\nonly.md\n"), "{prompt}");
+
+        let ours = f.root.join("readme.md");
+        let (planned, _) = plan(
+            &f.ctx,
+            &f.shelf_id,
+            &moves(&[
+                (&shown(&ours.to_string_lossy()), "Docs/"),
+                (&theirs, "Docs/"),
+            ]),
+        );
+        let full = spans_folders(&planned);
+        let from: Vec<String> = planned
+            .iter()
+            .map(|p| shown_under(&p.root, &p.from, full))
+            .collect();
+        assert_eq!(from, [shown(&ours.to_string_lossy()), theirs.clone()]);
 
         let (batch, notes) = run(&f, &[(&theirs, "Docs/")]);
         assert!(notes.is_empty(), "{notes:?}");
