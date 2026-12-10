@@ -158,10 +158,8 @@ pub(crate) fn organizable(ctx: &Ctx, shelf_id: &str) -> Vec<DocumentMeta> {
 
 /// The folder list and the rule for `organize_files`, for the system prompt.
 pub(crate) fn organize_prompt(ctx: &Ctx, shelf_id: &str) -> String {
-    let mut paths: Vec<String> = organizable(ctx, shelf_id)
-        .iter()
-        .map(|d| shown(&d.rel_path))
-        .collect();
+    let docs = organizable(ctx, shelf_id);
+    let mut paths: Vec<String> = docs.iter().map(|d| listed(&docs, d)).collect();
     paths.sort_by_key(|p| p.to_lowercase());
     let unlisted = paths.len().saturating_sub(MAX_MOVES);
     paths.truncate(MAX_MOVES);
@@ -332,14 +330,25 @@ fn plan(ctx: &Ctx, shelf_id: &str, requested: &[(String, String)]) -> (Vec<Plann
     (planned, notes)
 }
 
-/// The document a model names by its path, or by its file name when that
-/// name is unique.
+/// How the folder list names a document: its path inside its linked folder,
+/// or its full path when another linked folder has a file at the same one.
+fn listed(docs: &[DocumentMeta], doc: &DocumentMeta) -> String {
+    let shared = docs
+        .iter()
+        .filter(|d| d.rel_path.eq_ignore_ascii_case(&doc.rel_path))
+        .count()
+        > 1;
+    shown(if shared { &doc.path } else { &doc.rel_path })
+}
+
+/// The document a model names as the folder list does, or by its file name
+/// when that name is unique.
 fn find<'a>(docs: &'a [DocumentMeta], file: &str) -> Option<&'a DocumentMeta> {
     let wanted = file.trim().trim_start_matches("./").to_lowercase();
     let only = |matches: Vec<&'a DocumentMeta>| (matches.len() == 1).then(|| matches[0]);
     only(
         docs.iter()
-            .filter(|d| shown(&d.rel_path).to_lowercase() == wanted)
+            .filter(|d| listed(docs, d).to_lowercase() == wanted)
             .collect(),
     )
     .or_else(|| {
@@ -571,11 +580,22 @@ mod tests {
         let shelf = write_lock(&ctx.library)
             .create_shelf(&ctx.paths, "Work", &dir.path().join("Rebost"))
             .unwrap();
-        std::fs::create_dir_all(&root).unwrap();
+        let root = link(&ctx, &shelf.id, &root, files).await;
+        Fixture {
+            _dir: dir,
+            ctx,
+            shelf_id: shelf.id,
+            root,
+        }
+    }
+
+    /// Links `root` to the Shelf with `files` in it, each read by ingest.
+    async fn link(ctx: &Arc<Ctx>, shelf_id: &str, root: &Path, files: &[&str]) -> PathBuf {
+        std::fs::create_dir_all(root).unwrap();
         // The Shelf keeps the canonical path, and scans list files under it.
         let root = root.canonicalize().unwrap();
         write_lock(&ctx.library)
-            .add_linked_folder(&shelf.id, &root)
+            .add_linked_folder(shelf_id, &root)
             .unwrap();
         let source_id = crate::ids::source_id(&root.to_string_lossy());
         for rel in files {
@@ -583,9 +603,9 @@ mod tests {
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(&path, format!("text of {rel}")).unwrap();
             crate::ingest::process_file(
-                &ctx,
+                ctx,
                 &crate::ingest::ProcessJob {
-                    shelf_id: shelf.id.clone(),
+                    shelf_id: shelf_id.to_string(),
                     source_id: source_id.clone(),
                     source_type: SourceType::Linked,
                     source_label: "Folder".into(),
@@ -598,12 +618,7 @@ mod tests {
             .await
             .unwrap();
         }
-        Fixture {
-            _dir: dir,
-            ctx,
-            shelf_id: shelf.id,
-            root,
-        }
+        root
     }
 
     fn moves(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
@@ -617,6 +632,23 @@ mod tests {
         let (planned, notes) = plan(&f.ctx, &f.shelf_id, &moves(pairs));
         let (batch, _) = execute(&f.ctx, &f.shelf_id, planned);
         (batch, notes)
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_path_shared_by_two_folders_is_listed_and_moved_by_full_path() {
+        let f = fixture(&["readme.md", "only.md"]).await;
+        let other = f.root.parent().unwrap().join("Other");
+        let other = link(&f.ctx, &f.shelf_id, &other, &["readme.md"]).await;
+        let prompt = organize_prompt(&f.ctx, &f.shelf_id);
+        let theirs = shown(&other.join("readme.md").to_string_lossy());
+        assert!(prompt.contains(&format!("\n{theirs}\n")), "{prompt}");
+        assert!(prompt.contains("\nonly.md\n"), "{prompt}");
+
+        let (batch, notes) = run(&f, &[(&theirs, "Docs/")]);
+        assert!(notes.is_empty(), "{notes:?}");
+        assert_eq!(batch.moves.len(), 1);
+        assert!(other.join("Docs").join("readme.md").exists());
+        assert!(f.root.join("readme.md").exists());
     }
 
     #[tokio::test(flavor = "multi_thread")]

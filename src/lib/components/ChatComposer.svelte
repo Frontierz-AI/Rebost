@@ -281,7 +281,7 @@
     }
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
-      if (!generating && hasModel) onSend();
+      if (!generating && hasModel && dictation === "idle") onSend();
     }
   }
 </script>
@@ -572,7 +572,8 @@
             disabled={!hasModel ||
               (!chatState.draft.trim() && !images.length) ||
               preparing ||
-              blockedImages}
+              blockedImages ||
+              dictation !== "idle"}
             title={hasModel ? t("chat.send") : t("chat.installFirstTitle")}
             aria-label={hasModel ? t("chat.sendMessage") : t("chat.installFirstTitle")}
             aria-describedby={!hasModel ? "composer-needs-ai" : undefined}
