@@ -15,8 +15,11 @@ Handlers live under `src-tauri/src/commands/`, plus `about.rs`, `menu.rs`, and `
 | `rebost://shelf-stats` | `{ shelfId, stats }` (`waiting` is files accepted but not yet being read) |
 | `rebost://shelves` | empty object (reload list) |
 | `rebost://chat` | stream machine (`queued` … `done` / `error`) |
-| `rebost://menu` | `{ action }` (`new-conversation` \| `view-chat` \| `view-shelves` \| `view-recipes` \| `view-settings` \| `text-larger` \| `text-smaller`) |
-| `rebost://update` | `{ version, currentVersion, notes? }` when a newer release exists |
+| `rebost://approval` | `Approval` while Chat waits for the user (`kind: web` with `action`, `value`; `kind: move` with `shelf`, `moves[] { from, to }` relative to the linked folder), then `{ id, threadId, resolved: true }` |
+| `rebost://voice-level` | `{ level }` (0–1) about every 60 ms while dictation records |
+| `rebost://audio-progress` | `{ shelfId, documentId, done, total }` minutes of an audio file transcribed |
+| `rebost://menu` | `{ action }` (`new-conversation` \| `search-conversations` \| `view-chat` \| `view-shelves` \| `view-recipes` \| `view-settings` \| `text-larger` \| `text-smaller` \| `whats-new` \| `dictate`) |
+| `rebost://update` | `{ version, currentVersion, notes?, whatsNew? }` when a newer release exists (`whatsNew`: `{ locale: [{ lead, body }] }` from `latest.json`) |
 | `rebost://update-progress` | `{ event: started \| progress \| finished }` while installing |
 
 ## Commands
@@ -33,8 +36,8 @@ Handlers live under `src-tauri/src/commands/`, plus `about.rs`, `menu.rs`, and `
 | `shelf_import_dialog` | `shelfId` | `ImportResult` (`cancelled` if the picker was dismissed; same fields as `shelf_import_paths`) |
 | `pick_files` | `imagesOnly?` | `string[] \| null` (null if cancelled; returned paths are allowlisted for `shelf_import_paths` or `chat_image_add`; PNG/JPEG are offered only when vision is ready) |
 | `shelf_documents` | `shelfId` | `DocumentMeta[]` |
-| `document_card` | `shelfId`, `docId` | `Card` |
-| `document_text` | `shelfId`, `docId`, `startChar?`, `page?`, `section?`, `around?` | window of extracted text (`text`, `startChar`, `endChar`, `totalChars`, `windowChars`) |
+| `document_card` | `shelfId`, `docId` | `Card` (`docId` may be an id from before Chat moved the file: `DocumentMeta.formerIds`) |
+| `document_text` | `shelfId`, `docId`, `startChar?`, `page?`, `section?`, `around?` | window of extracted text (`text`, `startChar`, `endChar`, `totalChars`, `windowChars`); follows moves like `document_card` |
 | `document_reprocess` | `shelfId`, `docId` | `()` |
 | `shelf_retry_failed` | `shelfId` | `u32` (how many failed files were queued again) |
 | `open_original` | `path` | `()` (allowlisted Shelf paths only) |
@@ -49,6 +52,17 @@ Handlers live under `src-tauri/src/commands/`, plus `about.rs`, `menu.rs`, and `
 | `thread_delete` | `threadId` | `()` |
 | `chat_send` | `threadId`, `text`, `shelfId?`, `imageIds?` | `()` (answer arrives on `rebost://chat`; `queued` fires immediately, then waits if another answer is in flight) |
 | `chat_cancel` | `messageId` | `()` |
+| `chat_approve` | `requestId`, `allowed` | `()` (answers a `rebost://approval` request) |
+| `chat_undo_moves` | `threadId`, `messageId` | `MoveBatch` (`undone`; `moves[].left` for files that were no longer at their new place, or whose old place was taken) |
+| `voice_turn_on` | — | `SettingsView` (downloads the voice model first if needed, progress on `rebost://download` id `voice`) |
+| `voice_turn_off` | — | `SettingsView` |
+| `voice_remove` | — | `SettingsView` (deletes the voice model file) |
+| `voice_set_language` | `language?` (ISO 639-1; null detects it) | `()` |
+| `voice_dictate_start` | — | `()` (opens the microphone; levels on `rebost://voice-level`) |
+| `voice_dictate_stop` | — | `string` (the text heard; the recording is dropped) |
+| `voice_dictate_cancel` | — | `()` |
+| `settings_whats_new_seen` | — | `()` (stores the running version as seen) |
+| `show_whats_new` | — | `()` (from About: opens What's New in the main window) |
 | `warm_engine` | — | `()` |
 | `engine_status` | — | `EngineStatus` |
 | `engine_api_access` | — | `ApiAccess` (`url` is the local `/v1` address, or `null` while the AI is not running; `key` is this launch's API key) |

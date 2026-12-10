@@ -1,11 +1,13 @@
 <script lang="ts">
-  import { api, type DocumentMeta } from "$lib/api";
+  import { api, events, userFacingError, type DocumentMeta } from "$lib/api";
+  import { isMac } from "$lib/platform";
   import { importIntoChat } from "$lib/chat-import";
   import { addChatImages, pastedImages, removeChatImage } from "$lib/chat-images";
   import ChatImages from "./ChatImages.svelte";
   import { fileListQuery, placeholderAt, replacePlaceholder } from "$lib/placeholders";
   import { shelfDisplayName } from "$lib/shelf-label";
   import {
+    aiDidntStart,
     app,
     chatState,
     fillDraft,
@@ -14,6 +16,7 @@
     notifyInvokeError,
     openCreateShelf,
     notify,
+    turnOnVoice,
   } from "$lib/stores.svelte";
   import { focusTrap } from "$lib/focus-trap";
   import { t } from "$lib/i18n.svelte";
@@ -26,7 +29,10 @@
     Plus,
     Paperclip,
     ImagePlus,
+    Mic,
+    LoaderCircle,
   } from "@lucide/svelte";
+  import { onDestroy } from "svelte";
 
   let {
     composerEl = $bindable(null),
@@ -159,6 +165,90 @@
     await importIntoChat();
   }
 
+  // Dictation: click to start, click to stop. The text lands at the cursor
+  // and is never sent on its own; Escape throws the recording away.
+  let dictation = $state<"idle" | "listening" | "writing">("idle");
+  let level = $state(0);
+  let voiceStatus = $state("");
+  const dictateKeys = isMac() ? "Meta+Shift+D" : "Control+Shift+D";
+
+  async function toggleDictation() {
+    if (dictation === "listening") return stopDictation();
+    if (dictation === "writing") return;
+    voiceStatus = "";
+    const voice = app.settings?.voice;
+    if (!voice?.enabled) {
+      if (!voice?.installed) {
+        app.voiceOffer = true;
+        return;
+      }
+      try {
+        await turnOnVoice();
+      } catch (error) {
+        voiceStatus = userFacingError(error);
+        return;
+      }
+    }
+    try {
+      await api.voiceDictateStart();
+      dictation = "listening";
+      voiceStatus = t("voice.listening");
+    } catch (error) {
+      voiceStatus = userFacingError(error);
+    }
+  }
+
+  async function stopDictation() {
+    dictation = "writing";
+    voiceStatus = t("voice.writing");
+    try {
+      insertAtCursor(await api.voiceDictateStop());
+      voiceStatus = "";
+    } catch (error) {
+      voiceStatus = userFacingError(error);
+    } finally {
+      dictation = "idle";
+      level = 0;
+    }
+  }
+
+  function cancelDictation() {
+    if (dictation !== "listening") return;
+    dictation = "idle";
+    level = 0;
+    voiceStatus = "";
+    api.voiceDictateCancel().catch((error) => logInvokeError(error, "cancel dictation"));
+  }
+
+  function insertAtCursor(text: string) {
+    if (!composerEl) return;
+    const start = composerEl.selectionStart ?? chatState.draft.length;
+    const end = composerEl.selectionEnd ?? start;
+    const before = chatState.draft.slice(0, start);
+    const after = chatState.draft.slice(end);
+    const spaced =
+      (before && !/\s$/.test(before) ? " " : "") + text + (after && !/^\s/.test(after) ? " " : "");
+    composerEl.focus();
+    composerEl.setRangeText(spaced, start, end, "end");
+    chatState.draft = clipChars(composerEl.value, PROMPT_MAX_CHARS);
+    syncCursor();
+    onAutoResize();
+  }
+
+  $effect(() => {
+    if (dictation !== "listening") return;
+    const unlisten = events.voiceLevel((event) => (level = event.level));
+    return () => void unlisten.then((stop) => stop());
+  });
+
+  $effect(() => {
+    if (!chatState.dictatePending) return;
+    chatState.dictatePending = false;
+    void toggleDictation();
+  });
+
+  onDestroy(cancelDictation);
+
   function onKeydown(event: KeyboardEvent) {
     if (event.isComposing || event.keyCode === 229) return;
     if (listOpen) {
@@ -191,10 +281,19 @@
     }
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
-      if (!generating && hasModel) onSend();
+      if (!generating && hasModel && dictation === "idle") onSend();
     }
   }
 </script>
+
+<svelte:window
+  onkeydown={(event) => {
+    if (event.key === "Escape" && dictation === "listening") {
+      event.preventDefault();
+      cancelDictation();
+    }
+  }}
+/>
 
 <div class="px-3 pt-3 pb-4 min-[900px]:px-6">
   <div class="mx-auto max-w-[760px]">
@@ -205,11 +304,11 @@
         class="group mb-2 flex w-full items-center justify-between rounded-lg border border-navy-500/50 bg-navy-100 px-3 py-2 text-[12.5px] text-ink hover:border-navy-500 hover:bg-navy-200/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-800 dark:border-white/15 dark:bg-white/8 dark:hover:border-navy-400 dark:hover:bg-white/12 dark:focus-visible:outline-navy-400"
         onclick={() => (app.view = "settings")}
       >
-        <span>{t("chat.needsAi")}</span>
+        <span>{t(aiDidntStart() ? "chat.aiDidntStart" : "chat.needsAi")}</span>
         <span
           class="font-semibold text-navy-700 group-hover:text-navy-900 dark:text-navy-200 dark:group-hover:text-white"
         >
-          {t("chat.install")}
+          {t(aiDidntStart() ? "nav.settings" : "chat.install")}
         </span>
       </button>
     {/if}
@@ -320,6 +419,7 @@
         placeholder={hasModel ? t("chat.placeholderReady") : t("chat.placeholderNeedsAi")}
         class="max-h-[180px] w-full cursor-text resize-none bg-transparent text-[13.8px] leading-relaxed outline-none select-text placeholder:text-ink-faint"
       ></textarea>
+      <p role="status" class="text-[12px] text-ink-soft">{voiceStatus}</p>
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-1">
           <div class="relative">
@@ -421,6 +521,26 @@
           >
             <Paperclip size={15} aria-hidden="true" />
           </button>
+          <button
+            type="button"
+            class="btn-ghost !rounded-full !p-2 {dictation === 'listening'
+              ? '!bg-amber-100 !text-amber-700 dark:!bg-white/10 dark:!text-amber-300'
+              : ''}"
+            style:box-shadow={dictation === "listening"
+              ? `0 0 0 ${1 + Math.round(level * 5)}px rgb(245 158 11 / 0.35)`
+              : undefined}
+            onclick={toggleDictation}
+            disabled={dictation === "writing"}
+            title={dictation === "listening" ? t("voice.stop") : t("voice.dictate")}
+            aria-label={dictation === "listening" ? t("voice.stop") : t("voice.dictate")}
+            aria-keyshortcuts={dictateKeys}
+          >
+            {#if dictation === "writing"}
+              <LoaderCircle size={15} class="animate-spin" aria-hidden="true" />
+            {:else}
+              <Mic size={15} aria-hidden="true" />
+            {/if}
+          </button>
           {#if vision}
             <button
               type="button"
@@ -452,7 +572,8 @@
             disabled={!hasModel ||
               (!chatState.draft.trim() && !images.length) ||
               preparing ||
-              blockedImages}
+              blockedImages ||
+              dictation !== "idle"}
             title={hasModel ? t("chat.send") : t("chat.installFirstTitle")}
             aria-label={hasModel ? t("chat.sendMessage") : t("chat.installFirstTitle")}
             aria-describedby={!hasModel ? "composer-needs-ai" : undefined}

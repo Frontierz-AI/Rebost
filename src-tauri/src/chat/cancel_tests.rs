@@ -163,6 +163,7 @@ fn follow_up_search_keeps_the_last_user_questions() {
     let user = |id: &str, text: &str| StoredMessage {
         images: Vec::new(),
         saved: None,
+        moved: None,
         id: id.into(),
         role: "user".into(),
         text: text.into(),
@@ -195,6 +196,7 @@ fn history_keeps_the_citation_titles_the_user_saw() {
     let message = StoredMessage {
         images: Vec::new(),
         saved: None,
+        moved: None,
         id: "a1".into(),
         role: "assistant".into(),
         text: "Notice is 90 days. [S1]".into(),

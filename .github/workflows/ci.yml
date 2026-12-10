@@ -97,8 +97,9 @@ jobs:
           df -h
           df -h /mnt
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      # Tauri needs WebKitGTK headers to compile on Ubuntu. Tesseract needs a
-      # C++ toolchain and CMake. Linux packages build in release-linux.yml.
+      # Tauri needs WebKitGTK headers to compile on Ubuntu, and the microphone
+      # ALSA's. Tesseract and whisper.cpp need a C++ toolchain and CMake.
+      # Linux packages build in release-linux.yml.
       - name: Install Ubuntu libraries
         env:
           DEBIAN_FRONTEND: noninteractive
@@ -115,7 +116,8 @@ jobs:
             libjavascriptcoregtk-4.1-dev \
             libayatana-appindicator3-dev \
             librsvg2-dev \
-            libxdo-dev
+            libxdo-dev \
+            libasound2-dev
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with:
           toolchain: 1.100.1

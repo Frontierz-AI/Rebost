@@ -32,6 +32,9 @@ finish-args:
   - --device=dri
   # Downloading an AI (Hugging Face), and web lookups when they are turned on.
   - --share=network
+  # The microphone, for dictation once voice is turned on (ALSA goes through
+  # the runtime's PulseAudio plugin, which PipeWire serves).
+  - --socket=pulseaudio
   # A Shelf is a folder Rebost reads and keeps watching for new and changed
   # files. Folders opened through the document portal arrive as FUSE paths
   # with no inotify events, so a linked folder would never update. The
@@ -114,6 +117,9 @@ modules:
         CARGO_NET_OFFLINE: 'true'
         XDG_CACHE_HOME: /run/build/rebost/flatpak-node/cache
         npm_config_offline: 'true'
+        # whisper-rs would generate its C bindings with libclang, which the
+        # SDK does not ship. It carries a copy generated on Linux with glibc.
+        WHISPER_DONT_GENERATE_BINDINGS: '1'
     build-commands:
       # Tesseract and Leptonica are compiled by xberg's build script from the
       # verified archives below instead of downloading them.

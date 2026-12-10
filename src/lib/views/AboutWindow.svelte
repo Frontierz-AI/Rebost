@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { getCurrentWindow } from "@tauri-apps/api/window";
-  import { ArrowUpRight } from "@lucide/svelte";
+  import { ArrowUpRight, Sparkles } from "@lucide/svelte";
   import { api, invokeError, type AboutInfo, type ExternalLink } from "$lib/api";
   import { isMac } from "$lib/platform";
   import icon from "../../assets/rebost-icon.png";
@@ -36,6 +36,15 @@
   function openLink(event: MouseEvent, link: ExternalLink) {
     event.preventDefault();
     api.openExternal(link).catch((error) => console.error(invokeError(error)));
+  }
+
+  async function showWhatsNew() {
+    try {
+      await api.showWhatsNew();
+      await getCurrentWindow().close();
+    } catch (error) {
+      console.error(invokeError(error));
+    }
   }
 
   function sourceLabel(url: string): string {
@@ -112,6 +121,19 @@
         sourceLabel(info.repositoryUrl),
       )}
     {/if}
+    <button
+      type="button"
+      class="group flex w-full items-center justify-between gap-4 px-7 py-3 text-left hover:bg-navy-950/[0.04]
+        focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-navy-500 dark:hover:bg-white/4"
+      onclick={showWhatsNew}
+    >
+      <span class="text-[13.5px] font-medium text-ink">{t("menu.whatsNew")}</span>
+      <Sparkles
+        size={13}
+        class="shrink-0 text-ink-faint transition-colors group-hover:text-navy-600"
+        aria-hidden="true"
+      />
+    </button>
   </nav>
 </main>
 

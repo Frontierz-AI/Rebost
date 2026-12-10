@@ -203,6 +203,7 @@ pub(crate) fn open_shelf_file(tool: &ToolCtx<'_>, requested: &str) -> ToolOutcom
     super::mark_written_by_rebost(tool.ctx, std::slice::from_mut(&mut source));
     ToolOutcome {
         save: None,
+        moved: None,
         message: super::format_passages(&header, std::slice::from_ref(&source)),
         file: Some(clip_label(&file.label)).filter(|s| !s.is_empty()),
         change: SourceChange::OpenWindow {

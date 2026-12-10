@@ -16,6 +16,10 @@ use super::models;
 use super::{Engine, EngineState};
 use crate::settings::{BenchmarkResult, InstalledModel};
 
+/// `NoModel` detail once an AI downloaded but did not start, kept until the
+/// next install or start sets another status.
+pub const START_FAILED: &str = "ai-didnt-start";
+
 struct PreviousAi {
     model: InstalledModel,
     benchmark: Option<BenchmarkResult>,
@@ -124,7 +128,7 @@ impl Engine {
             }
         };
         crate::core::mutex_lock(&self.downloads).remove(&ticket.id);
-        if result.is_err() && self.active_model().is_none() {
+        if result.is_err() && self.status().state == EngineState::Downloading {
             self.set_status(EngineState::NoModel, None);
         }
         if result.is_ok() {
@@ -277,7 +281,7 @@ impl Engine {
                     }
                     Err(anyhow!("switch-failed"))
                 } else {
-                    clear_failed_first_install(self);
+                    keep_failed_start(self, 0);
                     Err(anyhow!("warmup-failed"))
                 }
             }
@@ -583,19 +587,44 @@ impl Engine {
                             log::error!("could not restore previous AI: {restart:#}");
                         }
                     }
-                    None => {
-                        {
-                            let mut settings = crate::core::write_lock(&self.ctx.settings);
-                            settings.active_model = None;
-                            settings.other_models.insert(index, chosen);
-                        }
-                        self.ctx.save_settings();
-                        self.set_status(EngineState::NoModel, None);
-                    }
+                    None => keep_failed_start(self, index),
                 }
                 Err(anyhow!("switch-failed"))
             }
         }
+    }
+
+    /// Download the pinned voice model into the models folder and check its
+    /// SHA-256. Returns its file name.
+    pub async fn download_voice(&self) -> Result<String> {
+        use crate::voice::{
+            DOWNLOAD_ID, MODEL_FILE, MODEL_NAME, MODEL_SHA256, MODEL_SIZE, MODEL_URL,
+        };
+        if !crate::voice::cpu_supported() {
+            return Err(anyhow!("voice-cpu"));
+        }
+        let dest = self.ctx.ready_models_dir()?.join(MODEL_FILE);
+        self.require_room(&dest, Some(MODEL_SIZE), 0)?;
+        let ticket = download::DownloadTicket {
+            kind: "model",
+            id: DOWNLOAD_ID.to_string(),
+            name: MODEL_NAME.to_string(),
+        };
+        let control = download::DownloadControl::new();
+        crate::core::mutex_lock(&self.downloads).insert(ticket.id.clone(), control.clone());
+        let result = download::download(
+            &self.download_client,
+            MODEL_URL,
+            &dest,
+            &ticket,
+            Some(MODEL_SHA256),
+            Some(MODEL_SIZE),
+            &self.ctx.events,
+            &control,
+        )
+        .await;
+        crate::core::mutex_lock(&self.downloads).remove(DOWNLOAD_ID);
+        result.map(|()| MODEL_FILE.to_string())
     }
 
     /// Delete an installed AI that is not in use, with its image file when
@@ -695,17 +724,21 @@ fn restore_previous(engine: &Engine, previous: PreviousAi) {
     engine.ctx.save_settings();
 }
 
-/// First-install warmup failed: keep the file, forget it as the active AI
-/// so the next launch does not retry a load that already died.
-fn clear_failed_first_install(engine: &Engine) {
+/// The AI did not start and none ran before it: list it under Also
+/// installed (at `at`), where Use tries again without a download, so the next
+/// launch does not retry a start that already died.
+fn keep_failed_start(engine: &Engine, at: usize) {
     {
         let mut settings = crate::core::write_lock(&engine.ctx.settings);
-        settings.active_model = None;
+        if let Some(model) = settings.active_model.take() {
+            let at = at.min(settings.other_models.len());
+            settings.other_models.insert(at, model);
+        }
         settings.benchmark = None;
         settings.context_budget_chars = None;
     }
     engine.ctx.save_settings();
-    engine.set_status(EngineState::NoModel, None);
+    engine.set_status(EngineState::NoModel, Some(START_FAILED.into()));
 }
 
 /// Same catalog entry: the same repository or library tag from the same source.
@@ -752,6 +785,44 @@ mod tests {
             "gemma.gguf"
         );
         assert_eq!(install_file_name("gemma.gguf", taken(&[])), "gemma.gguf");
+    }
+
+    #[test]
+    fn an_ai_that_did_not_start_stays_installed_but_not_in_use() {
+        let dir = tempfile::tempdir().unwrap();
+        let ctx = crate::core::Ctx::new(
+            crate::paths::Paths::new(dir.path().join("appdata")),
+            Arc::new(crate::core::NoopEvents),
+            Default::default(),
+        )
+        .unwrap();
+        let engine = Engine::new(ctx.clone());
+        let model = |file: &str| InstalledModel {
+            projector: None,
+            file: file.into(),
+            name: file.into(),
+            source: "huggingface".into(),
+            reference: file.into(),
+            license: None,
+            size_bytes: 1,
+        };
+        {
+            let mut settings = crate::core::write_lock(&ctx.settings);
+            settings.active_model = Some(model("new.gguf"));
+            settings.other_models = vec![model("a.gguf"), model("b.gguf")];
+        }
+        keep_failed_start(&engine, 1);
+        let settings = crate::core::read_lock(&ctx.settings);
+        assert!(settings.active_model.is_none());
+        let files: Vec<&str> = settings
+            .other_models
+            .iter()
+            .map(|m| m.file.as_str())
+            .collect();
+        assert_eq!(files, ["a.gguf", "new.gguf", "b.gguf"]);
+        let status = engine.status();
+        assert_eq!(status.state, EngineState::NoModel);
+        assert_eq!(status.detail.as_deref(), Some(START_FAILED));
     }
 
     #[test]

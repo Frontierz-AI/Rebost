@@ -7,6 +7,7 @@ use tauri_plugin_dialog::DialogExt;
 use super::shelves::{shelf_view, ShelfView};
 use super::{friendly, require_id, require_optional_id, CmdResult};
 use crate::chat::conversations::{Conversations, ThreadMeta, ThreadPage};
+use crate::chat::organize::MoveBatch;
 use crate::chat::save_doc::{self, DocFormat, SaveStatus, SavedDocument};
 use crate::chat::thread_search::{self, ThreadSearchHit};
 use crate::chat::ChatService;
@@ -290,10 +291,42 @@ pub fn chat_cancel(chat: State<'_, Arc<ChatService>>, message_id: String) -> Cmd
 }
 
 #[tauri::command]
-pub fn chat_approve_web(request_id: String, allowed: bool) -> CmdResult<()> {
+pub fn chat_approve(request_id: String, allowed: bool) -> CmdResult<()> {
     require_id(&request_id)?;
-    crate::chat::web_approval::resolve(&request_id, allowed);
+    crate::chat::approval::resolve(&request_id, allowed);
     Ok(())
+}
+
+/// Put back the files an answer moved, where nothing has taken their place.
+#[tauri::command]
+pub async fn chat_undo_moves(
+    ctx: State<'_, Arc<Ctx>>,
+    thread_id: String,
+    message_id: String,
+) -> CmdResult<MoveBatch> {
+    require_id(&thread_id)?;
+    require_id(&message_id)?;
+    let mut batch = Conversations::messages(&ctx.paths, &thread_id)
+        .into_iter()
+        .find(|m| m.id == message_id)
+        .and_then(|m| m.moved)
+        .filter(|batch| !batch.undone)
+        .ok_or("That item is no longer available.")?;
+    let batch = {
+        let ctx = ctx.inner().clone();
+        tokio::task::spawn_blocking(move || {
+            crate::chat::organize::undo(&ctx, &mut batch);
+            batch
+        })
+        .await
+        .map_err(friendly)?
+    };
+    let stored = batch.clone();
+    Conversations::update_message(&ctx.paths, &thread_id, &message_id, move |m| {
+        m.moved = Some(stored);
+    })
+    .map_err(friendly)?;
+    Ok(batch)
 }
 
 /// The composer was focused — start the engine in the background so the

@@ -34,6 +34,7 @@ pub mod snapshot;
 pub mod timestamps;
 pub mod types;
 pub mod updater;
+pub mod voice;
 pub mod window;
 
 rust_i18n::i18n!("../locales", fallback = "en");
@@ -226,6 +227,15 @@ pub fn run() {
             let ingestor = Ingestor::start(ctx.clone());
             chat.attach_ingestor(ingestor.clone());
             let watcher = WatcherHub::start(ctx.clone(), ingestor.clone());
+            {
+                let ctx = ctx.clone();
+                tauri::async_runtime::spawn(async move {
+                    loop {
+                        tokio::time::sleep(std::time::Duration::from_secs(15)).await;
+                        ctx.voice.drop_if_idle();
+                    }
+                });
+            }
 
             // Startup: bring every Shelf source in sync (new/changed/removed
             // files while Rebost was closed).
@@ -319,7 +329,8 @@ pub fn run() {
             commands::chat_cancel,
             commands::chat_save_message,
             commands::chat_undo_save,
-            commands::chat_approve_web,
+            commands::chat_approve,
+            commands::chat_undo_moves,
             commands::warm_engine,
             commands::engine_status,
             commands::engine_api_access,
@@ -343,6 +354,14 @@ pub fn run() {
             commands::settings_set_text_size,
             commands::settings_set_ui_locale,
             commands::settings_finish_onboarding,
+            commands::settings_whats_new_seen,
+            commands::voice_turn_on,
+            commands::voice_turn_off,
+            commands::voice_remove,
+            commands::voice_set_language,
+            commands::voice_dictate_start,
+            commands::voice_dictate_stop,
+            commands::voice_dictate_cancel,
             commands::settings_reset_workspace,
             commands::redact_text,
             commands::text_has_pii,
@@ -359,6 +378,7 @@ pub fn run() {
             snapshot::dev_shot_fail,
             about::about_info,
             about::show_about_window,
+            about::show_whats_new,
             window::desktop_color_scheme,
             about::close_about_window,
             about::open_external,

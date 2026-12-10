@@ -19,6 +19,8 @@
   import { shot, startShotControl } from "$lib/shot-control.svelte";
   import ChatView from "$lib/views/ChatView.svelte";
   import Onboarding from "$lib/views/Onboarding.svelte";
+  import WhatsNewModal from "$lib/components/WhatsNewModal.svelte";
+  import VoiceModal from "$lib/components/VoiceModal.svelte";
   import { MessageCircle, LibraryBig, ChefHat, Settings, ArrowUpCircle } from "@lucide/svelte";
   import icon from "./assets/rebost-icon.png";
 
@@ -284,4 +286,10 @@
       </div>
     </main>
   </div>
+  {#if app.whatsNew && app.settings}
+    <WhatsNewModal line={app.settings.releaseLine} onClose={() => (app.whatsNew = false)} />
+  {/if}
+  {#if app.voiceOffer && app.settings}
+    <VoiceModal onClose={() => (app.voiceOffer = false)} />
+  {/if}
 {/if}

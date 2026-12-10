@@ -33,7 +33,16 @@
     t,
     type LocalePref,
   } from "$lib/i18n.svelte";
-  import { Cpu, Search, Stethoscope, Save } from "@lucide/svelte";
+  import {
+    Cpu,
+    MessageCircle,
+    Mic,
+    Save,
+    Search,
+    SlidersHorizontal,
+    Stethoscope,
+    Wrench,
+  } from "@lucide/svelte";
   import DownloadProgress from "$lib/components/DownloadProgress.svelte";
   import ResetWorkspaceModal from "$lib/components/ResetWorkspaceModal.svelte";
   import ExploreModelsModal from "$lib/components/ExploreModelsModal.svelte";
@@ -41,8 +50,10 @@
   import InstalledModels from "$lib/components/InstalledModels.svelte";
   import ModelsFolderCard from "$lib/components/ModelsFolderCard.svelte";
   import ApiAccessCard from "$lib/components/ApiAccessCard.svelte";
+  import VoiceSettings from "$lib/components/VoiceSettings.svelte";
+  import SettingsGroup from "$lib/components/SettingsGroup.svelte";
+  import SettingsRow from "$lib/components/SettingsRow.svelte";
   import { installedBytes } from "$lib/installed-models";
-  import icon from "../../assets/rebost-icon.png";
 
   let machine = $state<MachineView | null>(null);
   let visionOffer = $state<number | null>(null);
@@ -115,6 +126,22 @@
     }
   }
   const hasAi = $derived(!!app.settings?.activeModel);
+
+  const panes = [
+    { id: "general", label: "settings.paneGeneral", icon: SlidersHorizontal },
+    { id: "ai", label: "settings.paneAi", icon: Cpu },
+    { id: "answers", label: "settings.paneAnswers", icon: MessageCircle },
+    { id: "voice", label: "voice.heading", icon: Mic },
+    { id: "advanced", label: "settings.paneAdvanced", icon: Wrench },
+  ] as const;
+  type Pane = (typeof panes)[number]["id"];
+  // Settings opens on what needs attention: an AI to install or a folder to find.
+  function startPane(): Pane {
+    if (showDiag) return "advanced";
+    const needsAi = !app.settings?.activeModel || app.settings.modelsFolder?.missing;
+    return showExplore || needsAi ? "ai" : "general";
+  }
+  let pane = $state<Pane>(startPane());
   const aiBytes = $derived(
     installedBytes([
       ...(app.settings?.activeModel && !app.settings.activeModelMissing
@@ -267,419 +294,431 @@
   }
 </script>
 
-<div class="mx-auto max-w-[760px] px-4 py-5 min-[900px]:px-8 min-[900px]:py-8">
-  <h1 class="mb-6 text-[22px] font-semibold text-ink">{t("settings.title")}</h1>
-
-  <section class="card mb-6 px-4 py-5 min-[900px]:px-6">
-    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-      <div class="min-w-0 flex-1 basis-64">
-        <h2 id="ui-locale-heading" class="text-[15px] font-semibold text-ink">
-          {t("locale.heading")}
-        </h2>
-        <p id="ui-locale-help" class="mt-0.5 text-[12.5px] leading-snug text-ink-soft">
-          {localeHelp}
-        </p>
-      </div>
-      <label class="sr-only" for="ui-locale">{t("locale.heading")}</label>
-      <span class="select-wrap w-auto min-w-[12rem] shrink-0">
-        <select
-          id="ui-locale"
-          name="ui-locale"
-          class="input select h-9 cursor-default py-0"
-          aria-labelledby="ui-locale-heading"
-          aria-describedby="ui-locale-help"
-          bind:value={uiLocale}
-          onchange={() => saveUiLocale(uiLocale)}
-        >
-          <option value="system">{t("locale.system")}</option>
-          {#each APP_LOCALES as code (code)}
-            <option value={code}>{t(`locale.${code}`)}</option>
-          {/each}
-        </select>
-        <svg
-          viewBox="0 0 8 5"
-          width="8"
-          height="5"
-          fill="none"
-          class="pointer-events-none col-start-2 row-start-1 place-self-center text-ink-faint"
-          aria-hidden="true"
-        >
-          <path d="M.5.5 4 4 7.5.5" stroke="currentcolor" stroke-linecap="round" />
-        </svg>
-      </span>
-    </div>
-  </section>
-
-  <section class="card mb-6 px-4 py-5 min-[900px]:px-6">
-    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-      <div class="min-w-0 flex-1 basis-64">
-        <h2 id="text-size-heading" class="text-[15px] font-semibold text-ink">
-          {t("settings.textSize")}
-        </h2>
-        <p id="text-size-help" class="mt-0.5 text-[12.5px] leading-snug text-ink-soft">
-          {t("settings.textSizeHelp")}
-          {mac ? t("settings.textSizeKeysMac") : t("settings.textSizeKeysWin")}
-        </p>
-      </div>
-      <div
-        role="radiogroup"
-        aria-labelledby="text-size-heading"
-        aria-describedby="text-size-help"
-        class="segmented"
-      >
-        {#each TEXT_SIZES as size (size)}
-          <label
-            class="segmented-item {size === 'default'
-              ? 'text-[12px]'
-              : size === 'large'
-                ? 'text-[13px]'
-                : 'text-[14px]'}"
+<div class="flex h-full min-h-0">
+  <nav
+    class="w-44 shrink-0 overflow-y-auto border-r border-paper-line px-3 py-5 min-[900px]:w-52"
+    aria-labelledby="settings-title"
+  >
+    <h1 id="settings-title" class="mb-3 px-2 text-[18px] font-semibold text-ink">
+      {t("settings.title")}
+    </h1>
+    <ul role="list" class="grid gap-0.5">
+      {#each panes as item (item.id)}
+        <li>
+          <button
+            type="button"
+            class="flex w-full cursor-default items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] font-medium text-ink-soft select-none hover:bg-navy-900/6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-800 aria-[current]:bg-navy-900/8 aria-[current]:text-ink dark:hover:bg-white/6 dark:aria-[current]:bg-white/10"
+            aria-current={pane === item.id ? "page" : undefined}
+            onclick={() => (pane = item.id)}
           >
-            <span
-              class="absolute top-1/2 left-1/2 size-[max(100%,3rem)] -translate-1/2 pointer-fine:hidden"
-              aria-hidden="true"
-            ></span>
-            <input
-              id="text-size-{size}"
-              name="text-size"
-              type="radio"
-              value={size}
-              class="sr-only"
-              checked={textSize === size}
-              onchange={() => saveTextSize(size)}
-            />
-            {textSizeLabel(size)}
-          </label>
-        {/each}
-      </div>
-    </div>
-  </section>
+            <item.icon size={15} aria-hidden="true" />
+            {t(item.label)}
+          </button>
+        </li>
+      {/each}
+    </ul>
+  </nav>
 
-  {#if hasAi && !app.settings?.modelsFolder?.missing}
-    {@render houseRulesSection()}
-    {@render onlineSection()}
-    {@render aiSection()}
-  {:else}
-    {@render aiSection()}
-    {@render houseRulesSection()}
-    {@render onlineSection()}
-  {/if}
+  {#key pane}
+    <div class="min-w-0 flex-1 overflow-y-auto">
+      <div class="max-w-[680px] px-5 py-5 min-[900px]:px-8">
+        <h2 class="mb-4 text-[18px] font-semibold text-ink">
+          {t(panes.find((item) => item.id === pane)?.label ?? "settings.title")}
+        </h2>
 
-  {#snippet houseRulesSection()}
-    <section class="card mb-6 px-4 py-5 min-[900px]:px-6">
-      <h2 class="mb-1 text-[15px] font-semibold text-ink">{t("settings.houseRules")}</h2>
-      <p class="mb-3 text-[12.5px] leading-snug text-ink-soft">
-        {t("settings.houseRulesHelp")}
-      </p>
-      <label class="sr-only" for="house-rules">{t("settings.houseRules")}</label>
-      <textarea
-        id="house-rules"
-        name="house-rules"
-        class="input min-h-32 cursor-text resize-y select-text"
-        placeholder={t("settings.houseRulesPlaceholder")}
-        maxlength={HOUSE_RULES_MAX_CHARS}
-        bind:value={houseRules}
-        oninput={(event) => {
-          app.rulesDraft = event.currentTarget.value;
-          rulesSaved = false;
-        }}
-        aria-describedby={rulesError ? "rules-error" : undefined}></textarea>
-      {#if rulesError}<p
-          id="rules-error"
-          role="alert"
-          class="mt-2 text-sm text-red-700 dark:text-red-400"
-        >
-          {rulesError}
-        </p>{/if}
-      <div class="mt-2.5 flex justify-end">
-        <button type="button" class="btn-primary" onclick={saveRules} disabled={rulesSaving}>
-          <Save size={13.5} />
-          {rulesSaved ? t("settings.saved") : t("settings.saveHouseRules")}
-        </button>
-      </div>
-    </section>
-  {/snippet}
+        {#if pane === "general"}
+          <SettingsGroup>
+            <SettingsRow id="ui-locale" title={t("locale.heading")} help={localeHelp}>
+              <span class="select-wrap w-auto min-w-[12rem]">
+                <select
+                  name="ui-locale"
+                  class="input select h-9 cursor-default py-0"
+                  aria-labelledby="ui-locale-title"
+                  aria-describedby="ui-locale-help"
+                  bind:value={uiLocale}
+                  onchange={() => saveUiLocale(uiLocale)}
+                >
+                  <option value="system">{t("locale.system")}</option>
+                  {#each APP_LOCALES as code (code)}
+                    <option value={code}>{t(`locale.${code}`)}</option>
+                  {/each}
+                </select>
+                <svg
+                  viewBox="0 0 8 5"
+                  width="8"
+                  height="5"
+                  fill="none"
+                  class="pointer-events-none col-start-2 row-start-1 place-self-center text-ink-faint"
+                  aria-hidden="true"
+                >
+                  <path d="M.5.5 4 4 7.5.5" stroke="currentcolor" stroke-linecap="round" />
+                </svg>
+              </span>
+            </SettingsRow>
+            <SettingsRow
+              id="text-size"
+              title={t("settings.textSize")}
+              help="{t('settings.textSizeHelp')} {mac
+                ? t('settings.textSizeKeysMac')
+                : t('settings.textSizeKeysWin')}"
+            >
+              <div
+                role="radiogroup"
+                aria-labelledby="text-size-title"
+                aria-describedby="text-size-help"
+                class="segmented"
+              >
+                {#each TEXT_SIZES as size (size)}
+                  <label
+                    class="segmented-item {size === 'default'
+                      ? 'text-[12px]'
+                      : size === 'large'
+                        ? 'text-[13px]'
+                        : 'text-[14px]'}"
+                  >
+                    <span
+                      class="absolute top-1/2 left-1/2 size-[max(100%,3rem)] -translate-1/2 pointer-fine:hidden"
+                      aria-hidden="true"
+                    ></span>
+                    <input
+                      id="text-size-{size}"
+                      name="text-size"
+                      type="radio"
+                      value={size}
+                      class="sr-only"
+                      checked={textSize === size}
+                      onchange={() => saveTextSize(size)}
+                    />
+                    {textSizeLabel(size)}
+                  </label>
+                {/each}
+              </div>
+            </SettingsRow>
+          </SettingsGroup>
+          <SettingsGroup>
+            <SettingsRow
+              id="about"
+              title={t("settings.aboutHeading")}
+              help={t("officialLineShort")}
+            >
+              <button
+                type="button"
+                class="btn-outline"
+                onclick={() => api.showAboutWindow().catch(notifyInvokeError)}
+              >
+                {t("settings.open")}
+              </button>
+            </SettingsRow>
+          </SettingsGroup>
+        {:else if pane === "answers"}
+          <SettingsGroup title={t("settings.houseRules")}>
+            <div class="px-4 py-3">
+              <p class="mb-3 text-[12px] leading-snug text-ink-soft">
+                {t("settings.houseRulesHelp")}
+              </p>
+              <label class="sr-only" for="house-rules">{t("settings.houseRules")}</label>
+              <textarea
+                id="house-rules"
+                name="house-rules"
+                class="input min-h-32 cursor-text resize-y select-text"
+                placeholder={t("settings.houseRulesPlaceholder")}
+                maxlength={HOUSE_RULES_MAX_CHARS}
+                bind:value={houseRules}
+                oninput={(event) => {
+                  app.rulesDraft = event.currentTarget.value;
+                  rulesSaved = false;
+                }}
+                aria-describedby={rulesError ? "rules-error" : undefined}></textarea>
+              {#if rulesError}
+                <p
+                  id="rules-error"
+                  role="alert"
+                  class="mt-2 text-sm text-red-700 dark:text-red-400"
+                >
+                  {rulesError}
+                </p>
+              {/if}
+              <div class="mt-2.5 flex justify-end">
+                <button
+                  type="button"
+                  class="btn-primary"
+                  onclick={saveRules}
+                  disabled={rulesSaving}
+                >
+                  <Save size={13.5} />
+                  {rulesSaved ? t("settings.saved") : t("settings.saveHouseRules")}
+                </button>
+              </div>
+            </div>
+          </SettingsGroup>
+          <SettingsGroup>
+            <SettingsRow
+              id="online-research"
+              title={t("settings.online")}
+              help={t("settings.onlineHelp")}
+            >
+              <input
+                name="online-research"
+                type="checkbox"
+                role="switch"
+                class="switch"
+                aria-labelledby="online-research-title"
+                aria-describedby="online-research-help"
+                bind:checked={onlineResearch}
+                onchange={() => void saveOnline()}
+              />
+            </SettingsRow>
+          </SettingsGroup>
+        {:else if pane === "voice"}
+          {#if app.settings}<VoiceSettings voice={app.settings.voice} />{/if}
+        {:else if pane === "ai"}
+          {#if app.settings?.modelsFolder?.missing}
+            {@render folderSection()}
+          {/if}
+          <section class="card mb-6 px-4 py-5 min-[900px]:px-6">
+            {#if machine}
+              <p class="mb-4 flex flex-wrap items-center gap-1.5 text-[12px] text-ink-faint">
+                <Cpu size={12.5} />
+                {machine.profile.cpu} · {formatBytes(machine.profile.totalRamBytes)} memory
+              </p>
+              {#if runsEmulatedOnArm(machine.profile)}
+                <div
+                  class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-paper-line bg-paper-soft px-4 py-3 text-sm"
+                >
+                  <p class="min-w-0 flex-1 text-ink-soft">{t("settings.armBuildNotice")}</p>
+                  <button
+                    type="button"
+                    class="btn-outline shrink-0"
+                    onclick={() =>
+                      (app.update?.switchesToArm
+                        ? api.showUpdateWindow()
+                        : api.openExternal("releases")
+                      ).catch(notifyInvokeError)}
+                  >
+                    {t("settings.armBuildDownload")}
+                  </button>
+                </div>
+              {/if}
+            {/if}
 
-  {#snippet onlineSection()}
-    <section class="card mb-6 px-4 py-5 min-[900px]:px-6">
-      <label class="flex cursor-default items-start gap-3" for="online-research">
-        <input
-          id="online-research"
-          name="online-research"
-          type="checkbox"
-          aria-describedby="online-research-help"
-          class="mt-1.5 size-4 shrink-0 rounded border-paper-line accent-navy-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-800"
-          bind:checked={onlineResearch}
-          onchange={() => void saveOnline()}
-        />
-        <span>
-          <h2 class="text-[15px] font-semibold text-ink">{t("settings.online")}</h2>
-          <p id="online-research-help" class="mt-1 text-[12.5px] leading-snug text-ink-soft">
-            {t("settings.onlineHelp")}
-          </p>
-        </span>
-      </label>
-    </section>
-  {/snippet}
+            {#if modelDownload}
+              <div class="mb-4 rounded-xl border border-paper-line bg-paper-soft px-4 py-3">
+                <DownloadProgress
+                  download={modelDownload}
+                  cancelable
+                  note={app.settings?.activeModel && !app.settings.activeModelMissing
+                    ? t("settings.keepUsingChat")
+                    : undefined}
+                />
+              </div>
+            {:else if engineDownload}
+              <div class="mb-4 rounded-xl border border-paper-line bg-paper-soft px-4 py-3">
+                <DownloadProgress download={engineDownload} cancelable />
+              </div>
+            {/if}
 
-  {#snippet aiSection()}
-    {#if app.settings?.modelsFolder?.missing}
-      {@render folderSection()}
-    {/if}
-    <section class="card mb-6 px-4 py-5 min-[900px]:px-6">
-      <h2 class="mb-1 text-[15px] font-semibold text-ink">{t("settings.ai")}</h2>
-      {#if machine}
-        <p class="mb-4 flex flex-wrap items-center gap-1.5 text-[12px] text-ink-faint">
-          <Cpu size={12.5} />
-          {machine.profile.cpu} · {formatBytes(machine.profile.totalRamBytes)} memory
-        </p>
-        {#if runsEmulatedOnArm(machine.profile)}
-          <div
-            class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-paper-line bg-paper-soft px-4 py-3 text-sm"
-          >
-            <p class="min-w-0 flex-1 text-ink-soft">{t("settings.armBuildNotice")}</p>
+            <InstalledModels
+              active={app.settings?.activeModel}
+              missing={app.settings?.activeModelMissing}
+              onRestore={restoreModel}
+              others={app.settings?.otherModels ?? []}
+              busy={!!modelDownload}
+            >
+              {#if app.engine.vision}
+                <p class="mt-3 text-sm text-ink-soft">
+                  {t("images.ready", { count: app.engine.vision.maxImages })}
+                </p>
+              {:else if visionOffer && !app.settings?.activeModelMissing}
+                <div class="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm">
+                  <p class="min-w-0 text-ink-soft">
+                    {t("images.enableDescription", { size: formatBytes(visionOffer) })}
+                  </p>
+                  <button
+                    type="button"
+                    class="btn-outline shrink-0"
+                    onclick={enableVision}
+                    disabled={enablingVision || chatBusy || !!modelDownload}
+                  >
+                    {t(enablingVision ? "images.enabling" : "images.enable")}
+                  </button>
+                </div>
+              {/if}
+            </InstalledModels>
+            {#if machine && machine.suggestions.length > 0}
+              <div class="mt-5">
+                <ModelSuggestionCards
+                  suggestions={machine.suggestions}
+                  installing={!!modelDownload}
+                  heading={app.settings?.activeModel
+                    ? t("settings.otherAis")
+                    : t("settings.suggested")}
+                  lede={app.settings?.activeModel
+                    ? t("settings.otherAisLede")
+                    : t("settings.suggestedLede")}
+                  onInstall={installRec}
+                />
+              </div>
+            {/if}
+
+            <div
+              class="mt-5 flex flex-wrap items-center gap-4 border-t border-navy-950/10 pt-5 dark:border-white/10"
+            >
+              <div class="min-w-0 flex-1">
+                <h3 class="text-[15px] font-semibold text-ink">{t("settings.exploreHeading")}</h3>
+                <p class="mt-0.5 text-[12.5px] leading-snug text-ink-soft">
+                  {t("settings.exploreLede")}
+                </p>
+              </div>
+              <button
+                type="button"
+                class="btn-outline shrink-0"
+                aria-haspopup="dialog"
+                aria-expanded={showExplore}
+                aria-controls={showExplore ? "explore-models-dialog" : undefined}
+                onclick={() => (showExplore = true)}
+              >
+                <Search size={13.5} aria-hidden="true" />
+                {t("settings.browseAis")}
+              </button>
+            </div>
+          </section>
+          {#if !app.settings?.modelsFolder?.missing}
+            {@render folderSection()}
+          {/if}
+        {:else}
+          {#if hasAi}
+            <ApiAccessCard />
+          {/if}
+          <SettingsGroup>
+            <SettingsRow
+              id="reset"
+              title={t("settings.resetHeading")}
+              help={t("settings.resetHelp")}
+            >
+              <button
+                type="button"
+                class="btn-outline text-red-700 hover:border-red-300 hover:bg-red-50 dark:text-red-400 dark:hover:border-red-400/40 dark:hover:bg-red-400/10"
+                aria-haspopup="dialog"
+                aria-expanded={showReset}
+                aria-controls={showReset ? "reset-workspace-dialog" : undefined}
+                onclick={() => (showReset = true)}
+              >
+                {t("settings.reset")}
+              </button>
+            </SettingsRow>
+          </SettingsGroup>
+          <section class="mb-10">
             <button
               type="button"
-              class="btn-outline shrink-0"
-              onclick={() =>
-                (app.update?.switchesToArm
-                  ? api.showUpdateWindow()
-                  : api.openExternal("releases")
-                ).catch(notifyInvokeError)}
+              class="btn-outline"
+              aria-expanded={showDiag}
+              onclick={openDiagnostics}
             >
-              {t("settings.armBuildDownload")}
+              <Stethoscope size={13.5} aria-hidden="true" />
+              {showDiag ? t("settings.hideDiagnostics") : t("settings.diagnostics")}
             </button>
-          </div>
+            {#if showDiag && hasAi}
+              <div class="mt-2 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  class="btn-outline"
+                  onclick={measureAgain}
+                  disabled={measuring || chatBusy || !!modelDownload || !!engineDownload}
+                >
+                  {measuring ? t("settings.measuring") : t("settings.measureAgain")}
+                </button>
+                <p role="status" class="text-sm text-ink-soft">{measureStatus}</p>
+              </div>
+            {/if}
+            {#if showDiag && diag}
+              <div
+                class="card mt-2 px-4 py-4 font-mono text-[11.5px] leading-relaxed break-words text-ink-soft"
+              >
+                <p>
+                  Rebost {diag.version} · engine {diag.engineBuild} ({diag.engineState.state}{diag
+                    .engineState.detail
+                    ? ` · ${diag.engineState.detail}`
+                    : ""})
+                </p>
+                {#if diag.activeAccelerator}
+                  <p>active backend: {diag.activeAccelerator}</p>
+                {/if}
+                {#if diag.lastEngineFallback}
+                  <p>last fallback: {diag.lastEngineFallback}</p>
+                {/if}
+                <p>data: {diag.dataDir}</p>
+                <p class="mt-1 text-[10.5px] text-ink-faint">
+                  {t("settings.dataFolderHint")}
+                </p>
+                <p>
+                  model: {diag.model
+                    ? `${diag.model.name} · ${diag.model.file}`
+                    : t("settings.noneInstalled")}
+                </p>
+                {#if diag.model?.projector || diag.visionError}
+                  <p>
+                    images: {diag.engineState.vision
+                      ? "ready"
+                      : diag.visionError
+                        ? `failed · ${diag.visionError}`
+                        : "off"}
+                  </p>
+                {/if}
+                <p>
+                  index records: {diag.indexRecords} · context budget: {diag.contextBudgetChars} chars
+                </p>
+                {#if diag.benchmark}
+                  <p>
+                    benchmark: {diag.benchmark.promptTokensPerSecond.toFixed(0)} pp tok/s · {diag.benchmark.generationTokensPerSecond.toFixed(
+                      0,
+                    )} gen tok/s · {diag.benchmark.measuredAt}
+                  </p>
+                {/if}
+                <p>
+                  machine: {diag.machine.cpu} · {formatBytes(diag.machine.totalRamBytes)} RAM · preferred
+                  backend:
+                  {diag.machine.accelerator}
+                  {diag.machine.processArch !== diag.machine.osArch
+                    ? ` · ${diag.machine.processArch} on ${diag.machine.osArch}`
+                    : ` · ${diag.machine.processArch}`}
+                </p>
+                <p>formats: {diag.supportedFormats.join(" ")}</p>
+                {#if diag.engineLogPresent}
+                  <p class="mt-2">
+                    engine log location:
+                    <button
+                      type="button"
+                      class="rounded-sm text-left break-all underline decoration-navy-200 underline-offset-2 hover:text-ink hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-800"
+                      aria-label={t("settings.openEngineLog")}
+                      onclick={() => api.openEngineLog().catch(notifyInvokeError)}
+                    >
+                      <code>{diag.engineLogPath}</code>
+                    </button>
+                  </p>
+                  <p class="mt-1 text-[10.5px] leading-relaxed text-ink-faint">
+                    {t("settings.logOnDisk")}
+                  </p>
+                {/if}
+              </div>
+            {/if}
+          </section>
         {/if}
-      {/if}
-
-      {#if modelDownload}
-        <div class="mb-4 rounded-xl border border-paper-line bg-paper-soft px-4 py-3">
-          <DownloadProgress
-            download={modelDownload}
-            cancelable
-            note={app.settings?.activeModel && !app.settings.activeModelMissing
-              ? t("settings.keepUsingChat")
-              : undefined}
-          />
-        </div>
-      {:else if engineDownload}
-        <div class="mb-4 rounded-xl border border-paper-line bg-paper-soft px-4 py-3">
-          <DownloadProgress download={engineDownload} cancelable />
-        </div>
-      {/if}
-
-      <InstalledModels
-        active={app.settings?.activeModel}
-        missing={app.settings?.activeModelMissing}
-        onRestore={restoreModel}
-        others={app.settings?.otherModels ?? []}
-        busy={!!modelDownload}
-      >
-        {#if app.engine.vision}
-          <p class="mt-3 text-sm text-ink-soft">
-            {t("images.ready", { count: app.engine.vision.maxImages })}
-          </p>
-        {:else if visionOffer && !app.settings?.activeModelMissing}
-          <div class="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm">
-            <p class="min-w-0 text-ink-soft">
-              {t("images.enableDescription", { size: formatBytes(visionOffer) })}
-            </p>
-            <button
-              type="button"
-              class="btn-outline shrink-0"
-              onclick={enableVision}
-              disabled={enablingVision || chatBusy || !!modelDownload}
-            >
-              {t(enablingVision ? "images.enabling" : "images.enable")}
-            </button>
-          </div>
-        {/if}
-      </InstalledModels>
-      {#if machine && machine.suggestions.length > 0}
-        <div class="mt-5">
-          <ModelSuggestionCards
-            suggestions={machine.suggestions}
-            installing={!!modelDownload}
-            heading={app.settings?.activeModel ? t("settings.otherAis") : t("settings.suggested")}
-            lede={app.settings?.activeModel
-              ? t("settings.otherAisLede")
-              : t("settings.suggestedLede")}
-            onInstall={installRec}
-          />
-        </div>
-      {/if}
-
-      <div
-        class="mt-5 flex flex-wrap items-center gap-4 border-t border-navy-950/10 pt-5 dark:border-white/10"
-      >
-        <div class="min-w-0 flex-1">
-          <h3 class="text-[15px] font-semibold text-ink">{t("settings.exploreHeading")}</h3>
-          <p class="mt-0.5 text-[12.5px] leading-snug text-ink-soft">
-            {t("settings.exploreLede")}
-          </p>
-        </div>
-        <button
-          type="button"
-          class="btn-outline shrink-0"
-          aria-haspopup="dialog"
-          aria-expanded={showExplore}
-          aria-controls={showExplore ? "explore-models-dialog" : undefined}
-          onclick={() => (showExplore = true)}
-        >
-          <Search size={13.5} aria-hidden="true" />
-          {t("settings.browseAis")}
-        </button>
       </div>
-    </section>
-    {#if !app.settings?.modelsFolder?.missing}
-      {@render folderSection()}
-    {/if}
-    {#if hasAi}
-      <ApiAccessCard />
-    {/if}
-  {/snippet}
-
-  {#snippet folderSection()}
-    {#if app.settings?.modelsFolder}
-      <ModelsFolderCard
-        folder={app.settings.modelsFolder}
-        freeBytes={machine?.profile.freeDiskBytes}
-        installedBytes={aiBytes}
-        busy={!!modelDownload || !!engineDownload || chatBusy || enablingVision}
-        onChanged={loadMachine}
-      />
-    {/if}
-  {/snippet}
-
-  <section class="card mb-6 px-4 py-5 min-[900px]:px-6">
-    <div class="flex flex-wrap items-center gap-4">
-      <img src={icon} alt="" class="h-12 w-12 rounded-[22%]" />
-      <div class="min-w-0 flex-1">
-        <h2 class="text-[15px] font-semibold text-ink">{t("settings.aboutHeading")}</h2>
-        <p class="mt-0.5 text-[12.5px] leading-snug text-ink-soft">
-          {t("officialLineShort")}
-        </p>
-      </div>
-      <button
-        type="button"
-        class="btn-outline shrink-0"
-        onclick={() => api.showAboutWindow().catch(notifyInvokeError)}
-      >
-        {t("settings.open")}
-      </button>
     </div>
-  </section>
-
-  <section class="card mb-6 px-4 py-5 min-[900px]:px-6">
-    <div class="flex flex-wrap items-center gap-4">
-      <div class="min-w-0 flex-1">
-        <h2 class="text-[15px] font-semibold text-ink">{t("settings.resetHeading")}</h2>
-        <p class="mt-0.5 text-[12.5px] leading-snug text-ink-soft">
-          {t("settings.resetHelp")}
-        </p>
-      </div>
-      <button
-        type="button"
-        class="btn-outline shrink-0 text-red-700 hover:border-red-300 hover:bg-red-50 dark:text-red-400 dark:hover:border-red-400/40 dark:hover:bg-red-400/10"
-        aria-haspopup="dialog"
-        aria-expanded={showReset}
-        aria-controls={showReset ? "reset-workspace-dialog" : undefined}
-        onclick={() => (showReset = true)}
-      >
-        {t("settings.reset")}
-      </button>
-    </div>
-  </section>
-
-  <section class="mb-10">
-    <button type="button" class="btn-ghost !text-[12px]" onclick={openDiagnostics}>
-      <Stethoscope size={13} />
-      {showDiag ? t("settings.hideDiagnostics") : t("settings.diagnostics")}
-    </button>
-    {#if showDiag && hasAi}
-      <div class="mt-2 flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          class="btn-outline"
-          onclick={measureAgain}
-          disabled={measuring || chatBusy || !!modelDownload || !!engineDownload}
-        >
-          {measuring ? t("settings.measuring") : t("settings.measureAgain")}
-        </button>
-        <p role="status" class="text-sm text-ink-soft">{measureStatus}</p>
-      </div>
-    {/if}
-    {#if showDiag && diag}
-      <div
-        class="card mt-2 px-4 py-4 font-mono text-[11.5px] leading-relaxed break-words text-ink-soft"
-      >
-        <p>
-          Rebost {diag.version} · engine {diag.engineBuild} ({diag.engineState.state}{diag
-            .engineState.detail
-            ? ` · ${diag.engineState.detail}`
-            : ""})
-        </p>
-        {#if diag.activeAccelerator}
-          <p>active backend: {diag.activeAccelerator}</p>
-        {/if}
-        {#if diag.lastEngineFallback}
-          <p>last fallback: {diag.lastEngineFallback}</p>
-        {/if}
-        <p>data: {diag.dataDir}</p>
-        <p class="mt-1 text-[10.5px] text-ink-faint">
-          {t("settings.dataFolderHint")}
-        </p>
-        <p>
-          model: {diag.model
-            ? `${diag.model.name} · ${diag.model.file}`
-            : t("settings.noneInstalled")}
-        </p>
-        {#if diag.model?.projector || diag.visionError}
-          <p>
-            images: {diag.engineState.vision
-              ? "ready"
-              : diag.visionError
-                ? `failed · ${diag.visionError}`
-                : "off"}
-          </p>
-        {/if}
-        <p>index records: {diag.indexRecords} · context budget: {diag.contextBudgetChars} chars</p>
-        {#if diag.benchmark}
-          <p>
-            benchmark: {diag.benchmark.promptTokensPerSecond.toFixed(0)} pp tok/s · {diag.benchmark.generationTokensPerSecond.toFixed(
-              0,
-            )} gen tok/s · {diag.benchmark.measuredAt}
-          </p>
-        {/if}
-        <p>
-          machine: {diag.machine.cpu} · {formatBytes(diag.machine.totalRamBytes)} RAM · preferred backend:
-          {diag.machine.accelerator}
-          {diag.machine.processArch !== diag.machine.osArch
-            ? ` · ${diag.machine.processArch} on ${diag.machine.osArch}`
-            : ` · ${diag.machine.processArch}`}
-        </p>
-        <p>formats: {diag.supportedFormats.join(" ")}</p>
-        {#if diag.engineLogPresent}
-          <p class="mt-2">
-            engine log location:
-            <button
-              type="button"
-              class="rounded-sm text-left break-all underline decoration-navy-200 underline-offset-2 hover:text-ink hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-800"
-              aria-label={t("settings.openEngineLog")}
-              onclick={() => api.openEngineLog().catch(notifyInvokeError)}
-            >
-              <code>{diag.engineLogPath}</code>
-            </button>
-          </p>
-          <p class="mt-1 text-[10.5px] leading-relaxed text-ink-faint">
-            {t("settings.logOnDisk")}
-          </p>
-        {/if}
-      </div>
-    {/if}
-  </section>
+  {/key}
 </div>
+
+{#snippet folderSection()}
+  {#if app.settings?.modelsFolder}
+    <ModelsFolderCard
+      folder={app.settings.modelsFolder}
+      freeBytes={machine?.profile.freeDiskBytes}
+      installedBytes={aiBytes}
+      busy={!!modelDownload || !!engineDownload || chatBusy || enablingVision}
+      onChanged={loadMachine}
+    />
+  {/if}
+{/snippet}
 
 {#if showExplore}
   <ExploreModelsModal

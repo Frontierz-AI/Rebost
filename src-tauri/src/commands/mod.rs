@@ -7,6 +7,7 @@ mod model;
 mod recipes;
 mod settings;
 mod shelves;
+mod voice;
 
 pub use chat::*;
 pub use images::*;
@@ -14,6 +15,7 @@ pub use model::*;
 pub use recipes::*;
 pub use settings::*;
 pub use shelves::*;
+pub use voice::*;
 
 pub(crate) type CmdResult<T> = Result<T, String>;
 
@@ -75,6 +77,13 @@ pub(crate) fn map_user_error(text: &str) -> String {
         ("models-folder-name-taken", "errors.modelsFolderNameTaken"),
         ("models-folder-no-ais", "errors.modelsFolderNoAis"),
         ("models-folder-nested", "errors.modelsFolderNested"),
+        ("mic-denied", "voice.micDenied"),
+        ("mic-missing", "voice.nothingHeard"),
+        ("nothing-heard", "voice.nothingHeard"),
+        ("voice-cpu", "voice.cpuUnsupported"),
+        ("voice-off", "voice.off"),
+        ("transcribe", "voice.failed"),
+        ("load voice model", "voice.failed"),
     ] {
         if lower.contains(code) {
             return rust_i18n::t!(key).into();

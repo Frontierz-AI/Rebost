@@ -7,6 +7,11 @@
 //   node scripts/latest-json.mjs --bundle-dir src-tauri/target/release/bundle --triple x86_64-unknown-linux-gnu
 //   node scripts/latest-json.mjs --combine
 //
+// `whatsNew` holds the release line's What's new items per UI locale, read
+// from locales/*.json (src/lib/whats-new.ts reads them the same way). `notes`
+// stays plain English text, because 1.3.3 and older print it as it is; it
+// defaults to the English items unless --notes is given.
+//
 // Linux writes one entry per package (`linux-x86_64-appimage`, `-deb`, `-rpm`).
 // The updater looks for `{os}-{arch}-{bundle}` first, so each install updates
 // with its own format. There is no bare `linux-x86_64` entry: a binary built
@@ -18,6 +23,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CARGO_TOML = path.join(ROOT, "src-tauri/Cargo.toml");
+const LOCALES = path.join(ROOT, "locales");
 const OUT_DIR = path.join(ROOT, "src-tauri/target/updater");
 const MERGED = path.join(OUT_DIR, "latest.json");
 const DIST_MERGED = path.join(ROOT, "dist/latest.json");
@@ -130,10 +136,42 @@ async function findPair(bundleDir, suffixes = [".app.tar.gz", ".exe"]) {
   return null;
 }
 
-function emptyManifest(version, notes) {
+// "1.4.2" → "v1_4", the catalog key under whatsNew.releases.
+function releaseKey(version) {
+  return `v${version.split(".").slice(0, 2).join("_")}`;
+}
+
+// { en: [{ lead, body }], ca: [...] } in English order, English where a
+// catalog has no translation. Empty when the release line has no items.
+async function whatsNewManifest(version) {
+  const key = releaseKey(version);
+  const catalogs = {};
+  for (const name of (await readdir(LOCALES)).filter((file) => file.endsWith(".json")).sort()) {
+    catalogs[name.slice(0, -5)] = JSON.parse(await readFile(path.join(LOCALES, name), "utf8"));
+  }
+  const english = Object.entries(catalogs.en?.whatsNew?.releases?.[key] ?? {});
+  if (english.length === 0) return {};
+  return Object.fromEntries(
+    Object.entries(catalogs).map(([locale, catalog]) => {
+      const local = catalog.whatsNew?.releases?.[key] ?? {};
+      return [
+        locale,
+        english.map(([id, item]) => ({
+          lead: local[id]?.lead ?? item.lead,
+          body: local[id]?.body ?? item.body,
+        })),
+      ];
+    }),
+  );
+}
+
+async function emptyManifest(version, notes) {
+  const whatsNew = await whatsNewManifest(version);
+  const english = (whatsNew.en ?? []).map((item) => `${item.lead} ${item.body}`).join("\n");
   return {
     version,
-    notes: notes || "",
+    notes: notes || english,
+    whatsNew,
     pub_date: new Date().toISOString(),
     platforms: {},
   };
@@ -168,7 +206,7 @@ async function addPlatform({ bundleDir, triple, notes }) {
   }
 
   const publicName = publicUpdaterFilename(version, platform);
-  const fragment = emptyManifest(version, notes);
+  const fragment = await emptyManifest(version, notes);
   fragment.platforms[platform] = {
     signature,
     url: assetUrl(repository, version, publicName),
@@ -182,7 +220,7 @@ async function addPlatform({ bundleDir, triple, notes }) {
 
 // bundleDir is the `bundle` folder that holds appimage/, deb/ and rpm/.
 async function addLinuxPlatforms({ bundleDir, platform, version, repository, notes }) {
-  const fragment = emptyManifest(version, notes);
+  const fragment = await emptyManifest(version, notes);
   const filenames = [];
   for (const bundle of LINUX_BUNDLES) {
     const dir = path.join(bundleDir, bundle.dir);
@@ -234,7 +272,7 @@ async function combine({ notes }) {
   } catch {
     names = [];
   }
-  const merged = emptyManifest(version, notes);
+  const merged = await emptyManifest(version, notes);
   for (const name of names.sort()) {
     const fragment = JSON.parse(await readFile(path.join(OUT_DIR, name), "utf8"));
     if (fragment.version !== version) continue;
@@ -289,4 +327,12 @@ if (isMain) {
   });
 }
 
-export { latestJsonUrl, repoRoot, assetUrl, packageField, publicUpdaterFilename };
+export {
+  latestJsonUrl,
+  repoRoot,
+  assetUrl,
+  packageField,
+  publicUpdaterFilename,
+  emptyManifest,
+  whatsNewManifest,
+};

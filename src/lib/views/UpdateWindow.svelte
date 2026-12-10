@@ -12,7 +12,8 @@
   import { focusTrap } from "$lib/focus-trap";
   import { isMac } from "$lib/platform";
   import icon from "../../assets/rebost-icon.png";
-  import { t } from "$lib/i18n.svelte";
+  import { i18n, t } from "$lib/i18n.svelte";
+  import { updateItems } from "$lib/whats-new";
 
   let info = $state<AppUpdate | null>(null);
   let installing = $state(false);
@@ -26,6 +27,7 @@
       : 0,
   );
   const determinate = $derived(!!contentLength && contentLength > 0);
+  const items = $derived(info ? updateItems(info, i18n.locale) : []);
 
   onMount(() => {
     document.title = t("update.windowTitle");
@@ -122,7 +124,15 @@
     {/if}
   </header>
 
-  {#if info?.notes}
+  {#if items.length > 0}
+    <ul
+      class="about-reveal mx-7 mt-4 max-h-28 space-y-1.5 overflow-y-auto text-[12.5px] leading-relaxed text-ink-soft"
+    >
+      {#each items as item (item.lead)}
+        <li><strong class="font-semibold text-ink">{item.lead}</strong> {item.body}</li>
+      {/each}
+    </ul>
+  {:else if info?.notes}
     <p
       class="about-reveal mx-7 mt-4 max-h-20 overflow-y-auto text-center text-[12.5px] leading-relaxed text-ink-soft"
     >

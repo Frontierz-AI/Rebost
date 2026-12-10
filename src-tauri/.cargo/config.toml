@@ -11,3 +11,10 @@ rustflags = ["-Clinker-features=-lld", "-Clink-arg=-fuse-ld=bfd"]
 # erratum). Snapdragon PCs are not that chip. Skip the check so the installer links.
 [target.aarch64-pc-windows-msvc]
 rustflags = ["-C", "link-arg=/arm64hazardfree"]
+
+# whisper.cpp would otherwise compile for the build machine's own processor
+# (`-march=native`), and a release built on a new Mac or CI runner would crash
+# on older ones. Off, x86_64 targets AVX2/FMA/F16C, which `voice::cpu_supported`
+# checks before loading the model.
+[env]
+GGML_NATIVE = "OFF"

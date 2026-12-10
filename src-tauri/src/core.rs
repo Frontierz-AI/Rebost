@@ -309,6 +309,7 @@ pub struct Ctx {
     /// Old AI files the latest folder change kept (a move, or a restart
     /// finishing an interrupted one). Settings mentions them.
     pub models_move_kept: std::sync::atomic::AtomicUsize,
+    pub voice: crate::voice::Voice,
 }
 
 impl Ctx {
@@ -332,6 +333,7 @@ impl Ctx {
             ingest_queue: IngestQueue::new(),
             runtime_plan: RwLock::new(None),
             models_move_kept: std::sync::atomic::AtomicUsize::new(0),
+            voice: Default::default(),
         });
         if let Err(error) = crate::search::restore::restore_if_pending(&ctx) {
             log::warn!("restore search index: {error:#}; will retry on next launch");

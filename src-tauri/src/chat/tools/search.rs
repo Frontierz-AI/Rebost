@@ -90,6 +90,7 @@ pub(super) fn search_shelf(tool: &ToolCtx<'_>, query: &str) -> ToolOutcome {
     );
     ToolOutcome {
         save: None,
+        moved: None,
         message: format_passages(&header, &kept),
         file: None,
         change: SourceChange::Append(kept),
@@ -214,6 +215,7 @@ pub(super) fn look_around(tool: &ToolCtx<'_>, id: &str) -> ToolOutcome {
     };
     ToolOutcome {
         save: None,
+        moved: None,
         message: format_passages(&header, std::slice::from_ref(&updated)),
         file: Some(clip_label(&source.title)).filter(|s| !s.is_empty()),
         change: SourceChange::ReplaceOne(updated),

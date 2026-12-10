@@ -52,6 +52,7 @@ describe("catalogs", () => {
       "compare-documents",
       "document-key-terms",
       "policy-qa",
+      "tidy-shelf",
     ]);
   });
 

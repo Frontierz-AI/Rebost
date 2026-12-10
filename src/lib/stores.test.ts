@@ -19,25 +19,34 @@ const mock = vi.hoisted(() => ({
     threadEnsureUploadShelf: vi.fn(),
     threadSetShelf: vi.fn(),
     shelfImportPaths: vi.fn(),
+    whatsNewSeen: vi.fn(),
   },
 }));
 vi.mock("./api", async (importOriginal) => {
   const original = await importOriginal<typeof import("./api")>();
   const events = Object.fromEntries(
-    ["engine", "download", "ingest", "webApproval", "shelfStats", "shelves", "chat", "update"].map(
-      (name) => [
-        name,
-        (handler: (event: unknown) => void) => {
-          if (mock.failListener && name === "ingest")
-            return Promise.reject(new Error("listen failed"));
-          mock.handlers.set(name, handler);
-          return Promise.resolve(() => {
-            mock.removed++;
-            if (mock.handlers.get(name) === handler) mock.handlers.delete(name);
-          });
-        },
-      ],
-    ),
+    [
+      "engine",
+      "download",
+      "ingest",
+      "approval",
+      "shelfStats",
+      "shelves",
+      "chat",
+      "update",
+      "audioProgress",
+    ].map((name) => [
+      name,
+      (handler: (event: unknown) => void) => {
+        if (mock.failListener && name === "ingest")
+          return Promise.reject(new Error("listen failed"));
+        mock.handlers.set(name, handler);
+        return Promise.resolve(() => {
+          mock.removed++;
+          if (mock.handlers.get(name) === handler) mock.handlers.delete(name);
+        });
+      },
+    ]),
   );
   return { ...original, api: { ...original.api, ...mock.api }, events };
 });
@@ -70,6 +79,7 @@ beforeEach(() => {
   mock.api.engineStatus.mockResolvedValue({ state: "no-model" });
   mock.api.updateInfo.mockResolvedValue(null);
   mock.api.threadMessages.mockResolvedValue({ messages: [], hasOlder: false });
+  mock.api.whatsNewSeen.mockResolvedValue(undefined);
 });
 
 describe("asynchronous app state", () => {
@@ -85,17 +95,32 @@ describe("asynchronous app state", () => {
     expect(state.app.engine.state).toBe("ready");
     expect(state.app.ready).toBe(true);
   });
+  it("forgets the AI in use when its first start fails", async () => {
+    const state = await import("./stores.svelte");
+    await state.bootstrap();
+    const model = { file: "a.gguf", name: "Gemma", source: "huggingface", reference: "a" };
+    const base = await mock.api.settingsGet();
+    mock.api.settingsGet.mockResolvedValue({ ...base, activeModel: model });
+    mock.handlers.get("engine")!({ state: "starting", modelName: "Gemma" });
+    await vi.waitFor(() => expect(state.app.settings?.activeModel?.name).toBe("Gemma"));
+    mock.api.settingsGet.mockResolvedValue({ ...base, activeModel: null, otherModels: [model] });
+    mock.handlers.get("engine")!({ state: "no-model", detail: "ai-didnt-start" });
+    mock.handlers.get("download")!({ id: "model:a", kind: "model", error: "warmup-failed" });
+    await vi.waitFor(() => expect(state.app.settings?.activeModel).toBeNull());
+    expect(state.app.settings?.otherModels).toEqual([model]);
+    expect(state.aiDidntStart()).toBe(true);
+  });
   it("cleans failed subscriptions and permits a complete retry", async () => {
     const state = await import("./stores.svelte");
     mock.failListener = true;
     await expect(state.bootstrap()).rejects.toThrow();
     expect(state.app.bootstrapError).toBe(true);
-    expect(mock.removed).toBe(7);
+    expect(mock.removed).toBe(8);
     expect(mock.api.engineStatus).not.toHaveBeenCalled();
     mock.failListener = false;
     await state.bootstrap();
     expect(state.app.ready).toBe(true);
-    expect(mock.handlers.size).toBe(8);
+    expect(mock.handlers.size).toBe(9);
   });
   it("rejects a stale A-to-B-to-A conversation load", async () => {
     const state = await import("./stores.svelte");
@@ -258,4 +283,38 @@ it("restores an image-only draft when sending fails before acknowledgement", asy
   expect(state.chatState.imageDrafts.t).toEqual([image]);
   expect(state.chatState.messages).toEqual([]);
   expect(state.chatState.sentImages.t).toBeUndefined();
+});
+
+describe("What's new", () => {
+  it("opens once after an update to a line that has items, and remembers it", async () => {
+    mock.api.settingsGet.mockResolvedValue({
+      onboardingDone: true,
+      textSize: "default",
+      uiLocale: "en",
+      resolvedLocale: "en",
+      releaseLine: "1.4",
+      whatsNewUnseen: true,
+    });
+    const state = await import("./stores.svelte");
+    await state.bootstrap();
+    expect(state.app.whatsNew).toBe(true);
+    expect(mock.api.whatsNewSeen).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays closed when there is nothing new to say", async () => {
+    mock.api.settingsGet.mockResolvedValue({
+      onboardingDone: true,
+      textSize: "default",
+      uiLocale: "en",
+      resolvedLocale: "en",
+      releaseLine: "0.1",
+      whatsNewUnseen: true,
+    });
+    const state = await import("./stores.svelte");
+    await state.bootstrap();
+    expect(state.app.whatsNew).toBe(false);
+    state.handleMenuAction("whats-new");
+    expect(state.app.whatsNew).toBe(true);
+    expect(mock.api.whatsNewSeen).not.toHaveBeenCalled();
+  });
 });

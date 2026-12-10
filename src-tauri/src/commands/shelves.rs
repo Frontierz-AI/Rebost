@@ -521,6 +521,7 @@ pub async fn shelf_import_paths(
 pub async fn pick_files(
     app: AppHandle,
     pending: State<'_, PendingImports>,
+    ctx: State<'_, Arc<Ctx>>,
     engine: State<'_, Arc<crate::engine::Engine>>,
     images_only: Option<bool>,
 ) -> CmdResult<Option<Vec<String>>> {
@@ -536,6 +537,9 @@ pub async fn pick_files(
             .map(String::as_str)
             .collect()
     };
+    if images_only != Some(true) && crate::core::read_lock(&ctx.settings).voice_ready() {
+        extensions.extend(crate::voice::AUDIO_EXTENSIONS);
+    }
     extensions.sort_unstable();
     if vision {
         extensions.extend(["png", "jpg", "jpeg"]);
@@ -605,6 +609,7 @@ pub fn document_card(
 ) -> CmdResult<Card> {
     require_id(&shelf_id)?;
     require_id(&doc_id)?;
+    let doc_id = crate::core::read_lock(&ctx.library).current_id(&shelf_id, &doc_id);
     crate::ingest::card::read_card(&ctx.paths.card_path(&shelf_id, &doc_id)).map_err(friendly)
 }
 
@@ -622,6 +627,7 @@ pub fn document_text(
 ) -> CmdResult<crate::ingest::excerpt::DocumentExcerpt> {
     require_id(&shelf_id)?;
     require_id(&doc_id)?;
+    let doc_id = crate::core::read_lock(&ctx.library).current_id(&shelf_id, &doc_id);
     let text = std::fs::read_to_string(ctx.paths.extracted_path(&shelf_id, &doc_id))
         .map_err(|_| "No extracted text yet.".to_string())?;
     let doc = crate::core::read_lock(&ctx.library).document(&shelf_id, &doc_id);
@@ -809,6 +815,7 @@ mod tests {
             extraction: 0,
             updated_at: hour_ago,
             source_label: "Imported".into(),
+            former_ids: Vec::new(),
         });
         let status = || {
             crate::core::read_lock(&ctx.library)

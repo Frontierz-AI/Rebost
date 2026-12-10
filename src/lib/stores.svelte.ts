@@ -8,7 +8,7 @@ import {
   type AppUpdate,
   type DocumentMeta,
   type IngestEvent,
-  type WebApproval,
+  type Approval,
   type ChatEvent,
   type DownloadEvent,
   type EngineStatus,
@@ -31,6 +31,7 @@ import {
 import { clipChars, PROMPT_MAX_CHARS } from "./text-cap";
 import { applyTextSize, parseTextSize, persistTextSize, stepTextSize } from "./text-size";
 import { applyLocale, parseAppLocale, parseLocalePref, type LocalePref } from "./i18n.svelte";
+import { whatsNewItems } from "./whats-new";
 
 export type View = "chat" | "shelves" | "recipes" | "settings";
 
@@ -54,6 +55,12 @@ export const app = $state({
   ingestTick: 0,
   /** Set only when a newer GitHub release is confirmed. Never set on a failed check. */
   update: null as AppUpdate | null,
+  /** What's new is open. */
+  whatsNew: false,
+  /** "Turn on voice" is open. */
+  voiceOffer: false,
+  /** Minutes transcribed, by document id, while an audio file is read. */
+  audioProgress: {} as Record<string, { done: number; total: number }>,
 });
 
 export const chatState = $state({
@@ -62,7 +69,7 @@ export const chatState = $state({
   drafts: {} as Record<string, string>,
   imports: {} as Record<string, number>,
   imageImports: {} as Record<string, number>,
-  webApprovals: {} as Record<string, WebApproval>,
+  approvals: {} as Record<string, Approval>,
   messages: [] as StoredMessage[],
   /** Composer draft — lives here so Recipes can pre-fill it. */
   draft: "",
@@ -70,6 +77,8 @@ export const chatState = $state({
   draftFocus: 0,
   /** Set by the search shortcut; Chat opens the conversation list and focuses its search. */
   searchFocusPending: false,
+  /** Set by the dictation shortcut; the composer starts or stops listening. */
+  dictatePending: false,
   /** Shelf the composer shows; synced from the open thread when there is one. */
   selectedShelfId: null as string | null,
   /** Hidden upload Shelf for the open conversation, if files were attached. */
@@ -223,6 +232,14 @@ export function handleMenuAction(action: MenuAction) {
     case "text-smaller":
       bumpTextSize(-1);
       return;
+    case "whats-new":
+      if (app.ready && !app.onboarding) app.whatsNew = true;
+      return;
+    case "dictate":
+      if (!app.ready || app.onboarding) return;
+      goView("chat");
+      chatState.dictatePending = true;
+      return;
     default: {
       const _exhaustive: never = action;
       return _exhaustive;
@@ -282,6 +299,12 @@ let settingsLoad = 0;
 export function invalidateSettingsLoads() {
   settingsLoad += 1;
 }
+
+/** The last AI downloaded but did not start; it waits under Also installed. */
+export function aiDidntStart(): boolean {
+  return app.engine.state === "no-model" && app.engine.detail === "ai-didnt-start";
+}
+
 export async function refreshSettings() {
   const load = ++settingsLoad;
   const settings = await api.settingsGet();
@@ -289,6 +312,12 @@ export async function refreshSettings() {
   app.settings = settings;
   paintTextSize(parseTextSize(app.settings.textSize));
   applyLocale(parseAppLocale(app.settings.resolvedLocale));
+}
+
+/** Turn voice on (downloading its model the first time). Throws on failure. */
+export async function turnOnVoice() {
+  invalidateSettingsLoads();
+  app.settings = await api.voiceTurnOn();
 }
 
 function paintTextSize(size: TextSize) {
@@ -597,6 +626,15 @@ function enqueueChatEvent(event: ChatEvent) {
   chatTimer ??= setTimeout(flushChatEvents, 40);
 }
 
+/** First launch of a new release line after an update: show What's new, then remember it. */
+function showWhatsNewOnce() {
+  const settings = app.settings;
+  if (!settings?.whatsNewUnseen) return;
+  if (whatsNewItems("en", settings.releaseLine).length === 0) return;
+  app.whatsNew = true;
+  api.whatsNewSeen().catch((error) => logInvokeError(error, "remember What's new"));
+}
+
 let booting: Promise<void> | null = null;
 let unlisteners: (() => void)[] = [];
 export function bootstrap(): Promise<void> {
@@ -625,7 +663,8 @@ async function initialize() {
   subscribe(events.engine, (status) => {
     const previousName = app.engine.modelName;
     app.engine = status;
-    if (status.modelName && status.modelName !== previousName) {
+    // The AI in use changed, or is gone after a failed start or switch.
+    if (status.modelName !== previousName) {
       void refreshSettings().catch(notifyInvokeError);
     }
   });
@@ -649,10 +688,16 @@ async function initialize() {
       if (message) notify(message);
     }
   });
-  subscribe(events.ingest, applyDocumentDelta);
-  subscribe(events.webApproval, (event) => {
-    if (event.resolved) delete chatState.webApprovals[event.threadId];
-    else chatState.webApprovals[event.threadId] = event;
+  subscribe(events.ingest, (event) => {
+    applyDocumentDelta(event);
+    if (event.status !== "reading") delete app.audioProgress[event.documentId];
+  });
+  subscribe(events.audioProgress, ({ documentId, done, total }) => {
+    app.audioProgress[documentId] = { done, total };
+  });
+  subscribe(events.approval, (event) => {
+    if ("resolved" in event) delete chatState.approvals[event.threadId];
+    else chatState.approvals[event.threadId] = event;
   });
   subscribe(events.shelfStats, (event) => {
     const shelf = app.shelves.find((s) => s.id === event.shelfId);
@@ -708,6 +753,7 @@ async function initialize() {
     for (const event of queued) event();
     live = true;
     app.ready = true;
+    showWhatsNewOnce();
     void api
       .updateInfo()
       .then((update) => {

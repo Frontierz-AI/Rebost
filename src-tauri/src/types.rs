@@ -90,6 +90,10 @@ pub struct DocumentMeta {
     /// it as independent evidence. Missing in older registries means false.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub written_by_rebost: bool,
+    /// Ids this file had before Chat moved it on its Shelf, so citations
+    /// made before the move still open.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub former_ids: Vec<String>,
 }
 
 /// The deterministic Card kept for each document (`rebost-card/v1`).

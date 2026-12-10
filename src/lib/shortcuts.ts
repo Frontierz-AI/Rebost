@@ -25,7 +25,16 @@ export function shortcutAction(event: KeyboardEvent): MenuAction | null {
   const sizeAction = textSizeAction(event);
   if (sizeAction) return sizeAction;
   if (event.shiftKey) {
-    return event.key === "f" || event.key === "F" ? "search-conversations" : null;
+    switch (event.key) {
+      case "f":
+      case "F":
+        return "search-conversations";
+      case "d":
+      case "D":
+        return "dictate";
+      default:
+        return null;
+    }
   }
   switch (event.key) {
     case "n":
@@ -54,6 +63,7 @@ export function parseMenuAction(action: string): MenuAction | null {
     case "view-settings":
     case "text-larger":
     case "text-smaller":
+    case "whats-new":
       return action;
     default:
       return null;

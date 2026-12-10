@@ -160,20 +160,31 @@ jobs:
         with:
           name: engine-arm64-signed
           path: engine-signed
-      - name: Tesseract without NEON code on Windows on Arm
+      - name: Tesseract and whisper.cpp on Windows on Arm
         # MSVC defines __ARM_ARCH_ISA_A64, so with FAST_FLOAT Tesseract calls
         # its NEON functions, but it only builds them for GCC and Clang (they
         # use vector extensions MSVC rejects) and rebost.exe fails to link.
         # Without FAST_FLOAT, Tesseract computes in double precision with its
-        # generic code. This toolchain file is read only for this target.
+        # generic code. ggml (in whisper.cpp) refuses MSVC on ARM outright, so
+        # that one build uses Visual Studio's ClangCL toolset. clang-cl rejects
+        # try/catch unless exceptions are on, and the flags Cargo passes replace
+        # CMake's default /EHsc. This toolchain file is read only for this target.
         if: ${{ matrix.label == 'ARM64' }}
         run: |
           $dir = "$env:RUNNER_TEMP/cmake".Replace('\', '/')
           New-Item -ItemType Directory -Force $dir | Out-Null
-          Set-Content "$dir/toolchain.cmake" "set(CMAKE_PROJECT_INCLUDE `"$dir/tesseract.cmake`")"
-          Set-Content "$dir/tesseract.cmake" @'
+          Set-Content "$dir/toolchain.cmake" @"
+          set(CMAKE_PROJECT_INCLUDE "$dir/project.cmake")
+          if(CMAKE_SOURCE_DIR MATCHES "whisper")
+            set(CMAKE_GENERATOR_TOOLSET ClangCL)
+          endif()
+          "@
+          Set-Content "$dir/project.cmake" @'
           if(PROJECT_NAME STREQUAL "tesseract")
             set(FAST_FLOAT OFF CACHE BOOL "" FORCE)
+          endif()
+          if(CMAKE_SOURCE_DIR MATCHES "whisper")
+            add_compile_options(/EHsc)
           endif()
           '@
           "CMAKE_TOOLCHAIN_FILE_aarch64_pc_windows_msvc=$dir/toolchain.cmake" >> $env:GITHUB_ENV

@@ -24,6 +24,7 @@ describe("parseMenuAction", () => {
     expect(parseMenuAction("view-settings")).toBe("view-settings");
     expect(parseMenuAction("text-larger")).toBe("text-larger");
     expect(parseMenuAction("text-smaller")).toBe("text-smaller");
+    expect(parseMenuAction("whats-new")).toBe("whats-new");
     expect(parseMenuAction("nope")).toBeNull();
   });
 });
@@ -47,6 +48,7 @@ describe("shortcutAction", () => {
     const mod = isMac() ? { meta: true } : { ctrl: true };
     expect(shortcutAction(key("F", { ...mod, shift: true }))).toBe("search-conversations");
     expect(shortcutAction(key("f", { ...mod, shift: true }))).toBe("search-conversations");
+    expect(shortcutAction(key("D", { ...mod, shift: true }))).toBe("dictate");
     expect(shortcutAction(key("f", mod))).toBeNull();
     expect(shortcutAction(key("N", { ...mod, shift: true }))).toBeNull();
     expect(shortcutAction(key("F", { ...mod, shift: true, alt: true }))).toBeNull();

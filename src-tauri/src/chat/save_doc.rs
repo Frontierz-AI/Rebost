@@ -638,6 +638,7 @@ fn write_into_shelf(
         extraction: 0,
         updated_at: crate::timestamps::now_string(),
         source_label: "Imported".into(),
+        former_ids: Vec::new(),
     };
     // Registered before the bytes land, so the folder watcher's own job
     // finds the "written by Rebost" mark already there.
@@ -1071,6 +1072,7 @@ mod tests {
                     extraction: 0,
                     updated_at: "2026-01-01T00:00:00Z".into(),
                     source_label: "Imported".into(),
+                    former_ids: Vec::new(),
                 });
             }
         }

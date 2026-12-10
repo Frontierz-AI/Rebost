@@ -282,6 +282,7 @@ fn user(ctx: &Ctx, thread_id: &str, shelf_id: Option<&str>, text: &str) -> anyho
     let message = StoredMessage {
         images: Vec::new(),
         saved: None,
+        moved: None,
         id: rebost::ids::message_id(),
         role: "user".into(),
         text: text.into(),
@@ -311,6 +312,7 @@ fn assistant(
     let message = StoredMessage {
         images: Vec::new(),
         saved: None,
+        moved: None,
         id: rebost::ids::message_id(),
         role: "assistant".into(),
         text: text.into(),

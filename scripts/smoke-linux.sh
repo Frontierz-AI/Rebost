@@ -81,15 +81,18 @@ case "$KIND" in
     ;;
   appimage)
     # The AppImage carries WebKitGTK but, like any AppImage, expects the
-    # desktop's own display stack (Wayland/X11 clients, Mesa EGL/GL/GLES, fonts).
-    # GTK 3 and Mesa stand in for a desktop; WebKitGTK itself is not installed.
+    # desktop's own display and sound stack (Wayland/X11 clients, Mesa
+    # EGL/GL/GLES, fonts, ALSA). GTK 3, Mesa and ALSA stand in for a desktop;
+    # WebKitGTK itself is not installed.
     case "$ID" in
       ubuntu | debian)
         gtk=libgtk-3-0t64
+        alsa=libasound2t64
         apt-cache show "$gtk" >/dev/null 2>&1 || gtk=libgtk-3-0
-        apt-get install -y -qq --no-install-recommends "$gtk" libegl1 libegl-mesa0 libgl1 libgles2 libgbm1 >/dev/null
+        apt-cache show "$alsa" >/dev/null 2>&1 || alsa=libasound2
+        apt-get install -y -qq --no-install-recommends "$gtk" "$alsa" libegl1 libegl-mesa0 libgl1 libgles2 libgbm1 >/dev/null
         ;;
-      fedora) dnf install -y -q --setopt=install_weak_deps=False gtk3 mesa-libEGL mesa-libGL mesa-libgbm libglvnd-gles ;;
+      fedora) dnf install -y -q --setopt=install_weak_deps=False gtk3 alsa-lib mesa-libEGL mesa-libGL mesa-libgbm libglvnd-gles ;;
     esac
     chmod +x "$FILE"
     work="$(mktemp -d)"

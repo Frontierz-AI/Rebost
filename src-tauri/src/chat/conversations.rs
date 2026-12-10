@@ -75,6 +75,9 @@ pub struct StoredMessage {
     /// This answer saved as a document on the Shelf (or why it was not).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub saved: Option<super::save_doc::SavedDocument>,
+    /// Files this answer moved on the Shelf, for Undo after a restart.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moved: Option<super::organize::MoveBatch>,
 }
 
 fn default_status() -> String {
@@ -665,6 +668,7 @@ mod tests {
         let message = StoredMessage {
             images: Vec::new(),
             saved: None,
+            moved: None,
             id: crate::ids::message_id(),
             role: "user".into(),
             text: "Explain EBITDA in simple terms for our monthly board meeting".into(),
@@ -693,6 +697,7 @@ mod tests {
     fn user_line(text: &str) -> StoredMessage {
         StoredMessage {
             saved: None,
+            moved: None,
             images: Vec::new(),
             id: crate::ids::message_id(),
             role: "user".into(),
@@ -813,6 +818,7 @@ mod tests {
         let message = StoredMessage {
             images: Vec::new(),
             saved: None,
+            moved: None,
             id: crate::ids::message_id(),
             role: "user".into(),
             text: "What changed this week?".into(),
@@ -837,6 +843,7 @@ mod tests {
         let first = StoredMessage {
             images: Vec::new(),
             saved: None,
+            moved: None,
             id: crate::ids::message_id(),
             role: "user".into(),
             text: "First question about the lease".into(),
@@ -852,6 +859,7 @@ mod tests {
         let second = StoredMessage {
             images: Vec::new(),
             saved: None,
+            moved: None,
             id: crate::ids::message_id(),
             role: "user".into(),
             text: "And the dates?".into(),
@@ -873,6 +881,7 @@ mod tests {
             &[StoredMessage {
                 images: Vec::new(),
                 saved: None,
+                moved: None,
                 id: "m1".into(),
                 role: "assistant".into(),
                 text: "Notice is 90 days. [S1]".into(),
@@ -912,6 +921,7 @@ mod tests {
     fn stored(id: &str, text: &str) -> StoredMessage {
         StoredMessage {
             saved: None,
+            moved: None,
             images: Vec::new(),
             id: id.into(),
             role: "user".into(),

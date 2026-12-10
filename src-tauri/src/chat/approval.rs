@@ -1,6 +1,8 @@
-//! A model cannot send local context over the network without reviewing the exact payload.
+//! A model cannot send local context over the network, or change files,
+//! without the user reviewing the exact request.
 
-use crate::core::{mutex_lock, read_lock, Ctx};
+use crate::core::{mutex_lock, Ctx};
+use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Mutex, OnceLock};
@@ -17,25 +19,25 @@ pub(crate) fn resolve(id: &str, allowed: bool) {
     }
 }
 
+/// Show `review` (an object with a `kind`) to the user and wait for an
+/// answer. `permitted` is checked before asking and again after the answer,
+/// so a setting turned off meanwhile still wins.
 pub(super) async fn request(
     ctx: &Ctx,
     thread_id: &str,
-    action: &str,
-    value: &str,
+    mut review: Value,
+    permitted: impl Fn() -> bool,
     cancel: &AtomicBool,
 ) -> bool {
-    if !read_lock(&ctx.settings).allow_online_research {
+    if !permitted() {
         return false;
     }
     let id = crate::ids::message_id();
     let (sender, receiver) = oneshot::channel();
     mutex_lock(pending()).insert(id.clone(), sender);
-    ctx.events.emit(
-        "rebost://web-approval",
-        serde_json::json!({
-            "id": id, "threadId": thread_id, "action": action, "value": value,
-        }),
-    );
+    review["id"] = id.clone().into();
+    review["threadId"] = thread_id.into();
+    ctx.events.emit("rebost://approval", review);
     let allowed = tokio::select! {
         biased;
         _ = crate::engine::wait_if_cancelled(cancel) => false,
@@ -43,21 +45,22 @@ pub(super) async fn request(
     };
     mutex_lock(pending()).remove(&id);
     ctx.events.emit(
-        "rebost://web-approval",
+        "rebost://approval",
         serde_json::json!({ "id": id, "threadId": thread_id, "resolved": true }),
     );
-    allowed && read_lock(&ctx.settings).allow_online_research
+    allowed && permitted()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::core::read_lock;
     use std::sync::Arc;
     #[derive(Default)]
     struct Record(Mutex<Vec<serde_json::Value>>);
     impl crate::core::Events for Record {
         fn emit(&self, name: &str, value: serde_json::Value) {
-            if name == "rebost://web-approval" {
+            if name == "rebost://approval" {
                 mutex_lock(&self.0).push(value);
             }
         }
@@ -73,15 +76,19 @@ mod tests {
         .unwrap();
         (dir, ctx, events)
     }
+    fn web(value: &str) -> Value {
+        serde_json::json!({ "kind": "web", "action": "read_web_page", "value": value })
+    }
     #[tokio::test]
     async fn offline_setting_never_offers_an_outbound_request() {
         let (_dir, ctx, events) = fixture();
+        let online = || read_lock(&ctx.settings).allow_online_research;
         assert!(
             !request(
                 &ctx,
                 "t",
-                "search_web",
-                "private phrase",
+                web("private phrase"),
+                online,
                 &AtomicBool::new(false)
             )
             .await
@@ -94,11 +101,12 @@ mod tests {
         crate::core::write_lock(&ctx.settings).allow_online_research = true;
         let task_ctx = ctx.clone();
         let task = tokio::spawn(async move {
+            let online = || read_lock(&task_ctx.settings).allow_online_research;
             request(
                 &task_ctx,
                 "t",
-                "read_web_page",
-                "https://example.com/private?secret=123",
+                web("https://example.com/private?secret=123"),
+                online,
                 &AtomicBool::new(false),
             )
             .await
@@ -108,6 +116,7 @@ mod tests {
                 let event = mutex_lock(&events.0).first().cloned();
                 if let Some(event) = event {
                     assert_eq!(event["value"], "https://example.com/private?secret=123");
+                    assert_eq!(event["kind"], "web");
                     break event["id"].as_str().unwrap().to_string();
                 }
                 tokio::task::yield_now().await;
