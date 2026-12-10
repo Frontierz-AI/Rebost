@@ -93,6 +93,9 @@
   </keywords>
 
   <releases>
+    <release version="1.3.3" date="2026-12-10">
+      <description><p>Computers with 8 or 12 GB of memory get Nanbeige4.3 3B as the suggested AI. Rebost reads PDFs and presentations more accurately and reads every Shelf file again once after updating.</p></description>
+    </release>
     <release version="1.3.2" date="2026-12-04">
       <description><p>Computers with 64 GB of memory or more get Qwen4 35B A3B as the suggested AI. The AI engine moves to llama.cpp 1.1.1, and other components are updated.</p></description>
     </release>
