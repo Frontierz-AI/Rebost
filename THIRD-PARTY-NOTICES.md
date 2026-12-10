@@ -29,8 +29,11 @@ OCR itself is provided by the `xberg` crate (vendored Tesseract, statically link
 | tantivy / tantivy-stemmers | Local search | MIT |
 | pii-vault | Privacy Lens | MIT |
 | reqwest, tokio, serde, anyhow | Plumbing | MIT OR Apache-2.0 |
+| whisper-rs (compiles whisper.cpp and ggml in) | Speech to text | Unlicense (whisper.cpp: MIT) |
+| cpal | Microphone | Apache-2.0 |
+| symphonia | Audio file decoding | MPL-2.0 |
 
-Transitive crates include **MPL-2.0** file-level copyleft (for example CSS-related crates used through the frontend toolchain). Source for those files remains available via the lockfile and upstream repositories.
+Symphonia is **MPL-2.0**, file-level copyleft, and is used unmodified; so are transitive MPL-2.0 crates (for example CSS-related crates used through the frontend toolchain). Source for those files remains available via the lockfile and upstream repositories.
 
 ## Direct frontend dependencies
 
@@ -39,6 +42,8 @@ Svelte, Vite, Tailwind CSS, marked, DOMPurify, Lucide, svelte-sonner, `@tauri-ap
 ## AI model weights
 
 **Not part of this repository.** Models are downloaded at the user's request from Hugging Face or Ollama and are subject to **their** licenses (Apache-2.0, MIT, Gemma Terms, and others). The in-app catalog shows the license before install. Installing Rebost does not grant rights to those weights.
+
+The voice model, OpenAI Whisper `small` in whisper.cpp's GGML conversion (`ggerganov/whisper.cpp` on Hugging Face, pinned by commit and SHA-256 in `src-tauri/src/voice/mod.rs`), is MIT-licensed and downloaded only when the person turns voice on.
 
 ## Disclaimer
 

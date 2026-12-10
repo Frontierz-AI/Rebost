@@ -260,6 +260,7 @@ async fn interrupted_reading_finishes_on_the_next_pass() {
             extraction: 0,
             updated_at: "2026-01-01T00:00:00Z".into(),
             source_label: "Imported".into(),
+            former_ids: Vec::new(),
         });
     }
     let meta = ingest_file(&app, &shelf_id, &file).await;
@@ -533,6 +534,7 @@ async fn a_full_shelf_does_not_take_another_file() {
                 extraction: 0,
                 updated_at: "2026-01-01T00:00:00Z".into(),
                 source_label: "Imported".into(),
+                former_ids: Vec::new(),
             });
         }
     }

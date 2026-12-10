@@ -29,7 +29,8 @@
     "file": "Tiedosto",
     "edit": "Muokkaa",
     "view": "Näytä",
-    "window": "Ikkuna"
+    "window": "Ikkuna",
+    "whatsNew": "Uutta…"
   },
   "locale": {
     "heading": "Kieli",
@@ -125,7 +126,8 @@
     "removeAiAction": "Poista",
     "installedOne": "1 tekoäly · %{size} tällä tietokoneella",
     "installedMany": "%{count} tekoälyä · %{size} tällä tietokoneella",
-    "openAiFolder": "Avaa kansio"
+    "openAiFolder": "Avaa kansio",
+    "aiDidntStart": "Tekoäly ladattiin, mutta se ei käynnistynyt tällä tietokoneella. Yritä uudelleen painamalla Käytä tai valitse toinen tekoäly."
   },
   "modelsFolder": {
     "heading": "Missä tekoälyt säilytetään",
@@ -280,7 +282,25 @@
     "saveFailedNamed": "%{file} jäi tallentamatta: %{reason}",
     "writtenByRebost": "Rebostin kirjoittama",
     "writtenByRebostTitle": "Rebost kirjoitti tämän tiedoston aiemman vastauksen pohjalta. Se ei ole riippumaton lähde.",
-    "saveSourcesHeading": "Lähteet"
+    "saveSourcesHeading": "Lähteet",
+    "reviewMoves_one": "Rebost haluaa siirtää %{count} tiedoston hyllyllä %{shelf}",
+    "reviewMoves_few": "Rebost haluaa siirtää %{count} tiedostoa hyllyllä %{shelf}",
+    "reviewMoves_other": "Rebost haluaa siirtää %{count} tiedostoa hyllyllä %{shelf}",
+    "moved_one": "Siirrettiin %{count} tiedosto.",
+    "moved_few": "Siirrettiin %{count} tiedostoa.",
+    "moved_other": "Siirrettiin %{count} tiedostoa.",
+    "movesUndone_one": "%{count} tiedosto palautettiin paikalleen.",
+    "movesUndone_few": "%{count} tiedostoa palautettiin paikoilleen.",
+    "movesUndone_other": "%{count} tiedostoa palautettiin paikoilleen.",
+    "movesLeft_one": "Rebost jätti %{count} tiedoston paikalleen, koska tiedosto tai sen vanha paikka oli muuttunut.",
+    "movesLeft_few": "Rebost jätti %{count} tiedostoa paikoilleen, koska tiedostot tai niiden vanha paikka oli muuttunut.",
+    "movesLeft_other": "Rebost jätti %{count} tiedostoa paikoilleen, koska tiedostot tai niiden vanha paikka oli muuttunut.",
+    "movesSafe": "Mitään ei poisteta, ja tiedostot pysyvät tämän hyllyn kansiossa.",
+    "moveFiles": "Siirrä tiedostot",
+    "dontMove": "Älä siirrä",
+    "movesKeptBoth": "Samanniminen tiedosto oli jo olemassa, joten Rebost säilytti molemmat.",
+    "aiDidntStartTitle": "Tekoäly ei käynnistynyt",
+    "aiDidntStart": "Tekoäly ladattiin, mutta se ei käynnistynyt tällä tietokoneella. Yritä uudelleen tai valitse toinen Asetuksissa."
   },
   "thinking": {
     "fallback": "Pohditaan…",
@@ -501,6 +521,10 @@
       "campaign-ideas": {
         "name": "Viisi kampanjaideaa",
         "prompt": "Anna viisi ideaa aiheesta «kampanja, tuote tai tarjous». Kerro jokaisesta, miten se herättää kiinnostuksen, mikä kanava sopii sille parhaiten ja millaisella lauseella viestin voisi aloittaa."
+      },
+      "tidy-shelf": {
+        "name": "Siivoa tämä hylly",
+        "prompt": "Siivoa tämän hyllyn tiedostot: järjestä ne aiheittain muutamaan kansioon ja nimeä uudelleen tiedostot, joiden nimi ei kerro, mitä ne ovat."
       }
     }
   },
@@ -771,5 +795,53 @@
     "missing": "Kuva ei ole enää saatavilla. Liitä se uudelleen jatkaaksesi.",
     "storageFull": "Keskustelun kuvien tallennustilaraja on saavutettu. Aloita uusi keskustelu.",
     "invalid": "Rebost ei voinut lukea kuvaa. Kokeile toista PNG- tai JPG-kuvaa."
+  },
+  "whatsNew": {
+    "title": "Uutta Rebostissa %{version}",
+    "continue": "Jatka",
+    "releases": {
+      "v1_4": {
+        "talk": {
+          "lead": "Puhu Rebostille.",
+          "body": "Paina Chatissa mikrofonia ja sano asia kirjoittamisen sijaan. Puhe muuttuu tekstiksi tällä tietokoneella."
+        },
+        "audio": {
+          "lead": "Ääntä hyllyillesi.",
+          "body": "Rebost lukee nyt äänitteitä ja puhemuistioita, ja vastaukset kertovat minuutin, johon ne perustuvat."
+        },
+        "tidy": {
+          "lead": "Siivoa hylly.",
+          "body": "Pyydä Rebostia järjestämään tai nimeämään uudelleen hyllyn tiedostot. Se näyttää ensin jokaisen muutoksen, ja voit perua sen."
+        }
+      }
+    }
+  },
+  "voice": {
+    "heading": "Puhe",
+    "enable": "Ota puhe käyttöön",
+    "help": "Sanele Chatissa ja anna Rebostin lukea äänitiedostoja. Puhe muuttuu tekstiksi tällä tietokoneella. Vaatii kertaluonteisen %{size}:n latauksen.",
+    "ready": "Puhe on valmis. %{name}, %{size} tällä tietokoneella.",
+    "remove": "Poista puhemalli",
+    "language": "Puhuttu kieli",
+    "languageAuto": "Tunnista automaattisesti",
+    "languageHelp": "Valitse kieli, jos Rebost erehtyy usein puhumastasi kielestä.",
+    "cpuUnsupported": "Puhe vaatii uudemman suorittimen kuin tässä tietokoneessa on.",
+    "offerTitle": "Ota puhe käyttöön",
+    "offerDownload": "Kirjoittaakseen sen, mitä sanot, Rebost tarvitsee puhemallin. Se on %{size}:n lataus, ja se pysyy tällä tietokoneella.",
+    "offerPrivacy": "Sen jälkeen puheesi muuttuu tekstiksi täällä. Äänitettä ei lähetetä minnekään, eikä Rebost säilytä sitä, kun teksti on kirjoitettu.",
+    "offerLanguages": "Se ymmärtää 99 kieltä ja tunnistaa, mitä niistä puhut.",
+    "offerMic": "Tietokone kysyy kerran, saako Rebost käyttää mikrofonia.",
+    "offerConfirm": "Lataa ja ota käyttöön",
+    "offerLater": "Ei nyt",
+    "dictate": "Sanele",
+    "stop": "Lopeta sanelu",
+    "listening": "Kuuntelee…",
+    "writing": "Kirjoittaa, mitä sanoit…",
+    "nothingHeard": "Rebost ei kuullut mitään. Tarkista mikrofoni ja yritä uudelleen.",
+    "micDenied": "Rebost ei voi käyttää mikrofonia. Salli se järjestelmän tietosuoja-asetuksissa.",
+    "readingAudio": "Luetaan ääntä: %{done}/%{total} minuuttia",
+    "unsupportedAudio": "Tätä äänimuotoa ei tueta. Käytä MP3-, M4A-, WAV-, FLAC- tai OGG-muotoa.",
+    "failed": "Rebost ei pystynyt muuttamaan puhetta tekstiksi. Yritä uudelleen.",
+    "off": "Puhe on pois päältä. Ota se käyttöön asetuksissa."
   }
 }

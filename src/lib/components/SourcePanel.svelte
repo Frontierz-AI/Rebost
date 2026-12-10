@@ -1,7 +1,7 @@
 <script lang="ts">
   import { api, type DocumentTextWindow, type SourcePassage } from "$lib/api";
   import { t } from "$lib/i18n.svelte";
-  import { notifyInvokeError } from "$lib/stores.svelte";
+  import { app, notifyInvokeError } from "$lib/stores.svelte";
   import CopyActions from "./CopyActions.svelte";
   import Markdown from "./Markdown.svelte";
   import { overlay, sheetPanel } from "$lib/motion";
@@ -10,6 +10,12 @@
 
   let { source, onClose }: { source: SourcePassage; onClose: () => void } = $props();
 
+  // Where the file is now, if Chat moved it after this answer.
+  const path = $derived(
+    (app.documents[source.shelfId] ?? []).find(
+      (doc) => doc.id === source.documentId || doc.formerIds?.includes(source.documentId),
+    )?.path ?? source.path,
+  );
   let excerpt = $state<DocumentTextWindow | null>(null);
   let missing = $state(false);
   let paging = $state(false);
@@ -183,7 +189,7 @@
         <button
           type="button"
           class="btn-outline w-full !px-3 !py-1.5 !text-[12px] whitespace-nowrap"
-          onclick={() => api.revealItem(source.path).catch(notifyInvokeError)}
+          onclick={() => api.revealItem(path).catch(notifyInvokeError)}
         >
           <FolderOpen size={13} class="shrink-0" aria-hidden="true" />
           {t("documents.showInFolder")}
@@ -191,7 +197,7 @@
         <button
           type="button"
           class="btn-outline w-full !px-3 !py-1.5 !text-[12px] whitespace-nowrap"
-          onclick={() => api.openOriginal(source.path).catch(notifyInvokeError)}
+          onclick={() => api.openOriginal(path).catch(notifyInvokeError)}
         >
           <ExternalLink size={13} class="shrink-0" aria-hidden="true" />
           {t("documents.openOriginal")}

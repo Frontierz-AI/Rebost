@@ -26,7 +26,7 @@ fn parse_arguments_value(arguments: &str) -> Option<Value> {
     serde_json::from_str::<Value>(trimmed).ok()
 }
 
-fn string_field(value: &Value, keys: &[&str]) -> Option<String> {
+pub(super) fn string_field(value: &Value, keys: &[&str]) -> Option<String> {
     for key in keys {
         if let Some(text) = value.get(*key).and_then(Value::as_str) {
             let cleaned = clean_requested(text);
@@ -195,6 +195,11 @@ fn leftover_args(value: &Value, name: &str) -> String {
             }
             return Value::Object(args).to_string();
         }
+        ToolName::OrganizeFiles => {
+            if let Some(moves) = value.get("moves") {
+                return json!({ "moves": moves }).to_string();
+            }
+        }
     }
     "{}".into()
 }
@@ -252,6 +257,7 @@ fn parse_tagged_tools(text: &str) -> Option<Vec<ToolCall>> {
                     ToolName::LookAround => json!({ "id": body }).to_string(),
                     ToolName::ReadWebPage => json!({ "url": body }).to_string(),
                     ToolName::SaveDocument => json!({ "file_name": body }).to_string(),
+                    ToolName::OrganizeFiles => json!({ "moves": body }).to_string(),
                 };
                 return Some(vec![ToolCall::function("call_1", kind.as_str(), args)]);
             }
@@ -361,6 +367,8 @@ fn parse_gemma_tools(text: &str) -> Option<Vec<ToolCall>> {
             }
             args.to_string()
         }
+        // A list of moves has no Gemma text shape; native tool calls carry it.
+        ToolName::OrganizeFiles => return None,
     };
     Some(vec![ToolCall::function("call_1", name, args)])
 }

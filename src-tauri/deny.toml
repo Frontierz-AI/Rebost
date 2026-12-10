@@ -25,6 +25,8 @@ allow = [
     "CC0-1.0",
     "BSL-1.0",
     "CDLA-Permissive-2.0",
+    # whisper-rs (the whisper.cpp binding); whisper.cpp itself is MIT.
+    "Unlicense",
 ]
 confidence-threshold = 0.8
 

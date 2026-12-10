@@ -29,7 +29,8 @@
     "file": "Bestand",
     "edit": "Bewerken",
     "view": "Weergave",
-    "window": "Venster"
+    "window": "Venster",
+    "whatsNew": "Wat is er nieuw…"
   },
   "locale": {
     "heading": "Taal",
@@ -125,7 +126,8 @@
     "removeAiAction": "Verwijderen",
     "installedOne": "1 AI · %{size} op deze computer",
     "installedMany": "%{count} AI's · %{size} op deze computer",
-    "openAiFolder": "Map openen"
+    "openAiFolder": "Map openen",
+    "aiDidntStart": "De AI is gedownload, maar is niet gestart op deze computer. Klik op Gebruiken om het opnieuw te proberen, of kies een andere AI."
   },
   "modelsFolder": {
     "heading": "Waar AI's worden bewaard",
@@ -280,7 +282,25 @@
     "saveFailedNamed": "%{file} is niet bewaard: %{reason}",
     "writtenByRebost": "geschreven door Rebost",
     "writtenByRebostTitle": "Rebost schreef dit bestand op basis van een eerder antwoord. Het is geen onafhankelijk bewijs.",
-    "saveSourcesHeading": "Bronnen"
+    "saveSourcesHeading": "Bronnen",
+    "reviewMoves_one": "Rebost wil %{count} bestand verplaatsen in %{shelf}",
+    "reviewMoves_few": "Rebost wil %{count} bestanden verplaatsen in %{shelf}",
+    "reviewMoves_other": "Rebost wil %{count} bestanden verplaatsen in %{shelf}",
+    "moved_one": "%{count} bestand verplaatst.",
+    "moved_few": "%{count} bestanden verplaatst.",
+    "moved_other": "%{count} bestanden verplaatst.",
+    "movesUndone_one": "%{count} bestand teruggezet.",
+    "movesUndone_few": "%{count} bestanden teruggezet.",
+    "movesUndone_other": "%{count} bestanden teruggezet.",
+    "movesLeft_one": "Rebost heeft %{count} bestand laten staan, omdat het bestand of de oude plek was veranderd.",
+    "movesLeft_few": "Rebost heeft %{count} bestanden laten staan, omdat de bestanden of hun oude plek waren veranderd.",
+    "movesLeft_other": "Rebost heeft %{count} bestanden laten staan, omdat de bestanden of hun oude plek waren veranderd.",
+    "movesSafe": "Er wordt niets verwijderd en de bestanden blijven in de map van deze plank.",
+    "moveFiles": "Bestanden verplaatsen",
+    "dontMove": "Niet verplaatsen",
+    "movesKeptBoth": "Er was al een bestand met die naam, dus Rebost heeft ze allebei bewaard.",
+    "aiDidntStartTitle": "De AI is niet gestart",
+    "aiDidntStart": "De AI is gedownload, maar is niet gestart op deze computer. Probeer het opnieuw of kies een andere in Instellingen."
   },
   "thinking": {
     "fallback": "Nadenken…",
@@ -501,6 +521,10 @@
       "campaign-ideas": {
         "name": "Vijf campagne-ideeën",
         "prompt": "Geef me vijf ideeën voor «campagne, product of promotie». Geef bij elk idee een pakkende insteek, het kanaal dat er het best bij past en een voorbeeld van een eerste zin."
+      },
+      "tidy-shelf": {
+        "name": "Deze plank opruimen",
+        "prompt": "Ruim de bestanden op deze plank op: orden ze per onderwerp in een paar mappen en geef bestanden waarvan de naam niet zegt wat ze zijn een nieuwe naam."
       }
     }
   },
@@ -771,5 +795,53 @@
     "missing": "Een afbeelding is niet meer beschikbaar. Voeg deze opnieuw toe om door te gaan.",
     "storageFull": "Deze conversatie heeft de opslaglimiet voor afbeeldingen bereikt. Begin een nieuwe conversatie.",
     "invalid": "Rebost kon deze afbeelding niet lezen. Probeer een andere PNG of JPG."
+  },
+  "whatsNew": {
+    "title": "Nieuw in Rebost %{version}",
+    "continue": "Doorgaan",
+    "releases": {
+      "v1_4": {
+        "talk": {
+          "lead": "Praat met Rebost.",
+          "body": "Druk in Chat op de microfoon en zeg het in plaats van te typen. Spraak wordt op deze computer tekst."
+        },
+        "audio": {
+          "lead": "Audio op je planken.",
+          "body": "Rebost leest nu opnames en spraakmemo’s, en antwoorden noemen de minuut waarop ze steunen."
+        },
+        "tidy": {
+          "lead": "Ruim een plank op.",
+          "body": "Vraag Rebost de bestanden op een plank te sorteren of te hernoemen. Elke wijziging zie je eerst, en je kunt ze ongedaan maken."
+        }
+      }
+    }
+  },
+  "voice": {
+    "heading": "Spraak",
+    "enable": "Spraak inschakelen",
+    "help": "Dicteer in Chat en laat Rebost audiobestanden lezen. Spraak wordt op deze computer tekst. Vereist een eenmalige download van %{size}.",
+    "ready": "Spraak is klaar. %{name}, %{size} op deze computer.",
+    "remove": "Spraakmodel verwijderen",
+    "language": "Gesproken taal",
+    "languageAuto": "Automatisch herkennen",
+    "languageHelp": "Kies er een als Rebost vaak de verkeerde taal hoort.",
+    "cpuUnsupported": "Spraak vereist een nieuwere processor dan deze computer heeft.",
+    "offerTitle": "Spraak inschakelen",
+    "offerDownload": "Om op te schrijven wat je zegt, heeft Rebost een spraakmodel nodig. Het is een download van %{size} en blijft op deze computer.",
+    "offerPrivacy": "Daarna wordt je spraak hier tekst. De opname wordt nergens naartoe gestuurd, en Rebost bewaart hem niet zodra de tekst er staat.",
+    "offerLanguages": "Het begrijpt 99 talen en herkent welke je spreekt.",
+    "offerMic": "Je computer vraagt één keer of Rebost de microfoon mag gebruiken.",
+    "offerConfirm": "Downloaden en inschakelen",
+    "offerLater": "Niet nu",
+    "dictate": "Dicteren",
+    "stop": "Stoppen met dicteren",
+    "listening": "Luistert…",
+    "writing": "Schrijft op wat je zei…",
+    "nothingHeard": "Rebost hoorde niets. Controleer de microfoon en probeer het opnieuw.",
+    "micDenied": "Rebost kan de microfoon niet gebruiken. Sta het toe in de privacyinstellingen van je systeem.",
+    "readingAudio": "Audio lezen: %{done} van %{total} minuten",
+    "unsupportedAudio": "Dit audioformaat wordt niet ondersteund. Gebruik MP3, M4A, WAV, FLAC of OGG.",
+    "failed": "Rebost kon de spraak niet omzetten in tekst. Probeer het opnieuw.",
+    "off": "Spraak staat uit. Zet het aan in Instellingen."
   }
 }

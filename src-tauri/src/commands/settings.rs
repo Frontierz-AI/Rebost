@@ -26,6 +26,26 @@ pub struct SettingsView {
     pub ui_locale: UiLocalePref,
     pub resolved_locale: AppLocale,
     pub models_folder: ModelsFolderView,
+    /// Release line of this build ("1.4"), which What's new describes.
+    pub release_line: String,
+    /// Show What's new on launch: first launch of a new line after an update.
+    pub whats_new_unseen: bool,
+    pub voice: VoiceView,
+}
+
+/// The Voice row in Settings.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VoiceView {
+    pub enabled: bool,
+    /// The model is downloaded and checked.
+    pub installed: bool,
+    /// Whisper language code; `None` works it out from the speech.
+    pub language: Option<String>,
+    pub model_name: &'static str,
+    pub size_bytes: u64,
+    /// This processor can run the voice model.
+    pub supported: bool,
 }
 
 /// Where AIs are kept, for Settings and onboarding.
@@ -41,7 +61,7 @@ pub struct ModelsFolderView {
     pub kept_old_copies: bool,
 }
 
-fn settings_view(ctx: &Ctx) -> SettingsView {
+pub(crate) fn settings_view(ctx: &Ctx) -> SettingsView {
     let models_dir = ctx.models_dir();
     let models_folder = ModelsFolderView {
         path: models_dir.to_string_lossy().into_owned(),
@@ -76,8 +96,20 @@ fn settings_view(ctx: &Ctx) -> SettingsView {
         ui_locale: settings.ui_locale,
         resolved_locale,
         models_folder,
+        release_line: crate::settings::release_line(VERSION).to_string(),
+        whats_new_unseen: settings.whats_new_unseen(VERSION),
+        voice: VoiceView {
+            enabled: settings.voice_ready(),
+            installed: settings.voice_model.is_some(),
+            language: settings.voice_language.clone(),
+            model_name: crate::voice::MODEL_NAME,
+            size_bytes: crate::voice::MODEL_SIZE,
+            supported: crate::voice::cpu_supported(),
+        },
     }
 }
+
+const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Return the settings the UI needs.
 #[tauri::command]
@@ -126,10 +158,20 @@ pub fn settings_set_ui_locale(
     Ok(settings_view(&ctx))
 }
 
-/// Mark first-run as done.
+/// Mark first-run as done. A fresh install has nothing new to show.
 #[tauri::command]
 pub fn settings_finish_onboarding(ctx: State<'_, Arc<Ctx>>) -> CmdResult<()> {
-    ctx.update_settings(|settings| settings.onboarding_done = true)
+    ctx.update_settings(|settings| {
+        settings.onboarding_done = true;
+        settings.last_seen_version = Some(VERSION.into());
+    })
+    .map_err(friendly)
+}
+
+/// What's new for this version was shown.
+#[tauri::command]
+pub fn settings_whats_new_seen(ctx: State<'_, Arc<Ctx>>) -> CmdResult<()> {
+    ctx.update_settings(|settings| settings.last_seen_version = Some(VERSION.into()))
         .map_err(friendly)
 }
 

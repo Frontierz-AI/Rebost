@@ -123,10 +123,11 @@ pub fn is_supported_file(path: &Path) -> bool {
     if skip_file_name(name) {
         return false;
     }
-    path.extension()
-        .and_then(|e| e.to_str())
-        .map(|e| supported_extensions().contains(&e.to_lowercase()))
-        .unwrap_or(false)
+    crate::voice::is_audio_file(path)
+        || path
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| supported_extensions().contains(&e.to_lowercase()))
 }
 
 /// What the rest of the pipeline consumes.
@@ -528,7 +529,7 @@ fn html_lang(tag: &str) -> Option<&'static str> {
 
 /// Clean a filename into a presentable title: `bank-agreement_v2.pdf` →
 /// `bank agreement v2`.
-fn title_from_filename(path: &Path) -> String {
+pub(crate) fn title_from_filename(path: &Path) -> String {
     let stem = path
         .file_stem()
         .and_then(|s| s.to_str())
@@ -1001,40 +1002,9 @@ pub async fn extract_file(path: &Path, settings: &ExtractorSettings) -> Result<E
     } else {
         summary_from_blocks(&blocks, STRUCTURED_SUMMARY_MAX)
             .filter(|text| !text.is_empty())
-            .unwrap_or_else(|| {
-                let prose = prose_for_summary(&content, &blocks);
-                if prose.trim().is_empty() {
-                    return String::new();
-                }
-                xberg::text::summarization::textrank::summarize(
-                    &prose,
-                    language.or(Some("en")),
-                    Some(80),
-                )
-                .map(|s| tidy(&s, RANK_SUMMARY_MAX))
-                .unwrap_or_default()
-            })
+            .unwrap_or_else(|| rank_summary(&prose_for_summary(&content, &blocks), language))
     };
-
-    // Keywords: Xberg YAKE with the document's own language.
-    let keywords = if content.is_empty() {
-        Vec::new()
-    } else {
-        let keyword_config = KeywordConfig {
-            algorithm: KeywordAlgorithm::Yake,
-            max_keywords: 8,
-            language: Some(language.unwrap_or("en").to_string()),
-            ..Default::default()
-        };
-        xberg::keywords::extract_keywords(&content, &keyword_config)
-            .map(|list| {
-                list.into_iter()
-                    .map(|k| tidy(&k.text, 60))
-                    .filter(|k| !k.is_empty())
-                    .collect::<Vec<_>>()
-            })
-            .unwrap_or_default()
-    };
+    let keywords = keywords_for(&content, language);
 
     let final_page_count =
         page_count.or_else(|| blocks.iter().filter_map(|b| b.page_end.or(b.page)).max());
@@ -1052,6 +1022,37 @@ pub async fn extract_file(path: &Path, settings: &ExtractorSettings) -> Result<E
         ocr_used,
         partial,
     })
+}
+
+/// TextRank summary of running prose.
+pub(crate) fn rank_summary(prose: &str, language: Option<&str>) -> String {
+    if prose.trim().is_empty() {
+        return String::new();
+    }
+    xberg::text::summarization::textrank::summarize(prose, language.or(Some("en")), Some(80))
+        .map(|s| tidy(&s, RANK_SUMMARY_MAX))
+        .unwrap_or_default()
+}
+
+/// Keywords: Xberg YAKE with the document's own language.
+pub(crate) fn keywords_for(content: &str, language: Option<&str>) -> Vec<String> {
+    if content.is_empty() {
+        return Vec::new();
+    }
+    let keyword_config = KeywordConfig {
+        algorithm: KeywordAlgorithm::Yake,
+        max_keywords: 8,
+        language: Some(language.unwrap_or("en").to_string()),
+        ..Default::default()
+    };
+    xberg::keywords::extract_keywords(content, &keyword_config)
+        .map(|list| {
+            list.into_iter()
+                .map(|k| tidy(&k.text, 60))
+                .filter(|k| !k.is_empty())
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default()
 }
 
 /// Xberg's mark for a document cut short by `extraction_timeout_secs`.
@@ -1207,6 +1208,7 @@ mod tests {
         assert!(is_supported_file(Path::new("page.html")));
         assert!(is_supported_file(Path::new("old/PAGE.HTM")));
         assert!(is_supported_file(Path::new("chapter.xhtml")));
+        assert!(is_supported_file(Path::new("standup.m4a")));
         assert!(!is_supported_file(Path::new("package.json")));
         assert!(!is_supported_file(Path::new("data.xml")));
         assert!(!is_supported_file(Path::new("Page_files/app.js")));

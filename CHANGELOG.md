@@ -5,6 +5,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-10
+
+### Added
+
+- Voice. With voice on, the microphone button in Chat (⌘⇧D on a Mac, Ctrl+Shift+D on Windows and Linux) writes what you say into the message at the cursor; nothing is sent until you press Send, and Escape stops without writing. Speech is turned into text on this computer by whisper.cpp with OpenAI's Whisper small model, a 465 MB download checked with SHA-256 the first time voice is turned on. The recording stays in memory and is dropped once the text is in. Settings has a Voice section to turn it on or off, choose the spoken language (detected by default), and remove the model. Voice uses Metal on a Mac and the processor on Windows and Linux, and it is off until it is turned on.
+- Recordings and voice notes on a Shelf or attached to a conversation (MP3, M4A/AAC, WAV, FLAC, OGG) are transcribed in the background after the documents, with progress on the Shelf, while voice is on. The transcript has a time mark about every minute, so answers cite the minute they drew on and opening the citation goes there. While voice is off, audio files are skipped quietly and picked up once it is turned on.
+- Chat can tidy a Shelf's linked folder: ask it to sort files into folders or rename them, and it shows the full list of moves for approval first. Nothing is deleted, files never leave the folder, a name already taken keeps both files, and at most 200 files move at once. Undo under the answer puts them back, also after a restart, and leaves alone any file that moved again or whose old place is taken. The Shelf follows the moves without reading the files again, and citations made before a move still open. New installs get a "Tidy this Shelf" Recipe; existing installs get it with Restore missing default Recipes.
+- What's new: after an update to a new release line, a short summary of what changed opens once. It can be opened again from the app menu or from About. The update window shows the same summary in the interface language.
+
+### Fixed
+
+- When an AI downloaded but didn't start on its first try, Settings no longer listed it as the AI in use with an Idle badge. It is now under Also installed, where Use tries again without downloading it, and Settings and Chat say it didn't start until the next install or start. The next launch no longer tries to start it on its own.
+
 ## [1.3.3] - 2026-12-10
 
 ### Added
@@ -805,7 +818,8 @@ First release. Rebost is a desktop application that runs an AI on the machine wh
 - App data on Mac and Linux is readable only by the operating-system user account that installed it.
 - Diagnostics do not send log contents into the window.
 
-[Unreleased]: https://github.com/Frontierz-AI/Rebost/compare/v1.3.3...HEAD
+[Unreleased]: https://github.com/Frontierz-AI/Rebost/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/Frontierz-AI/Rebost/compare/v1.3.3...v1.4.0
 [1.3.3]: https://github.com/Frontierz-AI/Rebost/compare/v1.3.2...v1.3.3
 [1.3.2]: https://github.com/Frontierz-AI/Rebost/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/Frontierz-AI/Rebost/compare/v1.3.0...v1.3.1

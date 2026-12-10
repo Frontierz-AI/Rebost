@@ -2,13 +2,15 @@
 //!
 //! ```text
 //! file → size+mtime (hash only when those changed) → Xberg extraction
-//!      → pii-vault scan → Card + extracted-text cache
-//!      → structure-aware passages → Tantivy → Ready
+//!      (audio: Whisper transcript) → pii-vault scan → Card + extracted-text
+//!      cache → structure-aware passages → Tantivy → Ready
 //! ```
 //!
-//! Deterministic, no language model involved. Files are processed through an
-//! unbounded queue whose concurrency follows available memory, and each file
-//! becomes searchable on its own the moment it finishes. A dump of new files
+//! No chat model involved. Files are processed through an unbounded queue
+//! whose concurrency follows available memory, and each file becomes
+//! searchable on its own the moment it finishes. Audio has its own single
+//! worker, so documents never wait behind a long recording, and is skipped
+//! while voice is off. A dump of new files
 //! waits in the queue instead of being dropped. Deleting a Shelf or unlinking
 //! a folder drops matching jobs; a worker aborts before persist if the Shelf
 //! or source is gone. A linked folder that is offline (USB or network volume
@@ -64,6 +66,7 @@ pub enum Job {
 pub struct Ingestor {
     ctx: Arc<Ctx>,
     tx: mpsc::UnboundedSender<Job>,
+    audio_tx: mpsc::UnboundedSender<Job>,
 }
 
 fn persist_docs(ctx: &Ctx, library: &crate::shelf::Library, shelf_id: &str) {
@@ -118,35 +121,14 @@ impl Ingestor {
         let workers = Ctx::ingest_concurrency();
         log::info!("ingestion workers: {workers}");
         for _ in 0..workers {
-            let ctx = ctx.clone();
-            let rx = rx.clone();
-            tokio::spawn(async move {
-                loop {
-                    let job = { rx.lock().await.recv().await };
-                    let Some(job) = job else { break };
-                    match job {
-                        Job::Process(job) => {
-                            let _work = ctx.ingest_queue.begin_work(&job.shelf_id, &job.abs_path);
-                            ctx.ingest_queue
-                                .start(&job.shelf_id, &job.abs_path, job.epoch);
-                            if !job_still_wanted(&ctx, &job) {
-                                continue;
-                            }
-                            if let Err(error) = process_file(&ctx, &job).await {
-                                log::error!(
-                                    "pipeline error for {}: {error:#}",
-                                    job.abs_path.display()
-                                );
-                            }
-                        }
-                        Job::RemoveDocument { shelf_id, doc_id } => {
-                            remove_document(&ctx, &shelf_id, &doc_id);
-                        }
-                    }
-                }
-            });
+            tokio::spawn(run_jobs(ctx.clone(), rx.clone()));
         }
-        Self { ctx, tx }
+        let (audio_tx, audio_rx) = mpsc::unbounded_channel::<Job>();
+        tokio::spawn(run_jobs(
+            ctx.clone(),
+            Arc::new(tokio::sync::Mutex::new(audio_rx)),
+        ));
+        Self { ctx, tx, audio_tx }
     }
 
     pub async fn enqueue(&self, job: Job) {
@@ -186,7 +168,12 @@ impl Ingestor {
                     let shelf_id = p.shelf_id.clone();
                     let path = p.abs_path.clone();
                     let epoch = p.epoch;
-                    if self.tx.send(Job::Process(p)).is_err() {
+                    let queue = if crate::voice::is_audio_file(&path) {
+                        &self.audio_tx
+                    } else {
+                        &self.tx
+                    };
+                    if queue.send(Job::Process(p)).is_err() {
                         self.ctx.ingest_queue.start(&shelf_id, &path, epoch);
                         log::error!("ingest queue closed");
                     }
@@ -384,6 +371,29 @@ impl Ingestor {
     }
 }
 
+async fn run_jobs(ctx: Arc<Ctx>, rx: Arc<tokio::sync::Mutex<mpsc::UnboundedReceiver<Job>>>) {
+    loop {
+        let job = { rx.lock().await.recv().await };
+        let Some(job) = job else { break };
+        match job {
+            Job::Process(job) => {
+                let _work = ctx.ingest_queue.begin_work(&job.shelf_id, &job.abs_path);
+                ctx.ingest_queue
+                    .start(&job.shelf_id, &job.abs_path, job.epoch);
+                if !job_still_wanted(&ctx, &job) {
+                    continue;
+                }
+                if let Err(error) = process_file(&ctx, &job).await {
+                    log::error!("pipeline error for {}: {error:#}", job.abs_path.display());
+                }
+            }
+            Job::RemoveDocument { shelf_id, doc_id } => {
+                remove_document(&ctx, &shelf_id, &doc_id);
+            }
+        }
+    }
+}
+
 struct ShelfSource {
     id: String,
     source_type: SourceType,
@@ -465,7 +475,53 @@ fn room_for_new(ctx: &Ctx, shelf_id: &str) -> bool {
 
 /// Turn an internal failure into product language (action-oriented, no
 /// stack traces).
+/// Native text, local OCR when the file has none, or a transcript of audio.
+async fn read_file(ctx: &Arc<Ctx>, job: &ProcessJob, doc_id: &str) -> Result<extract::Extraction> {
+    if !crate::voice::is_audio_file(&job.abs_path) {
+        return extract::extract_file(&job.abs_path, &ctx.extractor).await;
+    }
+    let (model, language) = {
+        let settings = read_lock(&ctx.settings);
+        let model = settings
+            .voice_model
+            .clone()
+            .ok_or_else(|| anyhow::anyhow!("voice is off"))?;
+        (
+            ctx.models_dir().join(model),
+            settings.voice_language.clone(),
+        )
+    };
+    let ctx2 = ctx.clone();
+    let job2 = job.clone();
+    let doc_id = doc_id.to_string();
+    let transcript = tokio::task::spawn_blocking(move || {
+        ctx2.voice.transcribe_file(
+            &model,
+            &job2.abs_path,
+            language.as_deref(),
+            |done, total| {
+                ctx2.events.emit(
+                    "rebost://audio-progress",
+                    json!({ "shelfId": job2.shelf_id, "documentId": doc_id, "done": done, "total": total }),
+                )
+            },
+            || job_still_wanted(&ctx2, &job2),
+        )
+    })
+    .await??;
+    Ok(crate::voice::transcript_extraction(
+        &job.abs_path,
+        &transcript,
+    ))
+}
+
 fn friendly_error(error: &anyhow::Error) -> String {
+    if error
+        .downcast_ref::<crate::voice::audio::UnsupportedAudio>()
+        .is_some()
+    {
+        return "This audio format isn't supported. Use MP3, M4A, WAV, FLAC or OGG.".to_string();
+    }
     if let Some(xberg_error) = error.downcast_ref::<xberg::XbergError>() {
         return match xberg_error {
             xberg::XbergError::UnsupportedFormat(_) => {
@@ -660,6 +716,7 @@ pub async fn process_file(ctx: &Arc<Ctx>, job: &ProcessJob) -> Result<()> {
                             extraction: 0,
                             updated_at: crate::timestamps::now_string(),
                             source_label: job.source_label.clone(),
+                            former_ids: Vec::new(),
                         });
                 meta.status = DocStatus::Error;
                 meta.error = Some(friendly_error(error));
@@ -702,6 +759,7 @@ async fn process_file_inner(ctx: &Arc<Ctx>, job: &ProcessJob) -> Result<()> {
     }
     if crate::shelf::rel_is_skipped(&job.rel_path)
         || !crate::shelf::is_shelf_document(&job.abs_path)
+        || (crate::voice::is_audio_file(&job.abs_path) && !read_lock(&ctx.settings).voice_ready())
     {
         return Ok(());
     }
@@ -816,6 +874,7 @@ async fn process_file_inner(ctx: &Arc<Ctx>, job: &ProcessJob) -> Result<()> {
         extraction: extract::EXTRACTION,
         updated_at: now,
         source_label: job.source_label.clone(),
+        former_ids: Vec::new(),
     };
 
     {
@@ -837,8 +896,7 @@ async fn process_file_inner(ctx: &Arc<Ctx>, job: &ProcessJob) -> Result<()> {
     emit_file_event(ctx, &meta);
     emit_shelf_stats(ctx, &job.shelf_id);
 
-    // Native text, or local OCR when the file has none.
-    let extraction = match extract::extract_file(&job.abs_path, &ctx.extractor).await {
+    let extraction = match read_file(ctx, job, &doc_id).await {
         Ok(extraction) => extraction,
         Err(error) => {
             if !job_still_wanted(ctx, job) {
@@ -1001,6 +1059,61 @@ pub fn remove_document(ctx: &Arc<Ctx>, shelf_id: &str, doc_id: &str) {
     emit_shelf_stats(ctx, shelf_id);
 }
 
+/// Point files Chat moved (`from`, `to`, new path relative to the linked
+/// folder) at their new place without reading them again. The old id stays in
+/// `former_ids`, so citations made before the move still open.
+pub(crate) fn follow_moves(ctx: &Ctx, shelf_id: &str, moves: &[(PathBuf, PathBuf, String)]) {
+    let mut library = write_lock(&ctx.library);
+    let mut old_ids = Vec::new();
+    for (from, to, rel) in moves {
+        let Some(old) = library.find_document_by_path(shelf_id, from) else {
+            continue;
+        };
+        let mut doc = old.clone();
+        doc.id = ids::document_id(shelf_id, &old.source_id, rel);
+        doc.path = to.to_string_lossy().into_owned();
+        doc.rel_path.clone_from(rel);
+        doc.file_name = to
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        if !doc.former_ids.contains(&old.id) {
+            doc.former_ids.push(old.id.clone());
+        }
+        doc.former_ids.retain(|id| id != &doc.id);
+        let card_from = ctx.paths.card_path(shelf_id, &old.id);
+        if let Ok(mut moved) = card::read_card(&card_from) {
+            moved.id.clone_from(&doc.id);
+            moved.path.clone_from(&doc.path);
+            if card::write_card(&ctx.paths.card_path(shelf_id, &doc.id), &moved).is_ok() {
+                let _ = std::fs::remove_file(card_from);
+            }
+        }
+        let _ = std::fs::rename(
+            ctx.paths.extracted_path(shelf_id, &old.id),
+            ctx.paths.extracted_path(shelf_id, &doc.id),
+        );
+        library.remove_document(shelf_id, &old.id);
+        library.upsert_document(doc.clone());
+        if let Err(error) = reindex_from_cache_deferred(ctx, &doc) {
+            log::warn!("reindexing moved {}: {error:#}", doc.id);
+        }
+        ctx.events.emit(
+            "rebost://ingest",
+            json!({ "shelfId": shelf_id, "documentId": old.id, "status": "removed" }),
+        );
+        emit_file_event(ctx, &doc);
+        old_ids.push(old.id);
+    }
+    persist_docs(ctx, &library, shelf_id);
+    drop(library);
+    // Also commits the records added above.
+    if let Err(error) = ctx.search.remove_documents(&old_ids) {
+        log::error!("removing moved documents from index: {error:#}");
+    }
+    emit_shelf_stats(ctx, shelf_id);
+}
+
 /// Remove all derived data for a list of documents (source unlink / shelf
 /// removal).
 pub fn remove_documents(ctx: &Arc<Ctx>, shelf_id: &str, doc_ids: &[String]) {
@@ -1043,6 +1156,7 @@ mod tests {
             extraction: 0,
             updated_at: "2026-01-01T00:00:00Z".into(),
             source_label: "Imported".into(),
+            former_ids: Vec::new(),
         }
     }
 
@@ -1064,7 +1178,16 @@ mod tests {
             .create_shelf(&ctx.paths, "Big", &dir.path().join("Rebost"))
             .unwrap();
         let (tx, rx) = mpsc::unbounded_channel();
-        (dir, Ingestor { ctx, tx }, rx, shelf)
+        (
+            dir,
+            Ingestor {
+                ctx,
+                audio_tx: tx.clone(),
+                tx,
+            },
+            rx,
+            shelf,
+        )
     }
 
     /// Registry entries for files that are already on the Shelf.

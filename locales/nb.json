@@ -29,7 +29,8 @@
     "file": "Fil",
     "edit": "Rediger",
     "view": "Vis",
-    "window": "Vindu"
+    "window": "Vindu",
+    "whatsNew": "Nyheter…"
   },
   "locale": {
     "heading": "Språk",
@@ -125,7 +126,8 @@
     "removeAiAction": "Fjern",
     "installedOne": "1 KI · %{size} på denne datamaskinen",
     "installedMany": "%{count} KI-er · %{size} på denne datamaskinen",
-    "openAiFolder": "Åpne mappe"
+    "openAiFolder": "Åpne mappe",
+    "aiDidntStart": "KI-en ble lastet ned, men startet ikke på denne datamaskinen. Trykk på Bruk for å prøve på nytt, eller velg en annen KI."
   },
   "modelsFolder": {
     "heading": "Hvor KI-ene lagres",
@@ -280,7 +282,25 @@
     "saveFailedNamed": "%{file} ble ikke lagret: %{reason}",
     "writtenByRebost": "skrevet av Rebost",
     "writtenByRebostTitle": "Rebost skrev denne filen ut fra et tidligere svar. Den er ikke et uavhengig belegg.",
-    "saveSourcesHeading": "Kilder"
+    "saveSourcesHeading": "Kilder",
+    "reviewMoves_one": "Rebost vil flytte %{count} fil i %{shelf}",
+    "reviewMoves_few": "Rebost vil flytte %{count} filer i %{shelf}",
+    "reviewMoves_other": "Rebost vil flytte %{count} filer i %{shelf}",
+    "moved_one": "Flyttet %{count} fil.",
+    "moved_few": "Flyttet %{count} filer.",
+    "moved_other": "Flyttet %{count} filer.",
+    "movesUndone_one": "La %{count} fil tilbake.",
+    "movesUndone_few": "La %{count} filer tilbake.",
+    "movesUndone_other": "La %{count} filer tilbake.",
+    "movesLeft_one": "Rebost lot %{count} fil bli der den er, fordi filen eller den gamle plassen hadde endret seg.",
+    "movesLeft_few": "Rebost lot %{count} filer bli der de er, fordi filene eller den gamle plassen deres hadde endret seg.",
+    "movesLeft_other": "Rebost lot %{count} filer bli der de er, fordi filene eller den gamle plassen deres hadde endret seg.",
+    "movesSafe": "Ingenting slettes, og filene blir værende i mappen til denne hyllen.",
+    "moveFiles": "Flytt filer",
+    "dontMove": "Ikke flytt",
+    "movesKeptBoth": "Det fantes allerede en fil med det navnet, så Rebost beholdt begge.",
+    "aiDidntStartTitle": "KI-en startet ikke",
+    "aiDidntStart": "KI-en ble lastet ned, men startet ikke på denne datamaskinen. Prøv på nytt, eller velg en annen i Innstillinger."
   },
   "thinking": {
     "fallback": "Tenker…",
@@ -501,6 +521,10 @@
       "campaign-ideas": {
         "name": "Fem kampanjeideer",
         "prompt": "Gi meg fem ideer til «kampanje, produkt eller tilbud». For hver idé: en fengende vinkel, kanalen den passer best i, og et eksempel på første linje."
+      },
+      "tidy-shelf": {
+        "name": "Rydd opp i denne hyllen",
+        "prompt": "Rydd opp i filene i denne hyllen: sorter dem i noen få mapper etter tema, og gi nytt navn til filer der navnet ikke sier hva de er."
       }
     }
   },
@@ -771,5 +795,53 @@
     "missing": "Et bilde er ikke lenger tilgjengelig. Legg det ved på nytt for å fortsette.",
     "storageFull": "Samtalen har nådd lagringsgrensen for bilder. Start en ny samtale.",
     "invalid": "Rebost kunne ikke lese bildet. Prøv en annen PNG eller JPG."
+  },
+  "whatsNew": {
+    "title": "Nytt i Rebost %{version}",
+    "continue": "Fortsett",
+    "releases": {
+      "v1_4": {
+        "talk": {
+          "lead": "Snakk med Rebost.",
+          "body": "Trykk på mikrofonen i Chat og si det i stedet for å skrive. Talen blir tekst på denne datamaskinen."
+        },
+        "audio": {
+          "lead": "Lyd i hyllene dine.",
+          "body": "Rebost leser nå opptak og talenotater, og svarene oppgir minuttet de bygger på."
+        },
+        "tidy": {
+          "lead": "Rydd en hylle.",
+          "body": "Be Rebost sortere eller gi nytt navn til filene i en hylle. Hver endring vises først, og du kan angre den."
+        }
+      }
+    }
+  },
+  "voice": {
+    "heading": "Tale",
+    "enable": "Slå på tale",
+    "help": "Dikter i Chat og la Rebost lese lydfiler. Talen blir tekst på denne datamaskinen. Krever en engangsnedlasting på %{size}.",
+    "ready": "Tale er klar. %{name}, %{size} på denne datamaskinen.",
+    "remove": "Fjern talemodellen",
+    "language": "Talespråk",
+    "languageAuto": "Gjenkjenn automatisk",
+    "languageHelp": "Velg ett hvis Rebost ofte tar feil av språket du snakker.",
+    "cpuUnsupported": "Tale krever en nyere prosessor enn denne datamaskinen har.",
+    "offerTitle": "Slå på tale",
+    "offerDownload": "For å skrive det du sier, trenger Rebost en talemodell. Det er en nedlasting på %{size}, og den blir på denne datamaskinen.",
+    "offerPrivacy": "Etter det blir talen din tekst her. Opptaket sendes ingen steder, og Rebost beholder det ikke når teksten er skrevet.",
+    "offerLanguages": "Den forstår 99 språk og finner ut hvilket du snakker.",
+    "offerMic": "Datamaskinen spør én gang om Rebost får bruke mikrofonen.",
+    "offerConfirm": "Last ned og slå på",
+    "offerLater": "Ikke nå",
+    "dictate": "Dikter",
+    "stop": "Stopp diktering",
+    "listening": "Lytter…",
+    "writing": "Skriver det du sa…",
+    "nothingHeard": "Rebost hørte ingenting. Sjekk mikrofonen og prøv igjen.",
+    "micDenied": "Rebost kan ikke bruke mikrofonen. Tillat det i personverninnstillingene til systemet.",
+    "readingAudio": "Leser lyd: %{done} av %{total} minutter",
+    "unsupportedAudio": "Dette lydformatet støttes ikke. Bruk MP3, M4A, WAV, FLAC eller OGG.",
+    "failed": "Rebost klarte ikke å gjøre talen om til tekst. Prøv igjen.",
+    "off": "Tale er slått av. Slå den på i Innstillinger."
   }
 }

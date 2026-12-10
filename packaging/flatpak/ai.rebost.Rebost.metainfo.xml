@@ -93,6 +93,9 @@
   </keywords>
 
   <releases>
+    <release version="1.4.0" date="2026-12-10">
+      <description><p>Rebost can write what you say in Chat and read audio files on a Shelf, with speech turned into text on the computer. Chat can also sort and rename the files in a Shelf's folder after showing every change, and a summary of what is new opens after updating.</p></description>
+    </release>
     <release version="1.3.3" date="2026-12-10">
       <description><p>Computers with 8 or 12 GB of memory get Nanbeige4.3 3B as the suggested AI. Rebost reads PDFs and presentations more accurately and reads every Shelf file again once after updating.</p></description>
     </release>

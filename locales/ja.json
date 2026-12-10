@@ -29,7 +29,8 @@
     "file": "ファイル",
     "edit": "編集",
     "view": "表示",
-    "window": "ウィンドウ"
+    "window": "ウィンドウ",
+    "whatsNew": "新機能…"
   },
   "locale": {
     "heading": "言語",
@@ -125,7 +126,8 @@
     "removeAiAction": "削除",
     "installedOne": "1件のAI · このコンピュータで%{size}",
     "installedMany": "%{count}件のAI · このコンピュータで%{size}",
-    "openAiFolder": "フォルダを開く"
+    "openAiFolder": "フォルダを開く",
+    "aiDidntStart": "AIはダウンロードされましたが、このコンピュータでは起動しませんでした。「使う」でもう一度試すか、別のAIを選んでください。"
   },
   "modelsFolder": {
     "heading": "AIの保存場所",
@@ -280,7 +282,25 @@
     "saveFailedNamed": "%{file}は保存されませんでした：%{reason}",
     "writtenByRebost": "Rebostが作成",
     "writtenByRebostTitle": "このファイルは、Rebostが以前の回答から作成したものです。独立した根拠ではありません。",
-    "saveSourcesHeading": "出典"
+    "saveSourcesHeading": "出典",
+    "reviewMoves_one": "Rebost が %{shelf} のファイル %{count} 件を移動しようとしています",
+    "reviewMoves_few": "Rebost が %{shelf} のファイル %{count} 件を移動しようとしています",
+    "reviewMoves_other": "Rebost が %{shelf} のファイル %{count} 件を移動しようとしています",
+    "moved_one": "%{count} 件のファイルを移動しました。",
+    "moved_few": "%{count} 件のファイルを移動しました。",
+    "moved_other": "%{count} 件のファイルを移動しました。",
+    "movesUndone_one": "%{count} 件のファイルを元の場所に戻しました。",
+    "movesUndone_few": "%{count} 件のファイルを元の場所に戻しました。",
+    "movesUndone_other": "%{count} 件のファイルを元の場所に戻しました。",
+    "movesLeft_one": "%{count} 件のファイルは、ファイルか元の場所が変わっていたため、そのままにしました。",
+    "movesLeft_few": "%{count} 件のファイルは、ファイルか元の場所が変わっていたため、そのままにしました。",
+    "movesLeft_other": "%{count} 件のファイルは、ファイルか元の場所が変わっていたため、そのままにしました。",
+    "movesSafe": "削除されるものはなく、ファイルはこのシェルフのフォルダの中にとどまります。",
+    "moveFiles": "ファイルを移動",
+    "dontMove": "移動しない",
+    "movesKeptBoth": "同じ名前のファイルがすでにあったため、Rebost は両方を残しました。",
+    "aiDidntStartTitle": "AIを起動できませんでした",
+    "aiDidntStart": "AIはダウンロードされましたが、このコンピュータでは起動しませんでした。もう一度試すか、設定で別のAIを選んでください。"
   },
   "thinking": {
     "fallback": "考えています…",
@@ -501,6 +521,10 @@
       "campaign-ideas": {
         "name": "キャンペーン案を5つ",
         "prompt": "«キャンペーン、製品、または販促»のアイデアを5つ出してください。それぞれに、関心を引く切り口、最も適した発信先、書き出しの一文の例を付けてください。"
+      },
+      "tidy-shelf": {
+        "name": "このシェルフを整理",
+        "prompt": "このシェルフのファイルを整理してください。テーマごとにいくつかのフォルダに分け、名前から内容がわからないファイルは名前を変更してください。"
       }
     }
   },
@@ -771,5 +795,53 @@
     "missing": "画像が見つかりません。続けるには、もう一度添付してください。",
     "storageFull": "この会話の画像保存容量の上限に達しました。新しい会話を始めてください。",
     "invalid": "Rebostはこの画像を読み取れませんでした。別のPNGかJPGをお試しください。"
+  },
+  "whatsNew": {
+    "title": "Rebost %{version} の新機能",
+    "continue": "続ける",
+    "releases": {
+      "v1_4": {
+        "talk": {
+          "lead": "Rebostに話しかける。",
+          "body": "Chatでマイクを押せば、入力する代わりに話せます。音声はこのコンピュータで文字になります。"
+        },
+        "audio": {
+          "lead": "シェルフに音声を。",
+          "body": "録音やボイスメモを読めるようになり、回答は根拠にした分を示します。"
+        },
+        "tidy": {
+          "lead": "シェルフを整理。",
+          "body": "シェルフのファイルの並べ替えや名前の変更をRebostに頼めます。変更はすべて先に表示され、元に戻せます。"
+        }
+      }
+    }
+  },
+  "voice": {
+    "heading": "音声",
+    "enable": "音声を有効にする",
+    "help": "Chatで音声入力し、Rebostに音声ファイルを読ませます。音声はこのコンピュータで文字になります。初回のみ%{size}のダウンロードが必要です。",
+    "ready": "音声の準備ができました。%{name}、このコンピュータに%{size}。",
+    "remove": "音声モデルを削除",
+    "language": "話す言語",
+    "languageAuto": "自動で判別",
+    "languageHelp": "Rebostが話している言語をよく間違える場合は選んでください。",
+    "cpuUnsupported": "音声を使うには、このコンピュータより新しいプロセッサが必要です。",
+    "offerTitle": "音声をオンにする",
+    "offerDownload": "話した内容を書き起こすには、音声モデルが必要です。%{size}のダウンロードで、このコンピュータに保存されます。",
+    "offerPrivacy": "その後は、音声がここで文字になります。録音はどこにも送信されず、文字にした後は保持されません。",
+    "offerLanguages": "99の言語を理解し、話している言語を判別します。",
+    "offerMic": "マイクの使用許可を一度だけ求められます。",
+    "offerConfirm": "ダウンロードしてオンにする",
+    "offerLater": "今はしない",
+    "dictate": "音声入力",
+    "stop": "音声入力を停止",
+    "listening": "聞き取り中…",
+    "writing": "話した内容を書き起こし中…",
+    "nothingHeard": "何も聞き取れませんでした。マイクを確認して、もう一度お試しください。",
+    "micDenied": "マイクを使用できません。システムのプライバシー設定で許可してください。",
+    "readingAudio": "音声を読み込み中：%{total}分中%{done}分",
+    "unsupportedAudio": "この音声形式には対応していません。MP3、M4A、WAV、FLAC、OGGを使ってください。",
+    "failed": "音声を文字にできませんでした。もう一度お試しください。",
+    "off": "音声はオフです。設定でオンにしてください。"
   }
 }

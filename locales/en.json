@@ -28,7 +28,8 @@
     "file": "File",
     "edit": "Edit",
     "view": "View",
-    "window": "Window"
+    "window": "Window",
+    "whatsNew": "What's New…"
   },
   "locale": {
     "heading": "Language",
@@ -124,7 +125,8 @@
     "removeAiAction": "Remove",
     "installedOne": "1 AI · %{size} on this computer",
     "installedMany": "%{count} AIs · %{size} on this computer",
-    "openAiFolder": "Open folder"
+    "openAiFolder": "Open folder",
+    "aiDidntStart": "The AI downloaded, but it didn't start on this computer. Press Use to try it again, or choose another AI."
   },
   "modelsFolder": {
     "heading": "Where AIs are kept",
@@ -279,7 +281,25 @@
     "saveFailedNamed": "%{file} wasn't saved: %{reason}",
     "writtenByRebost": "written by Rebost",
     "writtenByRebostTitle": "Rebost wrote this file from an earlier answer. It is not independent evidence.",
-    "saveSourcesHeading": "Sources"
+    "saveSourcesHeading": "Sources",
+    "reviewMoves_one": "Rebost wants to move %{count} file in %{shelf}",
+    "reviewMoves_few": "Rebost wants to move %{count} files in %{shelf}",
+    "reviewMoves_other": "Rebost wants to move %{count} files in %{shelf}",
+    "moved_one": "Moved %{count} file.",
+    "moved_few": "Moved %{count} files.",
+    "moved_other": "Moved %{count} files.",
+    "movesUndone_one": "Put %{count} file back.",
+    "movesUndone_few": "Put %{count} files back.",
+    "movesUndone_other": "Put %{count} files back.",
+    "movesLeft_one": "Rebost left %{count} file where it is, because it or its old place had changed.",
+    "movesLeft_few": "Rebost left %{count} files where they are, because they or their old place had changed.",
+    "movesLeft_other": "Rebost left %{count} files where they are, because they or their old place had changed.",
+    "movesSafe": "Nothing is deleted, and the files stay inside this Shelf's folder.",
+    "moveFiles": "Move files",
+    "dontMove": "Don't move",
+    "movesKeptBoth": "A file with that name was already there, so Rebost kept both.",
+    "aiDidntStartTitle": "The AI didn't start",
+    "aiDidntStart": "The AI downloaded, but it didn't start on this computer. Try it again or choose another one in Settings."
   },
   "thinking": {
     "fallback": "Thinking…",
@@ -500,6 +520,10 @@
       "campaign-ideas": {
         "name": "Five campaign ideas",
         "prompt": "Give me five ideas for «campaign, product or promotion». For each one give me a hook, the channel it fits best, and an example first line."
+      },
+      "tidy-shelf": {
+        "name": "Tidy this Shelf",
+        "prompt": "Tidy the files on this Shelf: sort them into a few folders by topic, and rename files whose names don't say what they are."
       }
     }
   },
@@ -770,5 +794,53 @@
     "missing": "An image is no longer available. Attach it again to continue.",
     "storageFull": "This conversation has reached its image storage limit. Start a new conversation.",
     "invalid": "Rebost couldn’t read this image. Try another PNG or JPG."
+  },
+  "whatsNew": {
+    "title": "What's new in Rebost %{version}",
+    "continue": "Continue",
+    "releases": {
+      "v1_4": {
+        "talk": {
+          "lead": "Talk to Rebost.",
+          "body": "Press the microphone in Chat and say it instead of typing. Speech is turned into text on this computer."
+        },
+        "audio": {
+          "lead": "Audio on your Shelves.",
+          "body": "Rebost now reads recordings and voice notes, and answers cite the minute they drew on."
+        },
+        "tidy": {
+          "lead": "Tidy a Shelf.",
+          "body": "Ask Rebost to sort or rename the files in a Shelf. It shows every change first, and you can undo it."
+        }
+      }
+    }
+  },
+  "voice": {
+    "heading": "Voice",
+    "enable": "Enable voice",
+    "help": "Dictate in Chat and let Rebost read audio files. Speech is turned into text on this computer. Needs a one-time %{size} download.",
+    "ready": "Voice is ready. %{name}, %{size} on this computer.",
+    "remove": "Remove voice model",
+    "language": "Spoken language",
+    "languageAuto": "Detect automatically",
+    "languageHelp": "Choose one if Rebost often mistakes the language you speak.",
+    "cpuUnsupported": "Voice needs a newer processor than this computer has.",
+    "offerTitle": "Turn on voice",
+    "offerDownload": "To write what you say, Rebost needs a voice model. It is a %{size} download, and it stays on this computer.",
+    "offerPrivacy": "After that, your speech is turned into text here. The recording isn't sent anywhere, and Rebost doesn't keep it once the text is written.",
+    "offerLanguages": "It understands 99 languages and works out which one you are speaking.",
+    "offerMic": "Your computer will ask once to let Rebost use the microphone.",
+    "offerConfirm": "Download and turn on",
+    "offerLater": "Not now",
+    "dictate": "Dictate",
+    "stop": "Stop dictating",
+    "listening": "Listening…",
+    "writing": "Writing what you said…",
+    "nothingHeard": "Rebost didn't hear anything. Check the microphone and try again.",
+    "micDenied": "Rebost can't use the microphone. Allow it in your system's privacy settings.",
+    "readingAudio": "Reading audio: %{done} of %{total} minutes",
+    "unsupportedAudio": "This audio format isn't supported. Use MP3, M4A, WAV, FLAC or OGG.",
+    "failed": "Rebost couldn't turn speech into text. Try again.",
+    "off": "Voice is off. Turn it on in Settings."
   }
 }

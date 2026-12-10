@@ -26,6 +26,8 @@
   import Markdown from "$lib/components/Markdown.svelte";
   import CopyActions from "$lib/components/CopyActions.svelte";
   import SaveToShelf from "$lib/components/SaveToShelf.svelte";
+  import MovedFiles from "$lib/components/MovedFiles.svelte";
+  import ApprovalCard, { approvalTitle } from "$lib/components/ApprovalCard.svelte";
   import SourcePanel from "$lib/components/SourcePanel.svelte";
   import ChatThreadList from "$lib/components/ChatThreadList.svelte";
   import ChatThreadHeader from "$lib/components/ChatThreadHeader.svelte";
@@ -97,6 +99,7 @@
   const activeThread = $derived(app.threads.find((t) => t.id === chatState.activeThreadId) ?? null);
   const hasModel = $derived(!!app.settings?.activeModel);
   const activePending = $derived(pendingForThread(chatState.pending, chatState.activeThreadId));
+  const approval = $derived(chatState.approvals[chatState.activeThreadId ?? ""]);
   const warming = $derived(activePending?.phase === "queued" && app.engine.state !== "ready");
   const pendingStage = $derived(
     activePending?.stage ?? (activePending?.phase === "streaming" ? "thinking" : null),
@@ -683,6 +686,13 @@
                         shelfId={chatState.selectedShelfId}
                         busy={generating}
                       />
+                      {#if message.moved}
+                        <MovedFiles
+                          threadId={chatState.activeThreadId}
+                          messageId={message.id}
+                          batch={message.moved}
+                        />
+                      {/if}
                     {/if}
                   </div>
                 </div>
@@ -747,8 +757,8 @@
     </div>
 
     <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">
-      {chatState.webApprovals[chatState.activeThreadId ?? ""]
-        ? t("chat.reviewOnline")
+      {approval
+        ? approvalTitle(approval)
         : activePending
           ? activePending.text
             ? t("chat.answerInProgress")
@@ -761,34 +771,8 @@
               )
             : ""}
     </div>
-    {#if chatState.webApprovals[chatState.activeThreadId ?? ""]}
-      {@const request = chatState.webApprovals[chatState.activeThreadId ?? ""]!}
-      <div
-        class="mx-3 rounded-xl border border-paper-line bg-paper-soft p-3 min-[900px]:mx-6"
-        role="region"
-        aria-label={t("chat.reviewOnline")}
-      >
-        <p class="font-medium text-ink">{t("chat.reviewOnline")}</p>
-        <p class="mt-1 text-sm text-ink-soft">
-          {t(request.action === "search_web" ? "chat.queryLeaves" : "chat.urlLeaves")}
-        </p>
-        <pre
-          class="my-2 max-h-40 overflow-auto text-sm break-all whitespace-pre-wrap select-text">{request.value}</pre>
-        <div class="flex flex-wrap gap-2">
-          <button
-            class="btn-primary"
-            onclick={() => api.chatApproveWeb(request.id, true).catch(notifyInvokeError)}
-          >
-            {t("chat.allowOnce")}
-          </button>
-          <button
-            class="btn-ghost"
-            onclick={() => api.chatApproveWeb(request.id, false).catch(notifyInvokeError)}
-          >
-            {t("chat.keepLocal")}
-          </button>
-        </div>
-      </div>
+    {#if approval}
+      <ApprovalCard request={approval} />
     {/if}
     <ChatComposer
       bind:composerEl

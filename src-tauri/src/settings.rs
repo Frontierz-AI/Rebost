@@ -68,6 +68,19 @@ pub struct Settings {
     /// Folder the person chose for AI models. `None` is `<app-data>/models`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub models_folder: Option<PathBuf>,
+    /// The Rebost version whose What's new was last shown (or skipped on a
+    /// fresh install). Missing on copies from before 1.4.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_seen_version: Option<String>,
+    /// The voice model's file in the models folder, once downloaded and checked.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub voice_model: Option<String>,
+    /// Dictation and audio files. Off until the person turns it on.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub voice_enabled: bool,
+    /// Whisper language code for speech. `None` works it out each time.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub voice_language: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -142,21 +155,13 @@ impl Settings {
         crate::paths::write_json(path, self)
     }
 
-    /// Whether the active AI or another installed AI points at this file.
+    /// Whether an installed AI or the voice model points at this file.
     pub fn uses_model_file(&self, file: &str) -> bool {
-        self.active_model
-            .iter()
-            .chain(&self.other_models)
-            .any(|model| {
-                model.file == file
-                    || model
-                        .projector
-                        .as_ref()
-                        .is_some_and(|projector| projector.file == file)
-            })
+        self.model_files().iter().any(|used| used == file)
     }
 
-    /// Every file installed AIs use (weights and image files), once each.
+    /// Every file in the models folder Rebost installed (AI weights, image
+    /// files, the voice model), once each.
     pub fn model_files(&self) -> Vec<String> {
         let mut files = Vec::new();
         for model in self.active_model.iter().chain(&self.other_models) {
@@ -167,12 +172,34 @@ impl Settings {
                 }
             }
         }
+        files.extend(self.voice_model.clone());
         files
     }
 
-    /// Forget other AIs whose weights are no longer in `models_dir`, or that
-    /// duplicate the active AI. Returns true when anything changed.
+    /// Voice is on and its model is here.
+    pub fn voice_ready(&self) -> bool {
+        self.voice_enabled && self.voice_model.is_some()
+    }
+
+    /// Whether What's new for `running` is still to be shown: only after
+    /// first run, and once per release line, so a patch release stays quiet.
+    pub fn whats_new_unseen(&self, running: &str) -> bool {
+        self.onboarding_done
+            && self.last_seen_version.as_deref().map(release_line) != Some(release_line(running))
+    }
+
+    /// Forget other AIs and the voice model whose files are no longer in
+    /// `models_dir`, and AIs that duplicate the active one. Returns true when
+    /// anything changed.
     pub fn forget_missing_models(&mut self, models_dir: &Path) -> bool {
+        let voice_gone = self
+            .voice_model
+            .as_ref()
+            .is_some_and(|file| !models_dir.join(file).is_file());
+        if voice_gone {
+            self.voice_model = None;
+            self.voice_enabled = false;
+        }
         let before = self.other_models.len();
         let active = self.active_model.as_ref().map(|model| model.file.clone());
         let mut seen = std::collections::HashSet::new();
@@ -181,13 +208,49 @@ impl Settings {
                 && seen.insert(model.file.clone())
                 && models_dir.join(&model.file).is_file()
         });
-        self.other_models.len() != before
+        voice_gone || self.other_models.len() != before
+    }
+}
+
+/// "1.4" for "1.4.2": the release line What's new is written for.
+pub fn release_line(version: &str) -> &str {
+    let mut dots = version.match_indices('.').map(|(at, _)| at);
+    match (dots.next(), dots.next()) {
+        (Some(_), Some(second)) => &version[..second],
+        _ => version,
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn whats_new_waits_for_first_run_and_shows_once_per_line() {
+        let fresh = Settings::default();
+        assert!(!fresh.whats_new_unseen("1.4.0"));
+
+        let upgraded = Settings {
+            onboarding_done: true,
+            ..Default::default()
+        };
+        assert!(upgraded.whats_new_unseen("1.4.0"));
+
+        let seen = Settings {
+            last_seen_version: Some("1.4.0".into()),
+            ..upgraded.clone()
+        };
+        assert!(!seen.whats_new_unseen("1.4.0"));
+        assert!(!seen.whats_new_unseen("1.4.3"));
+        assert!(seen.whats_new_unseen("1.5.0"));
+    }
+
+    #[test]
+    fn release_line_drops_the_patch() {
+        assert_eq!(release_line("1.4.2"), "1.4");
+        assert_eq!(release_line("10.12.0-beta.1"), "10.12");
+        assert_eq!(release_line("1.4"), "1.4");
+    }
 
     #[test]
     fn corrupt_json_yields_defaults() {
@@ -372,6 +435,22 @@ mod tests {
             settings.model_files(),
             ["a.gguf", "vision-1.gguf", "b.gguf"]
         );
+    }
+
+    #[test]
+    fn voice_model_moves_with_the_ai_and_is_forgotten_when_gone() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut settings = Settings {
+            voice_model: Some("ggml-small.bin".into()),
+            voice_enabled: true,
+            ..Default::default()
+        };
+        assert_eq!(settings.model_files(), ["ggml-small.bin"]);
+        assert!(settings.uses_model_file("ggml-small.bin"));
+        assert!(settings.voice_ready());
+        assert!(settings.forget_missing_models(dir.path()));
+        assert!(!settings.voice_ready());
+        assert!(!settings.voice_enabled);
     }
 
     #[test]

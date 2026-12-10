@@ -28,7 +28,8 @@
     "file": "Fitxer",
     "edit": "Edita",
     "view": "Visualització",
-    "window": "Finestra"
+    "window": "Finestra",
+    "whatsNew": "Novetats…"
   },
   "locale": {
     "heading": "Idioma",
@@ -124,7 +125,8 @@
     "removeAiAction": "Elimina",
     "installedOne": "1 IA · %{size} en aquest ordinador",
     "installedMany": "%{count} IA · %{size} en aquest ordinador",
-    "openAiFolder": "Obre la carpeta"
+    "openAiFolder": "Obre la carpeta",
+    "aiDidntStart": "La IA s'ha baixat, però no ha engegat en aquest ordinador. Prem Fes servir per tornar-ho a provar, o tria una altra IA."
   },
   "modelsFolder": {
     "heading": "On es guarden les IA",
@@ -279,7 +281,25 @@
     "saveFailedNamed": "%{file} no s'ha desat: %{reason}",
     "writtenByRebost": "escrit per Rebost",
     "writtenByRebostTitle": "Rebost va escriure aquest fitxer a partir d'una resposta anterior. No és una prova independent.",
-    "saveSourcesHeading": "Fonts"
+    "saveSourcesHeading": "Fonts",
+    "reviewMoves_one": "Rebost vol moure %{count} fitxer a %{shelf}",
+    "reviewMoves_few": "Rebost vol moure %{count} fitxers a %{shelf}",
+    "reviewMoves_other": "Rebost vol moure %{count} fitxers a %{shelf}",
+    "moved_one": "S'ha mogut %{count} fitxer.",
+    "moved_few": "S'han mogut %{count} fitxers.",
+    "moved_other": "S'han mogut %{count} fitxers.",
+    "movesUndone_one": "S'ha tornat %{count} fitxer al seu lloc.",
+    "movesUndone_few": "S'han tornat %{count} fitxers al seu lloc.",
+    "movesUndone_other": "S'han tornat %{count} fitxers al seu lloc.",
+    "movesLeft_one": "Rebost ha deixat %{count} fitxer on és, perquè el fitxer o el seu lloc anterior havien canviat.",
+    "movesLeft_few": "Rebost ha deixat %{count} fitxers on són, perquè els fitxers o el seu lloc anterior havien canviat.",
+    "movesLeft_other": "Rebost ha deixat %{count} fitxers on són, perquè els fitxers o el seu lloc anterior havien canviat.",
+    "movesSafe": "No s'esborra res, i els fitxers es queden dins la carpeta d'aquest estant.",
+    "moveFiles": "Mou els fitxers",
+    "dontMove": "No els moguis",
+    "movesKeptBoth": "Ja hi havia un fitxer amb aquest nom, així que Rebost els ha conservat tots dos.",
+    "aiDidntStartTitle": "La IA no ha engegat",
+    "aiDidntStart": "La IA s'ha baixat, però no ha engegat en aquest ordinador. Torna-ho a provar o tria'n una altra a Ajustos."
   },
   "thinking": {
     "fallback": "Pensant…",
@@ -500,6 +520,10 @@
       "campaign-ideas": {
         "name": "Cinc idees de campanya",
         "prompt": "Dona'm cinc idees per a «campanya, producte o promoció». Per a cadascuna, un ganxo, el canal que millor hi encaixa i un exemple de primera línia."
+      },
+      "tidy-shelf": {
+        "name": "Endreça aquest estant",
+        "prompt": "Endreça els fitxers d'aquest estant: ordena'ls en unes quantes carpetes per tema i canvia el nom dels fitxers que tenen un nom que no diu què són."
       }
     }
   },
@@ -770,5 +794,53 @@
     "missing": "Una imatge ja no està disponible. Torna-la a adjuntar per continuar.",
     "storageFull": "Aquesta conversa ha arribat al límit d’emmagatzematge d’imatges. Comença una conversa nova.",
     "invalid": "Rebost no ha pogut llegir aquesta imatge. Prova un altre PNG o JPG."
+  },
+  "whatsNew": {
+    "title": "Novetats de Rebost %{version}",
+    "continue": "Continua",
+    "releases": {
+      "v1_4": {
+        "talk": {
+          "lead": "Parla amb Rebost.",
+          "body": "Prem el micròfon a Chat i digues-ho en lloc d’escriure-ho. La veu es converteix en text en aquest ordinador."
+        },
+        "audio": {
+          "lead": "Àudio als teus estants.",
+          "body": "Ara Rebost llegeix gravacions i notes de veu, i les respostes citen el minut d’on surten."
+        },
+        "tidy": {
+          "lead": "Endreça un estant.",
+          "body": "Demana a Rebost que ordeni o canviï el nom dels fitxers d’un estant. Primer et mostra cada canvi, i el pots desfer."
+        }
+      }
+    }
+  },
+  "voice": {
+    "heading": "Veu",
+    "enable": "Activa la veu",
+    "help": "Dicta a Chat i deixa que Rebost llegeixi fitxers d’àudio. La veu es converteix en text en aquest ordinador. Cal una baixada única de %{size}.",
+    "ready": "La veu està a punt. %{name}, %{size} en aquest ordinador.",
+    "remove": "Elimina el model de veu",
+    "language": "Llengua parlada",
+    "languageAuto": "Detecta-la automàticament",
+    "languageHelp": "Tria’n una si Rebost sovint s’equivoca amb la llengua en què parles.",
+    "cpuUnsupported": "La veu necessita un processador més nou que el d’aquest ordinador.",
+    "offerTitle": "Activa la veu",
+    "offerDownload": "Per escriure el que dius, Rebost necessita un model de veu. És una baixada de %{size} i es queda en aquest ordinador.",
+    "offerPrivacy": "Després, la teva veu es converteix en text aquí. La gravació no s’envia enlloc, i Rebost no la guarda un cop escrit el text.",
+    "offerLanguages": "Entén 99 llengües i esbrina quina parles.",
+    "offerMic": "L’ordinador et demanarà una vegada que deixis Rebost fer servir el micròfon.",
+    "offerConfirm": "Baixa i activa",
+    "offerLater": "Ara no",
+    "dictate": "Dicta",
+    "stop": "Deixa de dictar",
+    "listening": "Escoltant…",
+    "writing": "Escrivint el que has dit…",
+    "nothingHeard": "Rebost no ha sentit res. Comprova el micròfon i torna-ho a provar.",
+    "micDenied": "Rebost no pot fer servir el micròfon. Permet-ho a la configuració de privadesa del sistema.",
+    "readingAudio": "Llegint l’àudio: %{done} de %{total} minuts",
+    "unsupportedAudio": "Aquest format d’àudio no és compatible. Fes servir MP3, M4A, WAV, FLAC o OGG.",
+    "failed": "Rebost no ha pogut convertir la veu en text. Torna-ho a provar.",
+    "off": "La veu està desactivada. Activa-la a Ajustos."
   }
 }

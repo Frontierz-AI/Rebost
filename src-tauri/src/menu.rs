@@ -1,6 +1,6 @@
-//! macOS app menu: About, Settings, new and search conversations, view shortcuts, and
-//! text size. Windows and Linux have no menu bar: the webview handles the same
-//! shortcuts, and About is in Settings.
+//! macOS app menu: About, What's New, Settings, new and search conversations, view
+//! shortcuts, and text size. Windows and Linux have no menu bar: the webview handles
+//! the same shortcuts, About is in Settings, and What's New is in About.
 
 use serde::Serialize;
 use tauri::menu::MenuEvent;
@@ -14,6 +14,7 @@ fn tr(key: &str) -> String {
 }
 
 const ABOUT: &str = "about";
+const WHATS_NEW: &str = "whats-new";
 const VIEW_SETTINGS: &str = "view-settings";
 const NEW_CONVERSATION: &str = "new-conversation";
 const SEARCH_CONVERSATIONS: &str = "search-conversations";
@@ -32,6 +33,7 @@ struct MenuAction {
 pub fn build_menu(handle: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let pkg_info = handle.package_info();
     let about = MenuItem::with_id(handle, ABOUT, tr("menu.about"), true, None::<&str>)?;
+    let whats_new = MenuItem::with_id(handle, WHATS_NEW, tr("menu.whatsNew"), true, None::<&str>)?;
     let settings = MenuItem::with_id(
         handle,
         VIEW_SETTINGS,
@@ -111,6 +113,7 @@ pub fn build_menu(handle: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
                 true,
                 &[
                     &about,
+                    &whats_new,
                     &PredefinedMenuItem::separator(handle)?,
                     &settings,
                     &PredefinedMenuItem::separator(handle)?,
@@ -179,6 +182,11 @@ pub fn on_menu_event(app: &AppHandle, event: &MenuEvent) {
         return;
     }
 
+    if event.id() == WHATS_NEW {
+        show_whats_new(app);
+        return;
+    }
+
     let action = if event.id() == NEW_CONVERSATION {
         "new-conversation"
     } else if event.id() == SEARCH_CONVERSATIONS {
@@ -199,6 +207,16 @@ pub fn on_menu_event(app: &AppHandle, event: &MenuEvent) {
         return;
     };
 
+    emit_action(app, action);
+}
+
+/// Bring the main window forward and open What's New there.
+pub fn show_whats_new(app: &AppHandle) {
+    crate::instance::focus_main(app);
+    emit_action(app, WHATS_NEW);
+}
+
+fn emit_action(app: &AppHandle, action: &'static str) {
     if let Err(error) = app.emit("rebost://menu", MenuAction { action }) {
         log::warn!("emit rebost://menu: {error}");
     }

@@ -29,7 +29,8 @@
     "file": "Soubor",
     "edit": "Úpravy",
     "view": "Zobrazení",
-    "window": "Okno"
+    "window": "Okno",
+    "whatsNew": "Co je nového…"
   },
   "locale": {
     "heading": "Jazyk",
@@ -125,7 +126,8 @@
     "removeAiAction": "Odstranit",
     "installedOne": "1 AI · %{size} na tomto počítači",
     "installedMany": "%{count} AI · %{size} na tomto počítači",
-    "openAiFolder": "Otevřít složku"
+    "openAiFolder": "Otevřít složku",
+    "aiDidntStart": "AI se stáhla, ale na tomto počítači se nespustila. Klikni na Použít a zkus to znovu, nebo vyber jinou AI."
   },
   "modelsFolder": {
     "heading": "Kde jsou uložené AI",
@@ -280,7 +282,25 @@
     "saveFailedNamed": "%{file} nebyl uložen: %{reason}",
     "writtenByRebost": "napsal Rebost",
     "writtenByRebostTitle": "Tento soubor napsal Rebost z dřívější odpovědi. Není to nezávislý důkaz.",
-    "saveSourcesHeading": "Zdroje"
+    "saveSourcesHeading": "Zdroje",
+    "reviewMoves_one": "Rebost chce přesunout %{count} soubor v polici %{shelf}",
+    "reviewMoves_few": "Rebost chce přesunout %{count} soubory v polici %{shelf}",
+    "reviewMoves_other": "Rebost chce přesunout %{count} souborů v polici %{shelf}",
+    "moved_one": "Přesunut %{count} soubor.",
+    "moved_few": "Přesunuty %{count} soubory.",
+    "moved_other": "Přesunuto %{count} souborů.",
+    "movesUndone_one": "%{count} soubor vrácen zpět.",
+    "movesUndone_few": "%{count} soubory vráceny zpět.",
+    "movesUndone_other": "%{count} souborů vráceno zpět.",
+    "movesLeft_one": "Rebost ponechal %{count} soubor na místě, protože se změnil soubor nebo jeho původní místo.",
+    "movesLeft_few": "Rebost ponechal %{count} soubory na místě, protože se změnily soubory nebo jejich původní místo.",
+    "movesLeft_other": "Rebost ponechal %{count} souborů na místě, protože se změnily soubory nebo jejich původní místo.",
+    "movesSafe": "Nic se nemaže a soubory zůstanou ve složce této police.",
+    "moveFiles": "Přesunout soubory",
+    "dontMove": "Nepřesouvat",
+    "movesKeptBoth": "Soubor s tímto názvem už existoval, takže Rebost ponechal oba.",
+    "aiDidntStartTitle": "AI se nespustila",
+    "aiDidntStart": "AI se stáhla, ale na tomto počítači se nespustila. Zkus to znovu, nebo v Nastavení vyber jinou."
   },
   "thinking": {
     "fallback": "Přemýšlí…",
@@ -501,6 +521,10 @@
       "campaign-ideas": {
         "name": "Pět nápadů na kampaň",
         "prompt": "Dej mi pět nápadů na «kampaň, produkt nebo akci». U každého uveď, čím zaujme, kanál, kam se hodí nejlíp, a příklad první věty."
+      },
+      "tidy-shelf": {
+        "name": "Ukliď tuto polici",
+        "prompt": "Ukliď soubory na této polici: roztřiď je podle tématu do několika složek a přejmenuj soubory, jejichž název neříká, co obsahují."
       }
     }
   },
@@ -771,5 +795,53 @@
     "missing": "Obrázek už není dostupný. Pro pokračování jej znovu přiložte.",
     "storageFull": "Konverzace dosáhla limitu úložiště obrázků. Začněte novou konverzaci.",
     "invalid": "Rebost nemohl tento obrázek přečíst. Zkuste jiný PNG nebo JPG."
+  },
+  "whatsNew": {
+    "title": "Novinky v Rebostu %{version}",
+    "continue": "Pokračovat",
+    "releases": {
+      "v1_4": {
+        "talk": {
+          "lead": "Mluvte s Rebostem.",
+          "body": "V Chat stiskněte mikrofon a řekněte to místo psaní. Řeč se převede na text v tomto počítači."
+        },
+        "audio": {
+          "lead": "Zvuk na vašich policích.",
+          "body": "Rebost teď čte nahrávky a hlasové poznámky a odpovědi uvádějí minutu, ze které vycházejí."
+        },
+        "tidy": {
+          "lead": "Uklizená police.",
+          "body": "Požádejte Rebost, ať seřadí nebo přejmenuje soubory na polici. Každou změnu nejdřív ukáže a můžete ji vrátit."
+        }
+      }
+    }
+  },
+  "voice": {
+    "heading": "Hlas",
+    "enable": "Zapnout hlas",
+    "help": "Diktujte v Chat a nechte Rebost číst zvukové soubory. Řeč se převede na text v tomto počítači. Vyžaduje jednorázové stažení %{size}.",
+    "ready": "Hlas je připravený. %{name}, %{size} v tomto počítači.",
+    "remove": "Odebrat hlasový model",
+    "language": "Mluvený jazyk",
+    "languageAuto": "Rozpoznat automaticky",
+    "languageHelp": "Vyberte jazyk, pokud se Rebost v tom, jakým mluvíte, často plete.",
+    "cpuUnsupported": "Hlas potřebuje novější procesor, než má tento počítač.",
+    "offerTitle": "Zapnout hlas",
+    "offerDownload": "Aby mohl zapsat, co říkáte, potřebuje Rebost hlasový model. Stahuje se %{size} a zůstane v tomto počítači.",
+    "offerPrivacy": "Potom se vaše řeč převádí na text přímo tady. Nahrávka se nikam neodesílá a Rebost si ji po zapsání textu neponechává.",
+    "offerLanguages": "Rozumí 99 jazykům a pozná, kterým mluvíte.",
+    "offerMic": "Počítač se jednou zeptá, zda smí Rebost používat mikrofon.",
+    "offerConfirm": "Stáhnout a zapnout",
+    "offerLater": "Teď ne",
+    "dictate": "Diktovat",
+    "stop": "Ukončit diktování",
+    "listening": "Poslouchám…",
+    "writing": "Zapisuji, co jste řekli…",
+    "nothingHeard": "Rebost nic neslyšel. Zkontrolujte mikrofon a zkuste to znovu.",
+    "micDenied": "Rebost nemůže používat mikrofon. Povolte to v nastavení soukromí systému.",
+    "readingAudio": "Čtení zvuku: %{done} z %{total} minut",
+    "unsupportedAudio": "Tento zvukový formát není podporován. Použijte MP3, M4A, WAV, FLAC nebo OGG.",
+    "failed": "Rebost nedokázal převést řeč na text. Zkuste to znovu.",
+    "off": "Hlas je vypnutý. Zapněte ho v Nastavení."
   }
 }

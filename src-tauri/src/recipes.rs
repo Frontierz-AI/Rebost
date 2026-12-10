@@ -42,6 +42,7 @@ pub const DEFAULTS: &[(&str, bool)] = &[
     ("translate", false),
     ("policy-qa", true),
     ("campaign-ideas", false),
+    ("tidy-shelf", true),
 ];
 
 fn default_recipes() -> Vec<Recipe> {

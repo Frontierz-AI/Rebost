@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { fileTypeLabel, formatWhen, type DocumentMeta } from "$lib/api";
+  import { fileTypeLabel, formatWhen, userFacingError, type DocumentMeta } from "$lib/api";
   import { tick } from "svelte";
   import { app } from "$lib/stores.svelte";
   import { virtualWindow } from "$lib/virtual-window";
@@ -170,11 +170,18 @@
                     class="inline-block size-1.5 animate-pulse rounded-full bg-amber-450"
                     aria-hidden="true"
                   ></span>
-                  {t("documents.reading")}
+                  {#if app.audioProgress[doc.id]}
+                    {t("voice.readingAudio", app.audioProgress[doc.id])}
+                  {:else}
+                    {t("documents.reading")}
+                  {/if}
                 </span>
               {:else}
                 <span class="inline-flex items-center gap-2">
-                  <span class="text-red-700/80 dark:text-red-400" title={doc.error}>
+                  <span
+                    class="text-red-700/80 dark:text-red-400"
+                    title={doc.error ? userFacingError(doc.error) : undefined}
+                  >
                     {t("shelves.error")}
                   </span>
                   <button

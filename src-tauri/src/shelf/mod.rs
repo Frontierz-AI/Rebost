@@ -520,6 +520,20 @@ impl Library {
         self.documents.get(shelf_id)?.get(doc_id).cloned()
     }
 
+    /// The id a document has now, following moves Chat made since `doc_id`
+    /// was cited.
+    pub fn current_id(&self, shelf_id: &str, doc_id: &str) -> String {
+        let Some(docs) = self.documents.get(shelf_id) else {
+            return doc_id.to_string();
+        };
+        if docs.contains_key(doc_id) {
+            return doc_id.to_string();
+        }
+        docs.values()
+            .find(|d| d.former_ids.iter().any(|id| id == doc_id))
+            .map_or_else(|| doc_id.to_string(), |d| d.id.clone())
+    }
+
     pub fn find_document_by_path(&self, shelf_id: &str, path: &Path) -> Option<DocumentMeta> {
         let path = path.to_string_lossy();
         self.documents
@@ -874,6 +888,7 @@ mod tests {
             extraction: 0,
             updated_at: updated_at.into(),
             source_label: "Imported".into(),
+            former_ids: Vec::new(),
         };
         library.upsert_document(reading("d_fresh", &fresh));
         library.upsert_document(reading("d_stale", &stale));
@@ -1038,6 +1053,7 @@ mod tests {
                 extraction: 0,
                 updated_at: "2026-01-01T00:00:00Z".into(),
                 source_label: "Imported".into(),
+                former_ids: Vec::new(),
             });
         }
     }
@@ -1309,6 +1325,7 @@ mod tests {
             extraction: 0,
             updated_at: "2026-01-01T00:00:00Z".into(),
             source_label: "Imported".into(),
+            former_ids: Vec::new(),
         });
         assert!(library.document(&shelf.id, "d_ghost").is_none());
         assert!(!library.accepts_document(&shelf.id, "d_new"));

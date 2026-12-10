@@ -63,6 +63,8 @@ export interface DocumentMeta {
   sourceLabel: string;
   /** Rebost wrote this file from a Chat answer. */
   writtenByRebost?: boolean;
+  /** Ids from before Chat moved the file, which older citations use. */
+  formerIds?: string[];
 }
 
 export interface OutlineEntry {
@@ -173,6 +175,14 @@ export interface StoredMessage {
   sources: SourcePassage[];
   status: "done" | "stopped" | "error" | "interrupted";
   saved?: SavedDocument | null;
+  moved?: MoveBatch | null;
+}
+
+/** Files one answer moved on its Shelf, kept for Undo. Paths are absolute. */
+export interface MoveBatch {
+  shelfId: string;
+  moves: { from: string; to: string; keptBoth?: boolean; left?: boolean }[];
+  undone?: boolean;
 }
 
 export interface ThreadPage {
@@ -291,6 +301,32 @@ export interface SettingsView {
   uiLocale: LocalePref;
   resolvedLocale: AppLocale;
   modelsFolder: ModelsFolderView;
+  /** Release line of this build ("1.4"), which What's new describes. */
+  releaseLine: string;
+  /** First launch of a new release line after an update. */
+  whatsNewUnseen: boolean;
+  voice: VoiceView;
+}
+
+/** The Voice row in Settings. */
+export interface VoiceView {
+  enabled: boolean;
+  /** The model is downloaded and checked. */
+  installed: boolean;
+  /** Whisper language code; null works it out from the speech. */
+  language: string | null;
+  modelName: string;
+  sizeBytes: number;
+  /** This processor can run the voice model. */
+  supported: boolean;
+}
+
+/** Minutes of an audio file transcribed so far. */
+export interface AudioProgress {
+  shelfId: string;
+  documentId: string;
+  done: number;
+  total: number;
 }
 
 /** Where AIs are kept. */
@@ -384,8 +420,15 @@ export interface AppUpdate {
   version: string;
   currentVersion: string;
   notes?: string | null;
+  /** What's new in that version, per UI locale, from `latest.json`. */
+  whatsNew?: Record<string, WhatsNewItem[]> | null;
   /** Replaces the x64 copy on an ARM PC with the ARM build. */
   switchesToArm?: boolean;
+}
+
+export interface WhatsNewItem {
+  lead: string;
+  body: string;
 }
 
 export type UpdateProgress =
@@ -565,6 +608,9 @@ export function userFacingError(error: unknown): string {
   if (lower.includes("couldn't read any text")) {
     return t("errors.noText");
   }
+  if (lower.includes("audio format isn't supported")) {
+    return t("voice.unsupportedAudio");
+  }
   if (lower.includes("unsupported format")) {
     return t("errors.unsupportedType");
   }
@@ -659,8 +705,10 @@ export const api = {
     invoke<string>("chat_image_read", { threadId, imageId, thumbnail }),
   chatImageRemove: (threadId: string, imageId: string) =>
     invoke<void>("chat_image_remove", { threadId, imageId }),
-  chatApproveWeb: (requestId: string, allowed: boolean) =>
-    invoke<void>("chat_approve_web", { requestId, allowed }),
+  chatApprove: (requestId: string, allowed: boolean) =>
+    invoke<void>("chat_approve", { requestId, allowed }),
+  chatUndoMoves: (threadId: string, messageId: string) =>
+    invoke<MoveBatch>("chat_undo_moves", { threadId, messageId }),
   chatCancel: (messageId: string) => invoke<void>("chat_cancel", { messageId }),
   chatSaveMessage: (threadId: string, messageId: string, format: SaveFormat) =>
     invoke<SavedDocument>("chat_save_message", { threadId, messageId, format }),
@@ -696,6 +744,7 @@ export const api = {
   setTextSize: (size: TextSize) => invoke<void>("settings_set_text_size", { size }),
   setUiLocale: (locale: LocalePref) => invoke<SettingsView>("settings_set_ui_locale", { locale }),
   finishOnboarding: () => invoke<void>("settings_finish_onboarding"),
+  whatsNewSeen: () => invoke<void>("settings_whats_new_seen"),
   resetWorkspace: (confirmation: string) =>
     invoke<void>("settings_reset_workspace", { confirmation }),
   redactText: (text: string) => invoke<string>("redact_text", { text }),
@@ -704,6 +753,14 @@ export const api = {
   openEngineLog: () => invoke<void>("open_engine_log"),
 
   showAboutWindow: () => invoke<void>("show_about_window"),
+  showWhatsNew: () => invoke<void>("show_whats_new"),
+  voiceTurnOn: () => invoke<SettingsView>("voice_turn_on"),
+  voiceTurnOff: () => invoke<SettingsView>("voice_turn_off"),
+  voiceRemove: () => invoke<SettingsView>("voice_remove"),
+  voiceSetLanguage: (language: string | null) => invoke<void>("voice_set_language", { language }),
+  voiceDictateStart: () => invoke<void>("voice_dictate_start"),
+  voiceDictateStop: () => invoke<string>("voice_dictate_stop"),
+  voiceDictateCancel: () => invoke<void>("voice_dictate_cancel"),
   closeAboutWindow: () => invoke<void>("close_about_window"),
   devSnapshot: (path: string, label?: string, settleMs?: number) =>
     invoke<void>("dev_snapshot", {
@@ -798,22 +855,24 @@ export type MenuAction =
   | "view-recipes"
   | "view-settings"
   | "text-larger"
-  | "text-smaller";
+  | "text-smaller"
+  | "whats-new"
+  | "dictate";
 
 export interface MenuEvent {
   action: MenuAction;
 }
 
-export interface WebApproval {
-  id: string;
-  threadId: string;
-  action?: string;
-  value?: string;
-  resolved?: boolean;
-}
+/** A request Chat needs the user to allow: an online lookup or file moves. */
+export type Approval = { id: string; threadId: string } & (
+  | { kind: "web"; action: string; value: string }
+  | { kind: "move"; shelf: string; moves: { from: string; to: string }[] }
+);
+
+export type ApprovalEvent = Approval | { id: string; threadId: string; resolved: true };
 
 export const events = {
-  webApproval: (h: (event: WebApproval) => void) => onEvent("rebost://web-approval", h),
+  approval: (h: (event: ApprovalEvent) => void) => onEvent("rebost://approval", h),
   engine: (h: (s: EngineStatus) => void) => onEvent("rebost://engine", h),
   download: (h: (d: DownloadEvent) => void) => onEvent("rebost://download", h),
   modelsMove: (h: (m: ModelsMoveEvent) => void) => onEvent("rebost://models-move", h),
@@ -825,6 +884,8 @@ export const events = {
   update: (h: (u: AppUpdate) => void) => onEvent("rebost://update", h),
   updateProgress: (h: (p: UpdateProgress) => void) => onEvent("rebost://update-progress", h),
   shotJob: (h: (job: ShotJob) => void) => onEvent("rebost://shot-job", h),
+  voiceLevel: (h: (l: { level: number }) => void) => onEvent("rebost://voice-level", h),
+  audioProgress: (h: (p: AudioProgress) => void) => onEvent("rebost://audio-progress", h),
 };
 
 // Formatting helpers
@@ -974,10 +1035,14 @@ export function piiEmptyHint(): string {
 /** @deprecated Use piiEmptyHint(). Kept for tests that read the English string. */
 export const PII_EMPTY_HINT = piiEmptyHint;
 
-export function piiLabel(category: string, count: number): string {
+/** `key_one`, `key_few` or `key_other` for `count` in the interface language. */
+export function pluralKey(key: string, count: number): string {
   const plural = new Intl.PluralRules(dateLocale()).select(count);
-  const kind = plural === "one" || plural === "few" ? plural : "other";
-  const key = `pii.${category}_${kind}`;
+  return `${key}_${plural === "one" || plural === "few" ? plural : "other"}`;
+}
+
+export function piiLabel(category: string, count: number): string {
+  const key = pluralKey(`pii.${category}`, count);
   const label = t(key);
   return label === key ? category : label;
 }

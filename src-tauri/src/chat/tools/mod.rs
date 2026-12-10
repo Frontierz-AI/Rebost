@@ -1,8 +1,10 @@
 //! OpenAI-style tools for Chat: search this Shelf, look around a citation,
 //! open a named file, search earlier conversations, (when allowed) the web,
-//! and save the next answer as a document on the Shelf.
+//! save the next answer as a document on the Shelf, and move files in the
+//! Shelf's folder.
 
 mod open;
+pub(crate) mod organize;
 mod parse;
 mod search;
 mod web;
@@ -40,6 +42,7 @@ const MAX_CHAT_SEARCHES: usize = 2;
 const MAX_WEB_SEARCHES: usize = 2;
 const MAX_PAGE_READS: usize = 2;
 const MAX_SAVES: usize = 1;
+const MAX_ORGANIZES: usize = 1;
 const TOOL_ENUM_MAX: usize = 48;
 pub(crate) const MIN_TOOL_CHARS: usize = 256;
 
@@ -52,6 +55,7 @@ pub(crate) enum ToolName {
     SearchWeb,
     ReadWebPage,
     SaveDocument,
+    OrganizeFiles,
 }
 
 impl ToolName {
@@ -64,6 +68,7 @@ impl ToolName {
             Self::SearchWeb => SEARCH_WEB,
             Self::ReadWebPage => READ_WEB_PAGE,
             Self::SaveDocument => SAVE_DOCUMENT,
+            Self::OrganizeFiles => organize::ORGANIZE_FILES,
         }
     }
 
@@ -90,6 +95,9 @@ impl ToolName {
             | "browse_page" => Some(Self::ReadWebPage),
             SAVE_DOCUMENT | "create_document" | "write_document" | "save_file" | "create_file"
             | "save_to_shelf" | "save_doc" | "make_document" => Some(Self::SaveDocument),
+            organize::ORGANIZE_FILES | "organise_files" | "move_files" | "rename_files" => {
+                Some(Self::OrganizeFiles)
+            }
             _ => None,
         }
     }
@@ -103,6 +111,8 @@ impl ToolName {
             Self::SearchWeb => "web",
             Self::ReadWebPage => "page",
             Self::SaveDocument => "writing",
+            // The review card shows what is happening.
+            Self::OrganizeFiles => "thinking",
         }
     }
 }
@@ -116,6 +126,7 @@ pub(crate) struct ToolSet {
     pub search_web: bool,
     pub read_web_page: bool,
     pub save_document: bool,
+    pub organize_files: bool,
 }
 
 impl ToolSet {
@@ -125,6 +136,7 @@ impl ToolSet {
         online: bool,
         chats_ok: bool,
         save_ok: bool,
+        organize_ok: bool,
         used: &ToolUse,
     ) -> Self {
         Self {
@@ -135,11 +147,13 @@ impl ToolSet {
             search_web: online && used.web_searches < MAX_WEB_SEARCHES,
             read_web_page: online && used.page_reads < MAX_PAGE_READS,
             save_document: save_ok && used.saves < MAX_SAVES,
+            organize_files: organize_ok && used.organizes < MAX_ORGANIZES,
         }
     }
 
-    /// Shelf or web tools that still need another look. `search_chats` or
-    /// `save_document` alone should not start another tool round.
+    /// Shelf or web tools that still need another look. `search_chats`,
+    /// `save_document` or `organize_files` alone should not start another
+    /// tool round.
     pub(crate) fn follow_up_useful(self) -> bool {
         self.search_shelf
             || self.look_around
@@ -156,6 +170,7 @@ impl ToolSet {
             || self.search_web
             || self.read_web_page
             || self.save_document
+            || self.organize_files
     }
 
     fn allows(self, name: ToolName) -> bool {
@@ -167,6 +182,7 @@ impl ToolSet {
             ToolName::SearchWeb => self.search_web,
             ToolName::ReadWebPage => self.read_web_page,
             ToolName::SaveDocument => self.save_document,
+            ToolName::OrganizeFiles => self.organize_files,
         }
     }
 
@@ -179,6 +195,7 @@ impl ToolSet {
             (self.search_web, SEARCH_WEB),
             (self.read_web_page, READ_WEB_PAGE),
             (self.save_document, SAVE_DOCUMENT),
+            (self.organize_files, organize::ORGANIZE_FILES),
         ]
         .into_iter()
         .filter(|(on, _)| *on)
@@ -331,6 +348,9 @@ impl ToolSet {
                 }
             }));
         }
+        if self.organize_files {
+            tools.push(organize::schema());
+        }
         json!(tools)
     }
 }
@@ -346,6 +366,7 @@ pub(crate) struct ToolUse {
     web_searches: usize,
     page_reads: usize,
     saves: usize,
+    organizes: usize,
 }
 
 impl ToolUse {
@@ -369,6 +390,7 @@ impl ToolUse {
             ToolName::SearchWeb => self.web_searches += 1,
             ToolName::ReadWebPage => self.page_reads += 1,
             ToolName::SaveDocument => self.saves += 1,
+            ToolName::OrganizeFiles => self.organizes += 1,
         }
     }
 }
@@ -393,6 +415,8 @@ pub(crate) struct ToolCtx<'a> {
     pub exclude_message_ids: &'a [String],
     /// Library Shelf that `save_document` writes to.
     pub save_shelf_id: Option<&'a str>,
+    /// Library Shelf whose linked folders `organize_files` may change.
+    pub organize_shelf_id: Option<&'a str>,
     /// File formats the user's message names (Markdown, plain text, Word).
     pub user_formats: &'a [DocFormat],
 }
@@ -433,6 +457,8 @@ pub(crate) struct ToolOutcome {
     pub file: Option<String>,
     /// `save_document` asked to keep this turn's answer as a file.
     pub save: Option<SaveRequest>,
+    /// Files `organize_files` moved after the user approved.
+    pub moved: Option<organize::MoveBatch>,
 }
 
 impl ToolOutcome {
@@ -442,6 +468,7 @@ impl ToolOutcome {
             change: SourceChange::None,
             file: None,
             save: None,
+            moved: None,
         }
     }
 }
@@ -466,7 +493,10 @@ pub(crate) fn status_hint(call: &ToolCall, sources: &[SourcePassage]) -> StatusH
         ToolName::ReadWebPage => web::page_label(&url_arg(call)),
         // The tool result names the file once the format is settled.
         ToolName::SaveDocument => None,
-        ToolName::SearchShelf | ToolName::SearchChats | ToolName::SearchWeb => None,
+        ToolName::SearchShelf
+        | ToolName::SearchChats
+        | ToolName::SearchWeb
+        | ToolName::OrganizeFiles => None,
     };
     StatusHint {
         stage: name.stage(),
@@ -510,17 +540,18 @@ pub(crate) async fn run_tool(call: &ToolCall, tool: &ToolCtx<'_>) -> ToolOutcome
         ToolName::OpenFile => open_shelf_file(tool, &requested_file_name(call).unwrap_or_default()),
         ToolName::SearchChats => search::search_chats(tool, &query_arg(call)),
         ToolName::SaveDocument => save_document(tool, call),
+        ToolName::OrganizeFiles => organize::organize_files(tool, &call.function.arguments).await,
         ToolName::SearchWeb | ToolName::ReadWebPage => {
             let value = if name == ToolName::SearchWeb {
                 query_arg(call)
             } else {
                 url_arg(call)
             };
-            if !super::web_approval::request(
+            if !super::approval::request(
                 tool.ctx,
                 tool.thread_id,
-                name.as_str(),
-                &value,
+                json!({ "kind": "web", "action": name.as_str(), "value": value }),
+                || crate::core::read_lock(&tool.ctx.settings).allow_online_research,
                 tool.cancel,
             )
             .await
@@ -568,6 +599,7 @@ reached its file limit, then write the document as your answer so they can copy 
             format,
             refused: (!room).then(|| save_doc::ERROR_SHELF_FULL.to_string()),
         }),
+        moved: None,
     }
 }
 
@@ -884,6 +916,7 @@ impl AnswerHoldback {
             || t.starts_with("search_web")
             || t.starts_with("read_web_page")
             || t.starts_with("save_document")
+            || t.starts_with(organize::ORGANIZE_FILES)
             || t.starts_with("tool_call")
             || t.starts_with("call:")
     }
@@ -932,7 +965,7 @@ mod tests {
     #[test]
     fn schema_lists_the_tools_that_are_on() {
         let used = ToolUse::default();
-        let all = ToolSet::new(true, true, false, true, false, &used);
+        let all = ToolSet::new(true, true, false, true, false, false, &used);
         let spec = all.schema(&["a.md".into(), "b.md".into()]);
         let names: Vec<&str> = spec
             .as_array()
@@ -960,7 +993,7 @@ mod tests {
             .get("offset")
             .is_none());
 
-        let stuffed = ToolSet::new(false, false, false, true, false, &used);
+        let stuffed = ToolSet::new(false, false, false, true, false, false, &used);
         let spec = stuffed.schema(&[]);
         assert_eq!(spec.as_array().unwrap().len(), 1);
         assert_eq!(spec[0]["function"]["name"], SEARCH_CHATS);
@@ -969,13 +1002,13 @@ mod tests {
         assert!(chats.contains("this Shelf"));
         assert!(chats.contains("Skip it for a new request"));
 
-        let no_memory = ToolSet::new(false, false, false, false, false, &used);
+        let no_memory = ToolSet::new(false, false, false, false, false, false, &used);
         assert!(no_memory.schema(&[]).as_array().unwrap().is_empty());
         assert!(!no_memory.follow_up_useful());
-        assert!(!ToolSet::new(false, false, false, true, false, &used).follow_up_useful());
-        assert!(ToolSet::new(true, true, false, false, false, &used).follow_up_useful());
+        assert!(!ToolSet::new(false, false, false, true, false, false, &used).follow_up_useful());
+        assert!(ToolSet::new(true, true, false, false, false, false, &used).follow_up_useful());
 
-        let online = ToolSet::new(false, false, true, true, false, &used);
+        let online = ToolSet::new(false, false, true, true, false, false, &used);
         let spec = online.schema(&[]);
         let names: Vec<&str> = spec
             .as_array()
@@ -984,7 +1017,7 @@ mod tests {
             .map(|t| t["function"]["name"].as_str().unwrap())
             .collect();
         assert_eq!(names, [SEARCH_CHATS, SEARCH_WEB, READ_WEB_PAGE]);
-        let web_only = ToolSet::new(false, false, true, false, false, &used);
+        let web_only = ToolSet::new(false, false, true, false, false, false, &used);
         let web_spec = web_only.schema(&[]);
         let names: Vec<&str> = web_spec
             .as_array()
@@ -1018,7 +1051,7 @@ mod tests {
     #[test]
     fn save_document_schema_carries_metadata_only() {
         let used = ToolUse::default();
-        let save_only = ToolSet::new(false, false, false, false, true, &used);
+        let save_only = ToolSet::new(false, false, false, false, true, false, &used);
         assert!(save_only.any());
         assert!(
             !save_only.follow_up_useful(),
@@ -1041,7 +1074,7 @@ mod tests {
             .as_str()
             .unwrap()
             .contains("never the document text"));
-        assert!(!ToolSet::new(true, true, false, true, false, &used)
+        assert!(!ToolSet::new(true, true, false, true, false, false, &used)
             .schema(&[])
             .to_string()
             .contains(SAVE_DOCUMENT));

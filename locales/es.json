@@ -28,7 +28,8 @@
     "file": "Archivo",
     "edit": "Edición",
     "view": "Visualización",
-    "window": "Ventana"
+    "window": "Ventana",
+    "whatsNew": "Novedades…"
   },
   "locale": {
     "heading": "Idioma",
@@ -124,7 +125,8 @@
     "removeAiAction": "Eliminar",
     "installedOne": "1 IA · %{size} en este ordenador",
     "installedMany": "%{count} IA · %{size} en este ordenador",
-    "openAiFolder": "Abrir carpeta"
+    "openAiFolder": "Abrir carpeta",
+    "aiDidntStart": "La IA se ha descargado, pero no ha arrancado en este ordenador. Pulsa Usar para volver a intentarlo, o elige otra IA."
   },
   "modelsFolder": {
     "heading": "Dónde se guardan las IA",
@@ -279,7 +281,25 @@
     "saveFailedNamed": "%{file} no se ha guardado: %{reason}",
     "writtenByRebost": "escrito por Rebost",
     "writtenByRebostTitle": "Rebost escribió este archivo a partir de una respuesta anterior. No es una prueba independiente.",
-    "saveSourcesHeading": "Fuentes"
+    "saveSourcesHeading": "Fuentes",
+    "reviewMoves_one": "Rebost quiere mover %{count} archivo en %{shelf}",
+    "reviewMoves_few": "Rebost quiere mover %{count} archivos en %{shelf}",
+    "reviewMoves_other": "Rebost quiere mover %{count} archivos en %{shelf}",
+    "moved_one": "Se ha movido %{count} archivo.",
+    "moved_few": "Se han movido %{count} archivos.",
+    "moved_other": "Se han movido %{count} archivos.",
+    "movesUndone_one": "Se ha devuelto %{count} archivo a su sitio.",
+    "movesUndone_few": "Se han devuelto %{count} archivos a su sitio.",
+    "movesUndone_other": "Se han devuelto %{count} archivos a su sitio.",
+    "movesLeft_one": "Rebost ha dejado %{count} archivo donde está, porque el archivo o su sitio anterior habían cambiado.",
+    "movesLeft_few": "Rebost ha dejado %{count} archivos donde están, porque los archivos o su sitio anterior habían cambiado.",
+    "movesLeft_other": "Rebost ha dejado %{count} archivos donde están, porque los archivos o su sitio anterior habían cambiado.",
+    "movesSafe": "No se borra nada, y los archivos se quedan dentro de la carpeta de este estante.",
+    "moveFiles": "Mover archivos",
+    "dontMove": "No mover",
+    "movesKeptBoth": "Ya había un archivo con ese nombre, así que Rebost ha conservado los dos.",
+    "aiDidntStartTitle": "La IA no ha arrancado",
+    "aiDidntStart": "La IA se ha descargado, pero no ha arrancado en este ordenador. Vuelve a intentarlo o elige otra en Ajustes."
   },
   "thinking": {
     "fallback": "Pensando…",
@@ -500,6 +520,10 @@
       "campaign-ideas": {
         "name": "Cinco ideas de campaña",
         "prompt": "Dame cinco ideas para «campaña, producto o promoción». En cada una, un gancho, el canal que mejor encaja y un ejemplo de primera línea."
+      },
+      "tidy-shelf": {
+        "name": "Ordena este estante",
+        "prompt": "Ordena los archivos de este estante: agrúpalos en unas pocas carpetas por tema y cambia el nombre de los archivos cuyo nombre no dice qué son."
       }
     }
   },
@@ -770,5 +794,53 @@
     "missing": "Una imagen ya no está disponible. Vuelve a adjuntarla para continuar.",
     "storageFull": "Esta conversación ha alcanzado el límite de almacenamiento de imágenes. Empieza una conversación nueva.",
     "invalid": "Rebost no ha podido leer esta imagen. Prueba con otro PNG o JPG."
+  },
+  "whatsNew": {
+    "title": "Novedades de Rebost %{version}",
+    "continue": "Continuar",
+    "releases": {
+      "v1_4": {
+        "talk": {
+          "lead": "Habla con Rebost.",
+          "body": "Pulsa el micrófono en Chat y dilo en lugar de escribirlo. La voz se convierte en texto en este ordenador."
+        },
+        "audio": {
+          "lead": "Audio en tus estantes.",
+          "body": "Rebost ahora lee grabaciones y notas de voz, y las respuestas citan el minuto del que salen."
+        },
+        "tidy": {
+          "lead": "Ordena un estante.",
+          "body": "Pide a Rebost que ordene o renombre los archivos de un estante. Te enseña cada cambio antes y puedes deshacerlo."
+        }
+      }
+    }
+  },
+  "voice": {
+    "heading": "Voz",
+    "enable": "Activar la voz",
+    "help": "Dicta en Chat y deja que Rebost lea archivos de audio. La voz se convierte en texto en este ordenador. Necesita una descarga única de %{size}.",
+    "ready": "La voz está lista. %{name}, %{size} en este ordenador.",
+    "remove": "Eliminar el modelo de voz",
+    "language": "Idioma hablado",
+    "languageAuto": "Detectar automáticamente",
+    "languageHelp": "Elige uno si Rebost se equivoca a menudo con el idioma en que hablas.",
+    "cpuUnsupported": "La voz necesita un procesador más nuevo que el de este ordenador.",
+    "offerTitle": "Activar la voz",
+    "offerDownload": "Para escribir lo que dices, Rebost necesita un modelo de voz. Es una descarga de %{size} y se queda en este ordenador.",
+    "offerPrivacy": "Después, tu voz se convierte en texto aquí. La grabación no se envía a ninguna parte, y Rebost no la guarda una vez escrito el texto.",
+    "offerLanguages": "Entiende 99 idiomas y averigua cuál estás hablando.",
+    "offerMic": "Tu ordenador te pedirá una vez que dejes a Rebost usar el micrófono.",
+    "offerConfirm": "Descargar y activar",
+    "offerLater": "Ahora no",
+    "dictate": "Dictar",
+    "stop": "Dejar de dictar",
+    "listening": "Escuchando…",
+    "writing": "Escribiendo lo que has dicho…",
+    "nothingHeard": "Rebost no ha oído nada. Comprueba el micrófono y vuelve a intentarlo.",
+    "micDenied": "Rebost no puede usar el micrófono. Permítelo en los ajustes de privacidad del sistema.",
+    "readingAudio": "Leyendo audio: %{done} de %{total} minutos",
+    "unsupportedAudio": "Este formato de audio no es compatible. Usa MP3, M4A, WAV, FLAC u OGG.",
+    "failed": "Rebost no ha podido convertir la voz en texto. Vuelve a intentarlo.",
+    "off": "La voz está desactivada. Actívala en Ajustes."
   }
 }

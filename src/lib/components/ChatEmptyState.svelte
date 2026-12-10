@@ -2,7 +2,7 @@
   import { api, type Recipe } from "$lib/api";
   import { recipeNeedsShelf } from "$lib/placeholders";
   import { t } from "$lib/i18n.svelte";
-  import { app, chatState, fillDraft } from "$lib/stores.svelte";
+  import { aiDidntStart, app, chatState, fillDraft } from "$lib/stores.svelte";
   import ConversationFace from "./ConversationFace.svelte";
   import mark from "../../assets/R.webp";
 
@@ -42,16 +42,19 @@
     <img src={mark} alt="Rebost" class="mb-3 w-[100px] rounded-2xl" />
   {/if}
   {#if !hasModel}
-    <h2 class="text-[19px] font-semibold text-ink">{t("chat.installFirstTitle")}</h2>
+    {@const failed = aiDidntStart()}
+    <h2 class="text-[19px] font-semibold text-ink">
+      {t(failed ? "chat.aiDidntStartTitle" : "chat.installFirstTitle")}
+    </h2>
     <p class="mt-1 mb-6 max-w-md text-center text-[13px] text-ink-soft">
-      {t("chat.installFirstBody")}
+      {t(failed ? "chat.aiDidntStart" : "chat.installFirstBody")}
     </p>
     <button
       type="button"
       class="btn-amber focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-800"
       onclick={() => (app.view = "settings")}
     >
-      {t("chat.install")}
+      {t(failed ? "nav.settings" : "chat.install")}
     </button>
   {:else}
     <h2 class="text-[19px] font-semibold text-ink">{t("chat.startTitle")}</h2>

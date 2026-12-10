@@ -49,6 +49,12 @@ pub async fn show_about_window(app: AppHandle) -> CmdResult<()> {
     open(&app)
 }
 
+/// Show What's New in the main window (from the About window).
+#[tauri::command]
+pub fn show_whats_new(app: AppHandle) {
+    crate::menu::show_whats_new(&app);
+}
+
 /// Open an allowlisted URL in the system browser.
 #[tauri::command]
 pub async fn open_external(app: AppHandle, link: ExternalLink) -> CmdResult<()> {
@@ -85,9 +91,9 @@ fn create(app: &AppHandle, park: bool) -> tauri::Result<()> {
         WebviewUrl::App("index.html?window=about".into()),
     )
     .title(rust_i18n::t!("about.windowTitle").to_string())
-    .inner_size(400.0, 356.0)
-    .min_inner_size(400.0, 356.0)
-    .max_inner_size(400.0, 356.0)
+    .inner_size(400.0, 400.0)
+    .min_inner_size(400.0, 400.0)
+    .max_inner_size(400.0, 400.0)
     .resizable(false)
     .maximizable(false)
     .minimizable(false)

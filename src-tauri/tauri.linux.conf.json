@@ -9,10 +9,12 @@
       "deb": {
         "section": "utils",
         "desktopTemplate": "linux/rebost.desktop",
+        "depends": ["libasound2"],
         "recommends": ["libvulkan1", "mesa-vulkan-drivers", "xdg-utils"]
       },
       "rpm": {
         "desktopTemplate": "linux/rebost.desktop",
+        "depends": ["alsa-lib"],
         "recommends": ["vulkan-loader", "mesa-vulkan-drivers", "xdg-utils"],
         "postRemoveScript": "linux/rpm-postun.sh"
       }

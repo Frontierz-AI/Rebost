@@ -1,6 +1,6 @@
 [package]
 name = "rebost"
-version = "1.3.3"
+version = "1.4.0"
 description = "Private AI that works with your files."
 authors = ["Frontierz", "Pau Garcia-Mila <info-rebost-app@frontierz.com>"]
 license = "MIT"
@@ -111,7 +111,23 @@ readabilityrs = "0.1.4"
 url = "2.5.8"
 rust-i18n = "4.2.4"
 
+# Voice: whisper.cpp for speech to text, the microphone, and audio files.
+# Metal is switched on per target below; elsewhere whisper.cpp runs on the CPU.
+whisper-rs = "0.16.0"
+cpal = "0.18.2"
+symphonia = { version = "0.6.1", default-features = false, features = [
+    "aac",
+    "flac",
+    "isomp4",
+    "mp3",
+    "ogg",
+    "pcm",
+    "vorbis",
+    "wav",
+] }
+
 [target.'cfg(target_os = "macos")'.dependencies]
+whisper-rs = { version = "0.16.0", features = ["metal"] }
 objc2 = "0.6.5"
 objc2-foundation = { version = "0.3.2", features = ["NSData", "NSDictionary"] }
 objc2-app-kit = { version = "0.3.2", features = [

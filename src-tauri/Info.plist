@@ -14,5 +14,7 @@
 	<string>Rebost works with folders you add to a Shelf.</string>
 	<key>NSNetworkVolumesUsageDescription</key>
 	<string>Rebost works with folders you add to a Shelf.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Rebost turns what you say into text on this computer. The recording isn't sent anywhere or kept.</string>
 </dict>
 </plist>

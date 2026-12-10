@@ -41,6 +41,7 @@
   import InstalledModels from "$lib/components/InstalledModels.svelte";
   import ModelsFolderCard from "$lib/components/ModelsFolderCard.svelte";
   import ApiAccessCard from "$lib/components/ApiAccessCard.svelte";
+  import VoiceSettings from "$lib/components/VoiceSettings.svelte";
   import { installedBytes } from "$lib/installed-models";
   import icon from "../../assets/rebost-icon.png";
 
@@ -358,11 +359,13 @@
   {#if hasAi && !app.settings?.modelsFolder?.missing}
     {@render houseRulesSection()}
     {@render onlineSection()}
+    {#if app.settings}<VoiceSettings voice={app.settings.voice} />{/if}
     {@render aiSection()}
   {:else}
     {@render aiSection()}
     {@render houseRulesSection()}
     {@render onlineSection()}
+    {#if app.settings}<VoiceSettings voice={app.settings.voice} />{/if}
   {/if}
 
   {#snippet houseRulesSection()}

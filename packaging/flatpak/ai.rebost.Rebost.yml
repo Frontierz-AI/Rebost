@@ -32,6 +32,9 @@ finish-args:
   - --device=dri
   # Downloading an AI (Hugging Face), and web lookups when they are turned on.
   - --share=network
+  # The microphone, for dictation once voice is turned on (ALSA goes through
+  # the runtime's PulseAudio plugin, which PipeWire serves).
+  - --socket=pulseaudio
   # A Shelf is a folder Rebost reads and keeps watching for new and changed
   # files. Folders opened through the document portal arrive as FUSE paths
   # with no inotify events, so a linked folder would never update. The

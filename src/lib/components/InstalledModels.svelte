@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { api, formatBytes, type InstalledModel } from "$lib/api";
-  import { app, notifyInvokeError, refreshSettings } from "$lib/stores.svelte";
+  import { aiDidntStart, app, notifyInvokeError, refreshSettings } from "$lib/stores.svelte";
   import { t } from "$lib/i18n.svelte";
   import { installedBytes } from "$lib/installed-models";
   import { confirmDanger } from "$lib/native-dialog";
@@ -161,6 +161,16 @@
 {/if}
 
 {@render children?.()}
+
+{#if !active && aiDidntStart()}
+  <p
+    class="flex items-start gap-2 rounded-xl border border-paper-line bg-paper-soft/50 px-4 py-3 text-[13px] text-ink"
+    role="alert"
+  >
+    <CircleAlert size={18} class="shrink-0 text-amber-550 dark:text-amber-350" aria-hidden="true" />
+    {t("settings.aiDidntStart")}
+  </p>
+{/if}
 
 {#if others.length > 0}
   <h3 class="label mt-5">{t("settings.alsoInstalled")}</h3>

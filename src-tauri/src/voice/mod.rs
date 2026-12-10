@@ -1,0 +1,365 @@
+//! Voice: speech to text on this computer with whisper.cpp.
+//!
+//! One pinned multilingual model lives in the models folder, so it moves and
+//! resets with the AI models. The Whisper context loads when dictation or an
+//! audio file needs it and is dropped after a minute idle. Recordings and
+//! decoded audio stay in memory and are gone once the text is written.
+
+pub mod audio;
+pub mod mic;
+
+use anyhow::{anyhow, Result};
+use std::path::Path;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
+
+use crate::ingest::extract::{self, Block, BlockKind, Extraction};
+use audio::{AudioReader, SAMPLE_RATE};
+
+pub const MODEL_NAME: &str = "Whisper small";
+pub const MODEL_FILE: &str = "ggml-small.bin";
+/// whisper.cpp's own conversion, pinned to one commit.
+pub const MODEL_URL: &str = "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small.bin";
+pub const MODEL_SIZE: u64 = 487_601_967;
+pub const MODEL_SHA256: &str = "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b";
+/// Download id in `rebost://download` events.
+pub const DOWNLOAD_ID: &str = "voice";
+
+/// Read as audio while voice is on: MP3, M4A/AAC, WAV, FLAC and OGG.
+pub const AUDIO_EXTENSIONS: &[&str] = &["mp3", "m4a", "aac", "wav", "flac", "ogg", "oga"];
+
+const IDLE: Duration = Duration::from_secs(60);
+/// Files are transcribed this much at a time, which bounds memory and sets
+/// how often progress moves.
+const CHUNK_SECONDS: usize = 5 * 60;
+/// A transcript groups its text under a time mark about once a minute.
+const MARK_EVERY_MS: u64 = 60_000;
+
+pub fn is_audio_file(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| AUDIO_EXTENSIONS.iter().any(|a| e.eq_ignore_ascii_case(a)))
+}
+
+/// whisper.cpp is built for AVX2/FMA/F16C on x86_64 (see `.cargo/config.toml`);
+/// an older processor would crash on the first instruction it lacks.
+pub fn cpu_supported() -> bool {
+    #[cfg(target_arch = "x86_64")]
+    {
+        std::is_x86_feature_detected!("avx2")
+            && std::is_x86_feature_detected!("fma")
+            && std::is_x86_feature_detected!("f16c")
+    }
+    #[cfg(not(target_arch = "x86_64"))]
+    {
+        true
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Segment {
+    pub start_ms: u64,
+    pub text: String,
+}
+
+pub struct Transcript {
+    pub segments: Vec<Segment>,
+    /// Whisper's language code, e.g. "es".
+    pub language: Option<String>,
+}
+
+struct Loaded {
+    context: Arc<WhisperContext>,
+    used: Instant,
+}
+
+#[derive(Default)]
+pub struct Voice {
+    model: Mutex<Option<Loaded>>,
+    pub(crate) recording: Mutex<Option<mic::Recording>>,
+}
+
+impl Voice {
+    fn context(&self, model: &Path) -> Result<Arc<WhisperContext>> {
+        let mut slot = crate::core::mutex_lock(&self.model);
+        if let Some(loaded) = slot.as_mut() {
+            loaded.used = Instant::now();
+            return Ok(loaded.context.clone());
+        }
+        // whisper.cpp prints every layer to stderr otherwise.
+        whisper_rs::install_logging_hooks();
+        let context = Arc::new(
+            WhisperContext::new_with_params(model, WhisperContextParameters::default())
+                .map_err(|error| anyhow!("load voice model: {error}"))?,
+        );
+        *slot = Some(Loaded {
+            context: context.clone(),
+            used: Instant::now(),
+        });
+        Ok(context)
+    }
+
+    /// Free the model once nothing has used it for a minute.
+    pub fn drop_if_idle(&self) {
+        let mut slot = crate::core::mutex_lock(&self.model);
+        if slot
+            .as_ref()
+            .is_some_and(|l| l.used.elapsed() >= IDLE && Arc::strong_count(&l.context) == 1)
+        {
+            *slot = None;
+            log::info!("voice model unloaded after a minute idle");
+        }
+    }
+
+    pub fn unload(&self) {
+        *crate::core::mutex_lock(&self.model) = None;
+    }
+
+    /// Transcribe 16 kHz mono samples. Blocking.
+    fn transcribe(
+        &self,
+        model: &Path,
+        samples: &[f32],
+        language: Option<&str>,
+        offset_ms: u64,
+    ) -> Result<Transcript> {
+        let context = self.context(model)?;
+        let mut state = context
+            .create_state()
+            .map_err(|error| anyhow!("voice state: {error}"))?;
+        let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
+        params.set_language(Some(language.unwrap_or("auto")));
+        params.set_n_threads(threads());
+        params.set_suppress_nst(true);
+        params.set_print_progress(false);
+        params.set_print_realtime(false);
+        params.set_print_special(false);
+        params.set_print_timestamps(false);
+        state
+            .full(params, samples)
+            .map_err(|error| anyhow!("transcribe: {error}"))?;
+        let segments = state
+            .as_iter()
+            .filter_map(|segment| {
+                let text = segment.to_str_lossy().ok()?.trim().to_string();
+                let marker = text.starts_with('[') && text.ends_with(']');
+                (!text.is_empty() && !marker).then(|| Segment {
+                    start_ms: offset_ms + segment.start_timestamp().max(0) as u64 * 10,
+                    text,
+                })
+            })
+            .collect();
+        let language = whisper_rs::get_lang_str(state.full_lang_id_from_state()).map(String::from);
+        if let Some(loaded) = crate::core::mutex_lock(&self.model).as_mut() {
+            loaded.used = Instant::now();
+        }
+        Ok(Transcript { segments, language })
+    }
+
+    /// Dictation: the words in a recording, or `nothing-heard`. Blocking.
+    pub fn dictate(&self, model: &Path, samples: &[f32], language: Option<&str>) -> Result<String> {
+        if !heard_something(samples) {
+            return Err(anyhow!("nothing-heard"));
+        }
+        let text = self
+            .transcribe(model, samples, language, 0)?
+            .segments
+            .into_iter()
+            .map(|s| s.text)
+            .collect::<Vec<_>>()
+            .join(" ");
+        if text.is_empty() {
+            return Err(anyhow!("nothing-heard"));
+        }
+        Ok(text)
+    }
+
+    /// Transcribe an audio file a few minutes at a time. `progress` gets
+    /// minutes done and total; `wanted` stops early when it turns false.
+    /// Blocking.
+    pub fn transcribe_file(
+        &self,
+        model: &Path,
+        path: &Path,
+        language: Option<&str>,
+        progress: impl Fn(u32, u32),
+        wanted: impl Fn() -> bool,
+    ) -> Result<Transcript> {
+        let mut reader = AudioReader::open(path)?;
+        let total = reader.duration.map(|s| (s / 60.0).ceil() as u32);
+        let chunk = CHUNK_SECONDS * SAMPLE_RATE as usize;
+        let mut transcript = Transcript {
+            segments: Vec::new(),
+            language: language.map(String::from),
+        };
+        let mut samples = Vec::with_capacity(chunk);
+        let mut offset_ms = 0u64;
+        loop {
+            let more = reader.next_samples(&mut samples)?;
+            if samples.len() < chunk && more {
+                continue;
+            }
+            if !wanted() {
+                return Err(anyhow!("stopped"));
+            }
+            if heard_something(&samples) {
+                let part =
+                    self.transcribe(model, &samples, transcript.language.as_deref(), offset_ms)?;
+                transcript.language = transcript.language.or(part.language);
+                transcript.segments.extend(part.segments);
+            }
+            offset_ms += samples.len() as u64 * 1000 / u64::from(SAMPLE_RATE);
+            samples.clear();
+            if let Some(total) = total {
+                progress(((offset_ms / 60_000) as u32).min(total), total);
+            }
+            if !more {
+                return Ok(transcript);
+            }
+        }
+    }
+}
+
+fn threads() -> i32 {
+    std::thread::available_parallelism()
+        .map(|n| n.get().min(8) as i32)
+        .unwrap_or(4)
+}
+
+/// More than a quarter second with something above a whisper.
+fn heard_something(samples: &[f32]) -> bool {
+    if samples.len() < SAMPLE_RATE as usize / 4 {
+        return false;
+    }
+    let rms = (samples.iter().map(|s| s * s).sum::<f32>() / samples.len() as f32).sqrt();
+    rms > 0.002
+}
+
+/// "4:05", or "1:02:03" past the hour.
+pub fn clock(ms: u64) -> String {
+    let seconds = ms / 1000;
+    let (h, m, s) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
+    if h > 0 {
+        format!("{h}:{m:02}:{s:02}")
+    } else {
+        format!("{m}:{s:02}")
+    }
+}
+
+/// A transcript as a document: a time mark heading about once a minute
+/// with the words spoken from there, so passages and citations carry the
+/// minute they came from.
+pub fn transcript_extraction(path: &Path, transcript: &Transcript) -> Extraction {
+    let mut blocks: Vec<Block> = Vec::new();
+    let mut mark: Option<u64> = None;
+    for segment in &transcript.segments {
+        if mark.is_none_or(|start| segment.start_ms >= start + MARK_EVERY_MS) {
+            mark = Some(segment.start_ms);
+            blocks.push(Block {
+                kind: BlockKind::Heading { level: 2 },
+                text: clock(segment.start_ms),
+                page: None,
+                page_end: None,
+            });
+            blocks.push(Block {
+                kind: BlockKind::Paragraph,
+                text: segment.text.clone(),
+                page: None,
+                page_end: None,
+            });
+        } else if let Some(last) = blocks.last_mut() {
+            last.text.push(' ');
+            last.text.push_str(&segment.text);
+        }
+    }
+    let content = extract::limit_extracted(
+        blocks
+            .iter()
+            .map(|b| match b.kind {
+                BlockKind::Heading { .. } => format!("## {}", b.text),
+                _ => b.text.clone(),
+            })
+            .collect::<Vec<_>>()
+            .join("\n\n"),
+    );
+    let prose = blocks
+        .iter()
+        .filter(|b| b.kind == BlockKind::Paragraph)
+        .map(|b| b.text.as_str())
+        .collect::<Vec<_>>()
+        .join("\n\n");
+    let language = transcript
+        .language
+        .as_deref()
+        .and_then(crate::search::normalize_lang);
+    Extraction {
+        title: extract::title_from_filename(path),
+        language,
+        language_tag: language.map(String::from).or(transcript.language.clone()),
+        summary: extract::rank_summary(&prose, language),
+        keywords: extract::keywords_for(&prose, language),
+        outline: Vec::new(),
+        page_count: None,
+        ocr_used: false,
+        partial: false,
+        content,
+        blocks,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn segment(start_ms: u64, text: &str) -> Segment {
+        Segment {
+            start_ms,
+            text: text.into(),
+        }
+    }
+
+    #[test]
+    fn clock_reads_like_a_player() {
+        assert_eq!(clock(0), "0:00");
+        assert_eq!(clock(65_400), "1:05");
+        assert_eq!(clock(3_723_000), "1:02:03");
+    }
+
+    #[test]
+    fn transcript_marks_the_minute_each_passage_starts() {
+        let transcript = Transcript {
+            segments: vec![
+                segment(0, "Good morning."),
+                segment(20_000, "Budget first."),
+                segment(61_000, "Then hiring."),
+                segment(130_000, "Close."),
+            ],
+            language: Some("en".into()),
+        };
+        let extraction = transcript_extraction(Path::new("/x/standup-notes.m4a"), &transcript);
+        assert_eq!(
+            extraction.content,
+            "## 0:00\n\nGood morning. Budget first.\n\n## 1:01\n\nThen hiring.\n\n## 2:10\n\nClose."
+        );
+        assert_eq!(extraction.language, Some("en"));
+        let passages = crate::ingest::passages::build_passages(&extraction.blocks);
+        assert!(passages
+            .iter()
+            .any(|p| p.section.as_deref() == Some("1:01") && p.body.contains("hiring")));
+    }
+
+    #[test]
+    fn recognizes_audio_by_extension() {
+        assert!(is_audio_file(Path::new("a/Memo.M4A")));
+        assert!(is_audio_file(Path::new("call.ogg")));
+        assert!(!is_audio_file(Path::new("notes.md")));
+    }
+
+    #[test]
+    fn silence_is_not_speech() {
+        assert!(!heard_something(&vec![0.0; 16_000]));
+        assert!(!heard_something(&[0.3; 100]));
+        assert!(heard_something(&vec![0.1; 16_000]));
+    }
+}

@@ -8,6 +8,9 @@
 //! The x64 Windows copy on an ARM PC asks for the `windows-aarch64` entry and
 //! accepts the same version, so its next update moves it to the ARM build.
 //! Both installers use the same per-user folder and keep app data.
+//!
+//! `notes` is plain English, because 1.3.3 and older print it as it is.
+//! `whatsNew` carries the same items per UI locale; this window prefers it.
 
 use std::sync::Mutex;
 use std::time::Duration;
@@ -38,6 +41,8 @@ pub struct UpdateMeta {
     pub version: String,
     pub current_version: String,
     pub notes: Option<String>,
+    /// `{ "<locale>": [{ "lead", "body" }] }` from `latest.json`, untouched.
+    pub whats_new: Option<serde_json::Value>,
     /// This update replaces the x64 copy on an ARM PC with the ARM build.
     pub switches_to_arm: bool,
 }
@@ -110,6 +115,7 @@ pub async fn check_silently(app: AppHandle) {
         version: update.version.clone(),
         current_version: update.current_version.clone(),
         notes,
+        whats_new: update.raw_json.get("whatsNew").cloned(),
         switches_to_arm: switch_to_arm && update.target == WINDOWS_ARM_TARGET,
     };
     {

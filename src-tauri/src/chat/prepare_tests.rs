@@ -88,12 +88,14 @@ fn tool_ctx<'a>(
             false,
             true,
             false,
+            false,
             &tools::ToolUse::default(),
         ),
         cancel: idle_cancel(),
         open_next: HashMap::new(),
         exclude_message_ids: &[],
         save_shelf_id: None,
+        organize_shelf_id: None,
         user_formats: &[],
     }
 }
@@ -117,11 +119,12 @@ fn tool_ctx_used<'a>(
         cited: &[],
         budget,
         think: ThinkLevel::Off,
-        allowed: tools::ToolSet::new(true, !sources.is_empty(), false, true, false, used),
+        allowed: tools::ToolSet::new(true, !sources.is_empty(), false, true, false, false, used),
         cancel: idle_cancel(),
         open_next: used.open_next.clone(),
         exclude_message_ids: &[],
         save_shelf_id: None,
+        organize_shelf_id: None,
         user_formats: &[],
     }
 }
@@ -721,6 +724,7 @@ async fn look_around_widens_an_excerpt() {
 fn user_line(text: &str) -> StoredMessage {
     StoredMessage {
         saved: None,
+        moved: None,
         images: Vec::new(),
         id: crate::ids::message_id(),
         role: "user".into(),
@@ -778,11 +782,20 @@ async fn search_chats_returns_notes_from_other_threads_on_the_same_shelf() {
         cited: &[],
         budget: 9_000,
         think: ThinkLevel::Off,
-        allowed: tools::ToolSet::new(false, false, false, true, false, &tools::ToolUse::default()),
+        allowed: tools::ToolSet::new(
+            false,
+            false,
+            false,
+            true,
+            false,
+            false,
+            &tools::ToolUse::default(),
+        ),
         cancel: idle_cancel(),
         open_next: HashMap::new(),
         exclude_message_ids: &[],
         save_shelf_id: None,
+        organize_shelf_id: None,
         user_formats: &[],
     };
     let call = ToolCall::function(
@@ -833,11 +846,20 @@ async fn search_chats_finds_earlier_turns_of_this_thread() {
         cited: &[],
         budget: 9_000,
         think: ThinkLevel::Off,
-        allowed: tools::ToolSet::new(false, false, false, true, false, &tools::ToolUse::default()),
+        allowed: tools::ToolSet::new(
+            false,
+            false,
+            false,
+            true,
+            false,
+            false,
+            &tools::ToolUse::default(),
+        ),
         cancel: idle_cancel(),
         open_next: HashMap::new(),
         exclude_message_ids: &skip,
         save_shelf_id: None,
+        organize_shelf_id: None,
         user_formats: &[],
     };
     let call = ToolCall::function(
@@ -1345,7 +1367,7 @@ async fn save_document_records_a_pending_save_and_writes_nothing_yet() {
         4_000,
         &used,
     );
-    tool.allowed = tools::ToolSet::new(false, false, false, false, true, &used);
+    tool.allowed = tools::ToolSet::new(false, false, false, false, true, false, &used);
     tool.save_shelf_id = Some(&fixture.shelf.id);
     let markdown = [save_doc::DocFormat::Md];
     tool.user_formats = &markdown;
@@ -1374,7 +1396,7 @@ async fn save_document_records_a_pending_save_and_writes_nothing_yet() {
 
     let mut used = tools::ToolUse::default();
     tools::note_use(&mut used, &save_call("{}"), &tools::SourceChange::None);
-    let after = tools::ToolSet::new(false, false, false, false, true, &used);
+    let after = tools::ToolSet::new(false, false, false, false, true, false, &used);
     assert!(!after.save_document, "one save per turn");
     let mut tool = tool_ctx_used(
         &fixture.ctx,
