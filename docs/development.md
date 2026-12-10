@@ -43,4 +43,4 @@ Copy `.env.example`. Vite variables:
 
 ## Toolchain
 
-Pinned: Rust 1.100.1, pnpm 12.26.0, Node 22.23.5 (`.nvmrc`). Node 24.15.0+ on the 24.x line is also supported.
+Pinned: Rust 1.100.1, pnpm 12.28.0, Node 22.23.5 (`.nvmrc`). Node 24.15.0+ on the 24.x line is also supported.

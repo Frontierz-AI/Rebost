@@ -806,6 +806,7 @@ mod tests {
             pii_total: 0,
             pii_categories: Default::default(),
             ocr: false,
+            extraction: 0,
             updated_at: hour_ago,
             source_label: "Imported".into(),
         });

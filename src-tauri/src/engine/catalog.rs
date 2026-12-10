@@ -153,14 +153,16 @@ impl CatalogStanding {
 pub const CATALOG: &[CatalogEntry] = &[
     // No Progress Index yet. Its card beats Qwen3.8 27B on every shared
     // bench (Terminal-Bench 2.1 81.2 vs 71.9, HLE 48.0 vs 31.3, SciCode
-    // 53.8 vs 43.6). 122B MoE, 8 of 256 experts active, so it decodes faster
+    // 53.8 vs 43.6). Qwen4 35B A3B's card shares none of those benches, so
+    // the two were not compared; it stays above Qwen4 for 128 GB machines, as
+    // in 1.3.2. 122B MoE, 8 of 256 experts active, so it decodes faster
     // than a dense 27B. Q6_K for 192 GB+, Q4_K_M for 128 GB, IQ3_XXS only where Q4 misses
     // (Windows 128 GB). 96 GB machines get Qwen4 35B A3B instead: no 3-bit file.
     CatalogEntry {
         name: "Ornith-1.5 122B",
         family: "Ornith",
         provider: "DeepReinforce",
-        standing: CatalogStanding::BenchLead { above: 303 },
+        standing: CatalogStanding::BenchLead { above: 305 },
         hf_repo: "ornith-ai/Ornith-1.5-122B-GGUF",
         quant: Some("Q6_K"),
         min_ram_gib: 0,
@@ -173,7 +175,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         name: "Ornith-1.5 122B",
         family: "Ornith",
         provider: "DeepReinforce",
-        standing: CatalogStanding::BenchLead { above: 303 },
+        standing: CatalogStanding::BenchLead { above: 305 },
         hf_repo: "ornith-ai/Ornith-1.5-122B-GGUF",
         quant: Some("Q4_K_M"),
         min_ram_gib: 0,
@@ -186,7 +188,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         name: "Ornith-1.5 122B",
         family: "Ornith",
         provider: "DeepReinforce",
-        standing: CatalogStanding::BenchLead { above: 303 },
+        standing: CatalogStanding::BenchLead { above: 305 },
         hf_repo: "unsloth/Ornith-1.5-122B-GGUF",
         quant: Some("IQ3_XXS"),
         min_ram_gib: 100,
@@ -195,10 +197,6 @@ pub const CATALOG: &[CatalogEntry] = &[
         released: "2026-10",
         blurb: "Many languages. The strongest pick, for computers with 96 GB of memory or more.",
     },
-    // No Progress Index yet. Artificial Analysis's Intelligence Index puts it
-    // at 25 against 20 for Qwen3.8 27B (xhigh), and Qwen's card leads it on
-    // Terminal-Bench 4.1 (21.2 vs 5.6), DeepSWE v1.1 (61.8 vs 42.2) and
-    // APEX-Agents v1.1 (59.0 vs 47.5); GPQA is the one slip (86.9 vs 89.2).
     // 35B MoE with 3B active, so it answers faster than the dense 27B. Its
     // 20B n-gram table makes the file large: 64 GB Macs, 96 GB PCs with
     // Vulkan or CUDA. Unsloth and ggml-org split every quant in two; this
@@ -207,7 +205,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         name: "Qwen4 35B A3B",
         family: "Qwen",
         provider: "Alibaba",
-        standing: CatalogStanding::BenchLead { above: 303 },
+        standing: CatalogStanding::Scored(305),
         hf_repo: "bartowski/Qwen4-35B-A3B-GGUF",
         quant: None,
         min_ram_gib: 0,
@@ -220,7 +218,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         name: "Qwen3.8 27B",
         family: "Qwen",
         provider: "Alibaba",
-        standing: CatalogStanding::Scored(303),
+        standing: CatalogStanding::Scored(298),
         hf_repo: "unsloth/Qwen3.8-27B-GGUF",
         quant: None,
         min_ram_gib: 0,
@@ -233,7 +231,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         name: "Muse Glimmer",
         family: "Muse",
         provider: "Meta",
-        standing: CatalogStanding::Scored(267),
+        standing: CatalogStanding::Scored(268),
         hf_repo: "unsloth/Muse-Glimmer-30B-GGUF",
         quant: None,
         min_ram_gib: 0,
@@ -246,7 +244,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         name: "Gemma 4 31B",
         family: "Gemma",
         provider: "Google",
-        standing: CatalogStanding::Scored(254),
+        standing: CatalogStanding::Scored(253),
         hf_repo: "unsloth/gemma-4-31B-it-GGUF",
         quant: None,
         min_ram_gib: 0,
@@ -272,7 +270,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         name: "Ornith-1.5 9B",
         family: "Ornith",
         provider: "DeepReinforce",
-        standing: CatalogStanding::BenchLead { above: 233 },
+        standing: CatalogStanding::BenchLead { above: 231 },
         hf_repo: "ornith-ai/Ornith-1.5-9B-GGUF",
         quant: None,
         min_ram_gib: 0,
@@ -285,7 +283,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         name: "Gemma 4 12B",
         family: "Gemma",
         provider: "Google",
-        standing: CatalogStanding::Scored(233),
+        standing: CatalogStanding::Scored(231),
         hf_repo: "unsloth/gemma-4-12b-it-GGUF",
         quant: None,
         min_ram_gib: 0,
@@ -308,10 +306,23 @@ pub const CATALOG: &[CatalogEntry] = &[
         blurb: "Many languages. Documents and everyday writing on computers with 8 GB of memory.",
     },
     CatalogEntry {
+        name: "LFM3 1.7B",
+        family: "LFM",
+        provider: "Liquid AI",
+        standing: CatalogStanding::Scored(229),
+        hf_repo: "LiquidAI/LFM3-1.7B-GGUF",
+        quant: None,
+        min_ram_gib: 0,
+        approx_bytes: 1049 * MIB,
+        license: "LFM Open License v1.0",
+        released: "2026-10",
+        blurb: "Many languages. A small file for everyday writing.",
+    },
+    CatalogEntry {
         name: "Granite 4.2 30B",
         family: "Granite",
         provider: "IBM",
-        standing: CatalogStanding::Scored(225),
+        standing: CatalogStanding::Scored(228),
         hf_repo: "ibm-granite/granite-4.2-30b-GGUF",
         quant: None,
         min_ram_gib: 0,
@@ -324,7 +335,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         name: "gpt-oss 20B",
         family: "GPT",
         provider: "OpenAI",
-        standing: CatalogStanding::Scored(217),
+        standing: CatalogStanding::Scored(218),
         hf_repo: "unsloth/gpt-oss-20b-GGUF",
         quant: None,
         min_ram_gib: 0,
@@ -334,23 +345,10 @@ pub const CATALOG: &[CatalogEntry] = &[
         blurb: "Open weights from OpenAI.",
     },
     CatalogEntry {
-        name: "LFM3 1.7B",
-        family: "LFM",
-        provider: "Liquid AI",
-        standing: CatalogStanding::Scored(216),
-        hf_repo: "LiquidAI/LFM3-1.7B-GGUF",
-        quant: None,
-        min_ram_gib: 0,
-        approx_bytes: 1049 * MIB,
-        license: "LFM Open License v1.0",
-        released: "2026-10",
-        blurb: "Many languages. A small file for everyday writing.",
-    },
-    CatalogEntry {
         name: "Granite 4.2 8B",
         family: "Granite",
         provider: "IBM",
-        standing: CatalogStanding::Scored(211),
+        standing: CatalogStanding::Scored(215),
         hf_repo: "ibm-granite/granite-4.2-8b-GGUF",
         quant: None,
         min_ram_gib: 0,
@@ -376,7 +374,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         name: "Granite 4.2 3B",
         family: "Granite",
         provider: "IBM",
-        standing: CatalogStanding::Scored(191),
+        standing: CatalogStanding::Scored(196),
         hf_repo: "ibm-granite/granite-4.2-3b-GGUF",
         quant: None,
         min_ram_gib: 0,
@@ -389,7 +387,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         name: "Gemma 4 E4B",
         family: "Gemma",
         provider: "Google",
-        standing: CatalogStanding::Scored(183),
+        standing: CatalogStanding::Scored(187),
         hf_repo: "unsloth/gemma-4-E4B-it-GGUF",
         quant: None,
         min_ram_gib: 0,
@@ -402,7 +400,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         name: "Qwen3.5 2B",
         family: "Qwen",
         provider: "Alibaba",
-        standing: CatalogStanding::Scored(177),
+        standing: CatalogStanding::Scored(178),
         hf_repo: "unsloth/Qwen3.5-2B-GGUF",
         quant: None,
         min_ram_gib: 0,
@@ -415,7 +413,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         name: "Ministral 3 14B",
         family: "Mistral",
         provider: "Mistral",
-        standing: CatalogStanding::Scored(176),
+        standing: CatalogStanding::Scored(178),
         hf_repo: "unsloth/Ministral-3-14B-Instruct-2512-GGUF",
         quant: None,
         min_ram_gib: 0,
@@ -428,7 +426,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         name: "Ministral 3 8B",
         family: "Mistral",
         provider: "Mistral",
-        standing: CatalogStanding::Scored(167),
+        standing: CatalogStanding::Scored(169),
         hf_repo: "unsloth/Ministral-3-8B-Instruct-2512-GGUF",
         quant: None,
         min_ram_gib: 0,
@@ -441,7 +439,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         name: "Ministral 3 3B",
         family: "Mistral",
         provider: "Mistral",
-        standing: CatalogStanding::Scored(150),
+        standing: CatalogStanding::Scored(152),
         hf_repo: "unsloth/Ministral-3-3B-Instruct-2512-GGUF",
         quant: None,
         min_ram_gib: 0,
@@ -454,7 +452,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         name: "Phi-4 Mini",
         family: "Phi",
         provider: "Microsoft",
-        standing: CatalogStanding::Scored(133),
+        standing: CatalogStanding::Scored(135),
         hf_repo: "unsloth/Phi-4-mini-instruct-GGUF",
         quant: None,
         min_ram_gib: 0,
@@ -467,7 +465,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         name: "Gemma 3 1B",
         family: "Gemma",
         provider: "Google",
-        standing: CatalogStanding::Scored(98),
+        standing: CatalogStanding::Scored(100),
         hf_repo: "unsloth/gemma-3-1b-it-GGUF",
         quant: None,
         min_ram_gib: 0,
@@ -535,7 +533,7 @@ fn fits(entry: &CatalogEntry, profile: &MachineProfile) -> bool {
         && profile.runtime_need_bytes(entry.approx_bytes) <= profile.model_budget_bytes()
 }
 
-fn forced_recommend_index() -> Option<usize> {
+fn forced_recommend() -> Option<&'static CatalogEntry> {
     let name = std::env::var("REBOST_FORCE_RECOMMEND").ok()?;
     let name = name.trim();
     if name.is_empty() {
@@ -543,45 +541,63 @@ fn forced_recommend_index() -> Option<usize> {
     }
     CATALOG
         .iter()
-        .position(|entry| entry.name.eq_ignore_ascii_case(name))
+        .chain(BAND_ONLY)
+        .find(|entry| entry.name.eq_ignore_ascii_case(name))
 }
 
+/// Rows that only [`RAM_BAND_PICKS`] offer. Nanbeige4.3 3B is tagged English
+/// and Chinese only, so it is not a `CATALOG` row for mixed-language shelves,
+/// but nothing that fits 8–12 GB comes close: Progress Index 281 from a
+/// 2.6 GiB file. It answered the English, Spanish and Catalan quality gate
+/// correctly and with citations.
+pub const BAND_ONLY: &[CatalogEntry] = &[CatalogEntry {
+    name: "Nanbeige4.3 3B",
+    family: "Nanbeige",
+    provider: "Nanbeige",
+    standing: CatalogStanding::Scored(281),
+    hf_repo: "Nanbeige/Nanbeige4.3-3B-GGUF",
+    quant: None,
+    min_ram_gib: 0,
+    approx_bytes: 2664 * MIB,
+    license: "Apache-2.0",
+    released: "2026-12",
+    blurb: "Strong answers from a small file, for computers with 8 or 12 GB of memory.",
+}];
+
 /// RAM bands with a fixed pick, even when a higher-scoring row would squeeze
-/// in or the pick itself is a little over the budget. The half GiB of slack
-/// covers machines sold as 8 or 12 GB that report a little more or less.
-/// - 8 GB or less: LFM3 1.7B, so the OS and Shelves keep their room.
-/// - 12 GB: Ornith-1.5 9B, about 0.2 GiB over the Mac budget; far stronger
-///   than Qwen3.5 4B, the row that fits.
+/// in or the pick itself is over the budget. Machines sold as 8 GB report a
+/// little more or less, so the bands sit half a GiB or more from them.
+/// - Under 8 GB: LFM3 1.7B, so the OS and Shelves keep their room.
+/// - 8 and 12 GB: Nanbeige4.3 3B. At 8 GB it is over the budget, whose
+///   2 GiB allowance assumes a wide context; with the 4k context these
+///   machines get, weights, cache and buffers use about 3.1 GiB on Metal.
 const RAM_BAND_PICKS: &[(u64, &str)] = &[
-    (8 * GIB + GIB / 2, "LFM3 1.7B"),
-    (12 * GIB + GIB / 2, "Ornith-1.5 9B"),
+    (7 * GIB, "LFM3 1.7B"),
+    (12 * GIB + GIB / 2, "Nanbeige4.3 3B"),
 ];
 
-fn small_machine_index(profile: &MachineProfile) -> Option<usize> {
+fn band_pick(profile: &MachineProfile) -> Option<&'static CatalogEntry> {
     let (_, name) = RAM_BAND_PICKS
         .iter()
         .find(|(max_ram, _)| profile.total_ram_bytes <= *max_ram)?;
-    CATALOG.iter().position(|entry| entry.name == *name)
-}
-
-fn pick_index(profile: &MachineProfile) -> usize {
-    if let Some(index) = forced_recommend_index() {
-        return index;
-    }
-    if let Some(index) = small_machine_index(profile) {
-        return index;
-    }
     CATALOG
         .iter()
-        .position(|entry| fits(entry, profile))
-        .unwrap_or(CATALOG.len() - 1)
+        .chain(BAND_ONLY)
+        .find(|entry| entry.name == *name)
+}
+
+fn pick(profile: &MachineProfile) -> &'static CatalogEntry {
+    forced_recommend()
+        .or_else(|| band_pick(profile))
+        .or_else(|| CATALOG.iter().find(|entry| fits(entry, profile)))
+        .unwrap_or(&CATALOG[CATALOG.len() - 1])
 }
 
 /// Recommended model: the first catalog row that fits in RAM
 /// with headroom. Catalog order is capability (`CatalogStanding`), not a
 /// live leaderboard fetch.
 pub fn recommend(profile: &MachineProfile) -> Recommendation {
-    to_recommendation(&CATALOG[pick_index(profile)])
+    to_recommendation(pick(profile))
 }
 
 /// Other-family document rows that fit and are a smaller download
@@ -625,8 +641,8 @@ pub fn smaller_alternatives(profile: &MachineProfile, n: usize) -> Vec<Recommend
     if n == 0 {
         return Vec::new();
     }
-    let primary = &CATALOG[pick_index(profile)];
-    if small_machine_index(profile).is_some() {
+    let primary = pick(profile);
+    if band_pick(profile).is_some() {
         return small_machine_alternatives(profile, primary, n);
     }
     let candidates = alt_candidates(profile, primary);
@@ -714,7 +730,7 @@ pub fn uninstalled_suggestions(
     };
     let mut out = Vec::new();
     let primary = recommend(profile);
-    if fits(&CATALOG[pick_index(profile)], profile) && !skip(&primary.reference) {
+    if fits(pick(profile), profile) && !skip(&primary.reference) {
         out.push(primary);
     }
     for alt in smaller_alternatives(profile, n) {
@@ -752,7 +768,7 @@ mod tests {
         assert_eq!(recommend(&mk(32)).name, "Qwen3.8 27B");
         assert_eq!(recommend(&mk(24)).name, "Ornith-1.5 9B");
         assert_eq!(recommend(&mk(16)).name, "Ornith-1.5 9B");
-        assert_eq!(recommend(&mk(8)).name, "LFM3 1.7B");
+        assert_eq!(recommend(&mk(8)).name, "Nanbeige4.3 3B");
         assert_eq!(recommend(&mk(4)).name, "LFM3 1.7B");
         assert_eq!(recommend(&mk(2)).name, "LFM3 1.7B");
 
@@ -778,7 +794,7 @@ mod tests {
                 .into_iter()
                 .map(|r| r.name)
                 .collect::<Vec<_>>(),
-            ["Qwen3.5 2B", "Gemma 3 1B"]
+            ["LFM3 1.7B", "Qwen3.5 2B"]
         );
         assert!(smaller_alternatives(&mk(4), 2).is_empty());
 
@@ -788,8 +804,8 @@ mod tests {
         };
         assert_eq!(recommend(&windows(16, "CUDA")).name, "Ornith-1.5 9B");
         assert_eq!(recommend(&windows(16, "Vulkan")).name, "Ornith-1.5 9B");
-        assert_eq!(recommend(&mk(12)).name, "Ornith-1.5 9B");
-        assert_eq!(recommend(&windows(12, "CUDA")).name, "Ornith-1.5 9B");
+        assert_eq!(recommend(&mk(12)).name, "Nanbeige4.3 3B");
+        assert_eq!(recommend(&windows(12, "CUDA")).name, "Nanbeige4.3 3B");
 
         let reference = |profile: &MachineProfile| recommend(profile).reference;
         assert_eq!(reference(&mk(64)), "bartowski/Qwen4-35B-A3B-GGUF");
@@ -859,7 +875,7 @@ mod tests {
         assert!(ornith > standing("Gemma 4 12B"));
         assert!(ornith > standing("Gemma 4 E4B"));
         assert!(ornith > standing("gpt-oss 20B"));
-        assert!(standing("Qwen3.5 4B") < standing("Gemma 4 12B"));
+        assert!(standing("Qwen3.5 4B") <= standing("Gemma 4 12B"));
         assert!(standing("Qwen3.5 4B") > standing("gpt-oss 20B"));
         assert_eq!(
             CATALOG

@@ -5,6 +5,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Computers with 8 or 12 GB of memory now get Nanbeige4.3 3B as the suggested AI, instead of LFM3 1.7B (8 GB) and Ornith-1.5 9B (12 GB). Artificial Analysis rates it the strongest open model under 20B parameters, and it is a 2.6 GB download that uses about 3 GB of memory while it answers. On a Mac it passed Rebost's cited-answer checks in English, Spanish and Catalan, though its makers only list English and Chinese and in Catalan it sometimes slips in a Spanish word. Computers with less than 8 GB keep LFM3 1.7B, and 16 GB computers keep Ornith-1.5 9B.
+
+### Changed
+
+- Rebost reads documents better. PDFs with several columns are read one column at a time, tables row by row, words split by a hyphen at the end of a line are joined again, and headings, lists, bibliographies and formulas come out cleaner. In PowerPoint files, words that change formatting halfway are no longer split. On the first start after updating, Rebost reads every Shelf file again once; Shelves on drives that aren't connected are read again when they come back.
+- Updated Xberg 1.5.5, marked 18.4.1, Vite 8.4.2, Lucide 1.89, oxlint 1.97, pnpm 12.28 (also in the Flatpak) and current Rust packages.
+
+### Fixed
+
+- Opening a citation after its file was read again shows the cited passage, not whatever text now sits where it used to be.
+
+### Security
+
+- calamine 0.39, which reads spreadsheets, fixes RUSTSEC-2026-0628: a crafted .xls, .xlsb or .ods file could hang Rebost or use up its memory.
+
 ## [1.3.2] - 2026-12-04
 
 ### Added

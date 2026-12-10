@@ -38,7 +38,7 @@ tauri-plugin-window-state = "2.5.0"
 # enabled so the binary stays lean and fully offline. OCR is vendored
 # tesseract, statically linked, with English data bundled at build time.
 # Extra `*.traineddata` packs in `resources/tessdata/` are copied on first extract.
-xberg = { version = "=1.5.4", default-features = false, features = [
+xberg = { version = "=1.5.5", default-features = false, features = [
     "tokio-runtime",
     "simd-utf8",
     "pdf",
@@ -55,9 +55,9 @@ xberg = { version = "=1.5.4", default-features = false, features = [
     "bundle-tessdata-eng",
 ] }
 # Named directly to pick the HTML cleanup preset for Shelf pages. Cargo
-# resolves one copy shared with Xberg, which matches on its enums: 3.24 adds
-# variants that Xberg 1.5.4 does not handle, so this stays on 3.23.
-html-to-markdown-rs = { version = "~3.23.4", default-features = false }
+# resolves one copy shared with Xberg, which matches on its enums, so this
+# follows the minor version Xberg is built against (3.24 for Xberg 1.5.5).
+html-to-markdown-rs = { version = "~3.24.0", default-features = false }
 
 # Local retrieval
 tantivy = "0.27.0"

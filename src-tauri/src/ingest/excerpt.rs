@@ -33,9 +33,16 @@ pub struct LocateHint {
 }
 
 /// Slice `text` at `start_char`, or locate from `hint` when the start is unknown.
+/// A start where the cited quote (`hint.around`) no longer begins is unknown:
+/// the file was read again since the citation and its text moved.
 pub fn from_text(text: &str, start_char: Option<u32>, hint: &LocateHint) -> DocumentExcerpt {
-    let start = match start_char {
-        Some(at) => at as usize,
+    let quoted_at = |at: &usize| {
+        hint.around
+            .as_deref()
+            .is_none_or(|quote| slice_from_char(text, *at).starts_with(needle(quote)))
+    };
+    let start = match start_char.map(|at| at as usize).filter(quoted_at) {
+        Some(at) => at,
         None => locate(text, hint),
     };
     window(text, start, WINDOW_CHARS)
@@ -79,12 +86,14 @@ fn skip_section(section: &str) -> bool {
     matches!(section, OPEN_WINDOW_START | OPEN_WINDOW_NEXT)
 }
 
-fn find_needle(text: &str, needle: &str) -> Option<usize> {
-    let needle = needle
-        .trim()
-        .strip_suffix('…')
-        .unwrap_or(needle.trim())
-        .trim_end();
+/// A cited quote without surrounding space or its trailing ellipsis.
+fn needle(quote: &str) -> &str {
+    let quote = quote.trim();
+    quote.strip_suffix('…').unwrap_or(quote).trim_end()
+}
+
+fn find_needle(text: &str, quote: &str) -> Option<usize> {
+    let needle = needle(quote);
     if needle.chars().count() < 12 {
         return None;
     }
@@ -232,6 +241,24 @@ mod tests {
         );
         assert!(excerpt.text.starts_with("The indemnity clause"));
         assert!(excerpt.start_char > 0);
+    }
+
+    #[test]
+    fn start_that_lost_its_quote_is_located_again() {
+        let quote = "The indemnity clause lasts ninety days.";
+        let before = format!("aaaa prefix\n{quote}\nzzzz suffix");
+        let cited = before.find(quote).unwrap() as u32;
+        let reread = format!("a longer prefix after a new reading\n{quote}\nzzzz suffix");
+        let hint = LocateHint {
+            around: Some(quote.into()),
+            ..LocateHint::default()
+        };
+        assert!(from_text(&before, Some(cited), &hint)
+            .text
+            .starts_with(quote));
+        assert!(from_text(&reread, Some(cited), &hint)
+            .text
+            .starts_with(quote));
     }
 
     #[test]
