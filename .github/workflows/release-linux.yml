@@ -61,11 +61,9 @@ jobs:
         include:
           - arch: x86_64
             runner: ubuntu-24.04
-            cc: gcc
             cxx: g++
           - arch: aarch64
             runner: ubuntu-24.04-arm
-            cc: clang-15
             cxx: clang++-15
     defaults:
       run:
@@ -77,10 +75,12 @@ jobs:
       # Build dependencies: Tauri's Linux prerequisites (WebKitGTK 4.1, GTK 3,
       # libsoup 3, librsvg for the AppImage icon loader), CMake and a C++
       # toolchain for the vendored Tesseract, and `file` for linuxdeploy.
-      # ARM64 compiles C and C++ with Clang 15: Tesseract's dot-product code
-      # does not compile with Ubuntu 22.04's GCC 11 or 12, and below Clang 17
-      # Tesseract leaves it out (plain NEON, any ARM64 CPU). libstdc++-12-dev
-      # is the C++ library Clang picks; 22.04 already ships its runtime.
+      # ARM64 compiles C++ with Clang 15: Tesseract's dot-product code does
+      # not compile with Ubuntu 22.04's GCC 11 or 12, and below Clang 17
+      # Tesseract leaves it out (plain NEON, any ARM64 CPU). C stays on GCC:
+      # with CC set to Clang, xberg-tesseract switches C++ to libc++.
+      # libstdc++-12-dev is the C++ library Clang picks; 22.04 already ships
+      # its runtime.
       - name: Install build dependencies
         run: |
           apt-get update
@@ -124,7 +124,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Build packages
         env:
-          CC: ${{ matrix.cc }}
           CXX: ${{ matrix.cxx }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
