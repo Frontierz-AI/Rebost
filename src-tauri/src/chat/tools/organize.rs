@@ -342,14 +342,16 @@ fn listed(docs: &[DocumentMeta], doc: &DocumentMeta) -> String {
     shown(if shared { &doc.path } else { &doc.rel_path })
 }
 
-/// The document a model names as the folder list does, or by its file name
-/// when that name is unique.
+/// The document a model names as the folder list or a move report does, or
+/// by its file name when that name is unique.
 fn find<'a>(docs: &'a [DocumentMeta], file: &str) -> Option<&'a DocumentMeta> {
     let wanted = file.trim().trim_start_matches("./").to_lowercase();
     let only = |matches: Vec<&'a DocumentMeta>| (matches.len() == 1).then(|| matches[0]);
     only(
         docs.iter()
-            .filter(|d| listed(docs, d).to_lowercase() == wanted)
+            .filter(|d| {
+                listed(docs, d).to_lowercase() == wanted || shown(&d.path).to_lowercase() == wanted
+            })
             .collect(),
     )
     .or_else(|| {
@@ -363,10 +365,13 @@ fn find<'a>(docs: &'a [DocumentMeta], file: &str) -> Option<&'a DocumentMeta> {
 
 /// Where `to` (relative to `root`) puts the file at `from`. A path ending in
 /// `/` keeps the file name, and the file keeps its extension. `None` when the
-/// path is absolute, climbs out with `..`, has a character Windows refuses,
-/// or passes through a symbolic link.
+/// path is outside `root`, climbs out with `..`, has a character Windows
+/// refuses, or passes through a symbolic link.
 fn target(root: &Path, from: &Path, to: &str) -> Option<PathBuf> {
     let to = to.trim().replace('\\', "/");
+    // A model that read full paths may answer with one.
+    let inside = format!("{}/", shown(&root.to_string_lossy()));
+    let to = to.strip_prefix(&inside).unwrap_or(&to);
     if to.starts_with('/') {
         return None;
     }
@@ -662,6 +667,13 @@ mod tests {
             shown_under(&planned[0].root, &planned[0].from, full),
             theirs
         );
+
+        // A later call may name any file, and where it goes, as a report did.
+        let only = shown(&f.root.join("only.md").to_string_lossy());
+        let kept = shown(&f.root.join("Kept").join("only.md").to_string_lossy());
+        let (planned, notes) = plan(&f.ctx, &f.shelf_id, &moves(&[(&only, &kept)]));
+        assert!(notes.is_empty(), "{notes:?}");
+        assert_eq!(planned[0].to, f.root.join("Kept").join("only.md"));
 
         let (batch, notes) = run(&f, &[(&theirs, "Docs/")]);
         assert!(notes.is_empty(), "{notes:?}");
