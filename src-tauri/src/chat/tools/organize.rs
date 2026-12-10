@@ -236,7 +236,7 @@ pub(super) async fn organize_files(tool: &ToolCtx<'_>, arguments: &str) -> ToolO
         }
         return ToolOutcome::reply(notes.join("\n"));
     }
-    let full = spans_folders(&planned);
+    let full = several_folders(tool.ctx, shelf_id);
     let review = json!({
         "kind": "move",
         "shelf": read_lock(&tool.ctx.library).shelf(shelf_id).map(|s| s.name.clone()),
@@ -461,7 +461,7 @@ fn execute(ctx: &Ctx, shelf_id: &str, planned: Vec<Planned>) -> (MoveBatch, Vec<
     };
     let mut report = Vec::new();
     let mut follow = Vec::new();
-    let full = spans_folders(&planned);
+    let full = several_folders(ctx, shelf_id);
     for p in planned {
         let old = shown_under(&p.root, &p.from, full);
         let Some(parent) = p.to.parent().filter(|_| p.from.is_file()) else {
@@ -548,12 +548,12 @@ fn rel_under(root: &Path, path: &Path) -> String {
         .into_owned()
 }
 
-fn spans_folders(planned: &[Planned]) -> bool {
-    planned.iter().any(|p| p.root != planned[0].root)
+fn several_folders(ctx: &Ctx, shelf_id: &str) -> bool {
+    linked_roots(ctx, shelf_id).len() > 1
 }
 
 /// A path as the user reads it: inside its linked folder, or in `full` when
-/// the moves span linked folders and two could read the same.
+/// the Shelf links several folders and two files could read the same.
 fn shown_under(root: &Path, path: &Path, full: bool) -> String {
     if full {
         shown(&path.to_string_lossy())
@@ -656,21 +656,12 @@ mod tests {
         assert!(prompt.contains(&format!("\n{theirs}\n")), "{prompt}");
         assert!(prompt.contains("\nonly.md\n"), "{prompt}");
 
-        let ours = f.root.join("readme.md");
-        let (planned, _) = plan(
-            &f.ctx,
-            &f.shelf_id,
-            &moves(&[
-                (&shown(&ours.to_string_lossy()), "Docs/"),
-                (&theirs, "Docs/"),
-            ]),
+        let (planned, _) = plan(&f.ctx, &f.shelf_id, &moves(&[(&theirs, "Docs/")]));
+        let full = several_folders(&f.ctx, &f.shelf_id);
+        assert_eq!(
+            shown_under(&planned[0].root, &planned[0].from, full),
+            theirs
         );
-        let full = spans_folders(&planned);
-        let from: Vec<String> = planned
-            .iter()
-            .map(|p| shown_under(&p.root, &p.from, full))
-            .collect();
-        assert_eq!(from, [shown(&ours.to_string_lossy()), theirs.clone()]);
 
         let (batch, notes) = run(&f, &[(&theirs, "Docs/")]);
         assert!(notes.is_empty(), "{notes:?}");
