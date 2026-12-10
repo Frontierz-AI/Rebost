@@ -840,7 +840,7 @@
     "cpuUnsupported": "Tale kræver en nyere processor, end denne computer har.",
     "offerTitle": "Slå tale til",
     "offerDownload": "For at skrive det, du siger, skal Rebost bruge en talemodel. Det er en download på %{size}, og den bliver på denne computer.",
-    "offerPrivacy": "Derefter bliver din tale til tekst her. Optagelsen sendes ingen steder hen, og Rebost gemmer den ikke, når teksten er skrevet.",
+    "offerPrivacy": "Optagelsen sendes ingen steder hen, og Rebost gemmer den ikke, når teksten er skrevet.",
     "offerLanguages": "Den forstår 99 sprog og finder ud af, hvilket du taler.",
     "offerMic": "Computeren spørger én gang, om Rebost må bruge mikrofonen.",
     "offerConfirm": "Download og slå til",

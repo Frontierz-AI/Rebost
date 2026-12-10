@@ -840,7 +840,7 @@
     "cpuUnsupported": "Spraak vereist een nieuwere processor dan deze computer heeft.",
     "offerTitle": "Spraak inschakelen",
     "offerDownload": "Om op te schrijven wat je zegt, heeft Rebost een spraakmodel nodig. Het is een download van %{size} en blijft op deze computer.",
-    "offerPrivacy": "Daarna wordt je spraak hier tekst. De opname wordt nergens naartoe gestuurd, en Rebost bewaart hem niet zodra de tekst er staat.",
+    "offerPrivacy": "De opname wordt nergens naartoe gestuurd, en Rebost bewaart hem niet zodra de tekst er staat.",
     "offerLanguages": "Het begrijpt 99 talen en herkent welke je spreekt.",
     "offerMic": "Je computer vraagt één keer of Rebost de microfoon mag gebruiken.",
     "offerConfirm": "Downloaden en inschakelen",

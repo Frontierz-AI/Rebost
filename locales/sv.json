@@ -840,7 +840,7 @@
     "cpuUnsupported": "Röst kräver en nyare processor än den här datorn har.",
     "offerTitle": "Slå på röst",
     "offerDownload": "För att skriva det du säger behöver Rebost en röstmodell. Det är en nedladdning på %{size}, och den stannar på den här datorn.",
-    "offerPrivacy": "Därefter blir ditt tal text här. Inspelningen skickas ingenstans, och Rebost sparar den inte när texten är skriven.",
+    "offerPrivacy": "Inspelningen skickas ingenstans, och Rebost sparar den inte när texten är skriven.",
     "offerLanguages": "Den förstår 99 språk och känner igen vilket du talar.",
     "offerMic": "Datorn frågar en gång om Rebost får använda mikrofonen.",
     "offerConfirm": "Ladda ned och slå på",

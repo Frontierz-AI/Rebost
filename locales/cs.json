@@ -840,7 +840,7 @@
     "cpuUnsupported": "Hlas potřebuje novější procesor, než má tento počítač.",
     "offerTitle": "Zapnout hlas",
     "offerDownload": "Aby mohl zapsat, co říkáte, potřebuje Rebost hlasový model. Stahuje se %{size} a zůstane v tomto počítači.",
-    "offerPrivacy": "Potom se vaše řeč převádí na text přímo tady. Nahrávka se nikam neodesílá a Rebost si ji po zapsání textu neponechává.",
+    "offerPrivacy": "Nahrávka se nikam neodesílá a Rebost si ji po zapsání textu neponechává.",
     "offerLanguages": "Rozumí 99 jazykům a pozná, kterým mluvíte.",
     "offerMic": "Počítač se jednou zeptá, zda smí Rebost používat mikrofon.",
     "offerConfirm": "Stáhnout a zapnout",

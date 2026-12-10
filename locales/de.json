@@ -840,7 +840,7 @@
     "cpuUnsupported": "Die Spracheingabe braucht einen neueren Prozessor als den dieses Computers.",
     "offerTitle": "Spracheingabe einschalten",
     "offerDownload": "Um aufzuschreiben, was du sagst, braucht Rebost ein Sprachmodell. Es ist ein Download von %{size} und bleibt auf diesem Computer.",
-    "offerPrivacy": "Danach wird deine Sprache hier zu Text. Die Aufnahme wird nirgendwohin gesendet, und Rebost behält sie nicht, sobald der Text geschrieben ist.",
+    "offerPrivacy": "Die Aufnahme wird nirgendwohin gesendet, und Rebost behält sie nicht, sobald der Text geschrieben ist.",
     "offerLanguages": "Es versteht 99 Sprachen und erkennt, welche du sprichst.",
     "offerMic": "Dein Computer fragt einmal, ob Rebost das Mikrofon nutzen darf.",
     "offerConfirm": "Laden und einschalten",

@@ -586,6 +586,9 @@
             {@render folderSection()}
           {/if}
         {:else}
+          {#if hasAi}
+            <ApiAccessCard />
+          {/if}
           <SettingsGroup>
             <SettingsRow
               id="reset"
@@ -604,9 +607,6 @@
               </button>
             </SettingsRow>
           </SettingsGroup>
-          {#if hasAi}
-            <ApiAccessCard />
-          {/if}
           <section class="mb-10">
             <button
               type="button"

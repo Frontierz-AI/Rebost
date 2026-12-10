@@ -840,7 +840,7 @@
     "cpuUnsupported": "A voz precisa de um processador mais recente do que o deste computador.",
     "offerTitle": "Ativar a voz",
     "offerDownload": "Para escrever o que diz, o Rebost precisa de um modelo de voz. É uma transferência de %{size} e fica neste computador.",
-    "offerPrivacy": "Depois disso, a sua voz é convertida em texto aqui. A gravação não é enviada para lado nenhum, e o Rebost não a guarda depois de escrever o texto.",
+    "offerPrivacy": "A gravação não é enviada para lado nenhum, e o Rebost não a guarda depois de escrever o texto.",
     "offerLanguages": "Compreende 99 línguas e percebe qual está a falar.",
     "offerMic": "O computador vai pedir uma vez para deixar o Rebost usar o microfone.",
     "offerConfirm": "Transferir e ativar",

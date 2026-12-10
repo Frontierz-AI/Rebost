@@ -839,7 +839,7 @@
     "cpuUnsupported": "La veu necessita un processador més nou que el d’aquest ordinador.",
     "offerTitle": "Activa la veu",
     "offerDownload": "Per escriure el que dius, Rebost necessita un model de veu. És una baixada de %{size} i es queda en aquest ordinador.",
-    "offerPrivacy": "Després, la teva veu es converteix en text aquí. La gravació no s’envia enlloc, i Rebost no la guarda un cop escrit el text.",
+    "offerPrivacy": "La gravació no s’envia enlloc, i Rebost no la guarda un cop escrit el text.",
     "offerLanguages": "Entén 99 llengües i esbrina quina parles.",
     "offerMic": "L’ordinador et demanarà una vegada que deixis Rebost fer servir el micròfon.",
     "offerConfirm": "Baixa i activa",

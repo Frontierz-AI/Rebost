@@ -839,7 +839,7 @@
     "cpuUnsupported": "Voice needs a newer processor than this computer has.",
     "offerTitle": "Turn on voice",
     "offerDownload": "To write what you say, Rebost needs a voice model. It is a %{size} download, and it stays on this computer.",
-    "offerPrivacy": "After that, your speech is turned into text here. The recording isn't sent anywhere, and Rebost doesn't keep it once the text is written.",
+    "offerPrivacy": "The recording isn't sent anywhere, and Rebost doesn't keep it once the text is written.",
     "offerLanguages": "It understands 99 languages and works out which one you are speaking.",
     "offerMic": "Your computer will ask once to let Rebost use the microphone.",
     "offerConfirm": "Download and turn on",

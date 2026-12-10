@@ -840,7 +840,7 @@
     "cpuUnsupported": "Puhe vaatii uudemman suorittimen kuin tässä tietokoneessa on.",
     "offerTitle": "Ota puhe käyttöön",
     "offerDownload": "Kirjoittaakseen sen, mitä sanot, Rebost tarvitsee puhemallin. Se on %{size}:n lataus, ja se pysyy tällä tietokoneella.",
-    "offerPrivacy": "Sen jälkeen puheesi muuttuu tekstiksi täällä. Äänitettä ei lähetetä minnekään, eikä Rebost säilytä sitä, kun teksti on kirjoitettu.",
+    "offerPrivacy": "Äänitettä ei lähetetä minnekään, eikä Rebost säilytä sitä, kun teksti on kirjoitettu.",
     "offerLanguages": "Se ymmärtää 99 kieltä ja tunnistaa, mitä niistä puhut.",
     "offerMic": "Tietokone kysyy kerran, saako Rebost käyttää mikrofonia.",
     "offerConfirm": "Lataa ja ota käyttöön",
