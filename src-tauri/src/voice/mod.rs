@@ -12,7 +12,9 @@ use anyhow::{anyhow, Result};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
+use whisper_rs::{
+    FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters, WhisperState,
+};
 
 use crate::ingest::extract::{self, Block, BlockKind, Extraction};
 use audio::{AudioReader, SAMPLE_RATE};
@@ -128,6 +130,7 @@ impl Voice {
         let mut state = context
             .create_state()
             .map_err(|error| anyhow!("voice state: {error}"))?;
+        let language = language.or_else(|| heard_language(&mut state, samples));
         let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
         params.set_language(Some(language.unwrap_or("auto")));
         params.set_n_threads(threads());
@@ -221,6 +224,32 @@ impl Voice {
     }
 }
 
+/// Whisper small gives Catalan speech to Spanish about half the time, at
+/// around 0.4 for Catalan, and then writes it in Spanish. Spanish speech
+/// scores Catalan near zero, so this much Catalan means Catalan.
+const CATALAN_OVER_SPANISH: f32 = 0.2;
+
+/// The language Whisper hears in `samples`, as its code.
+fn heard_language(state: &mut WhisperState, samples: &[f32]) -> Option<&'static str> {
+    state.pcm_to_mel(samples, threads() as usize).ok()?;
+    let (top, probabilities) = state.lang_detect(0, threads() as usize).ok()?;
+    whisper_rs::get_lang_str(likely_language(top, &probabilities))
+}
+
+fn likely_language(top: i32, probabilities: &[f32]) -> i32 {
+    let (Some(catalan), Some(spanish)) =
+        (whisper_rs::get_lang_id("ca"), whisper_rs::get_lang_id("es"))
+    else {
+        return top;
+    };
+    let catalan_heard = probabilities.get(catalan as usize).copied().unwrap_or(0.0);
+    if top == spanish && catalan_heard >= CATALAN_OVER_SPANISH {
+        catalan
+    } else {
+        top
+    }
+}
+
 fn threads() -> i32 {
     std::thread::available_parallelism()
         .map(|n| n.get().min(8) as i32)
@@ -311,6 +340,21 @@ pub fn transcript_extraction(path: &Path, transcript: &Transcript) -> Extraction
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn spanish_with_this_much_catalan_is_catalan() {
+        let catalan = whisper_rs::get_lang_id("ca").unwrap();
+        let spanish = whisper_rs::get_lang_id("es").unwrap();
+        let heard = |es: f32, ca: f32| {
+            let mut probabilities = vec![0.0; 100];
+            probabilities[spanish as usize] = es;
+            probabilities[catalan as usize] = ca;
+            likely_language(spanish, &probabilities)
+        };
+        // Measured with Whisper small on Catalan and on Spanish speech.
+        assert_eq!(heard(0.505, 0.395), catalan);
+        assert_eq!(heard(0.994, 0.001), spanish);
+    }
 
     fn segment(start_ms: u64, text: &str) -> Segment {
         Segment {
