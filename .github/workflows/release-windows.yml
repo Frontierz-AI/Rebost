@@ -160,6 +160,19 @@ jobs:
         with:
           name: engine-arm64-signed
           path: engine-signed
+      - name: Generic Tesseract code on Windows on Arm
+        # Tesseract's CMake turns its NEON code on for ARM64, but those files
+        # are guarded by __ARM_NEON, which MSVC does not define, so they build
+        # empty and the link fails. This toolchain file, read only for this
+        # target, gives Tesseract a processor name it has no special code for,
+        # so it uses its generic code.
+        if: ${{ matrix.label == 'ARM64' }}
+        run: |
+          $dir = "$env:RUNNER_TEMP/cmake".Replace('\', '/')
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Set-Content "$dir/toolchain.cmake" "set(CMAKE_PROJECT_INCLUDE `"$dir/processor.cmake`")"
+          Set-Content "$dir/processor.cmake" 'set(CMAKE_SYSTEM_PROCESSOR "ARM64")'
+          "CMAKE_TOOLCHAIN_FILE_aarch64_pc_windows_msvc=$dir/toolchain.cmake" >> $env:GITHUB_ENV
       - name: NSIS
         env:
           REBOST_SIGNED_ENGINE_DIR: ${{ matrix.label == 'ARM64' && format('{0}/engine-signed', github.workspace) || '' }}
