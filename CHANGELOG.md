@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.3.3] - 2026-12-10
+
 ### Added
 
 - Computers with 8 or 12 GB of memory now get Nanbeige4.3 3B as the suggested AI, instead of LFM3 1.7B (8 GB) and Ornith-1.5 9B (12 GB). Artificial Analysis rates it the strongest open model under 20B parameters, and it is a 2.6 GB download that uses about 3 GB of memory while it answers. On a Mac it passed Rebost's cited-answer checks in English, Spanish and Catalan, though its makers only list English and Chinese and in Catalan it sometimes slips in a Spanish word. Computers with less than 8 GB keep LFM3 1.7B, and 16 GB computers keep Ornith-1.5 9B.
@@ -803,7 +805,8 @@ First release. Rebost is a desktop application that runs an AI on the machine wh
 - App data on Mac and Linux is readable only by the operating-system user account that installed it.
 - Diagnostics do not send log contents into the window.
 
-[Unreleased]: https://github.com/Frontierz-AI/Rebost/compare/v1.3.2...HEAD
+[Unreleased]: https://github.com/Frontierz-AI/Rebost/compare/v1.3.3...HEAD
+[1.3.3]: https://github.com/Frontierz-AI/Rebost/compare/v1.3.2...v1.3.3
 [1.3.2]: https://github.com/Frontierz-AI/Rebost/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/Frontierz-AI/Rebost/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/Frontierz-AI/Rebost/compare/v1.2.1...v1.3.0
