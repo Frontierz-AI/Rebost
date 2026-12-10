@@ -16,7 +16,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- Settings is split into General, Answers, Voice, AI and Advanced, picked from a list on the left, with related options grouped together.
+- Settings is split into General, Local AIs, Answers, Voice and Advanced, picked from a list on the left, with related options grouped together. Voice shows the model it downloads, and the address and key for other apps are under Advanced.
 
 ### Fixed
 

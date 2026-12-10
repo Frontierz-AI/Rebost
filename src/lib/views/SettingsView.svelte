@@ -129,9 +129,9 @@
 
   const panes = [
     { id: "general", label: "settings.paneGeneral", icon: SlidersHorizontal },
+    { id: "ai", label: "settings.paneAi", icon: Cpu },
     { id: "answers", label: "settings.paneAnswers", icon: MessageCircle },
     { id: "voice", label: "voice.heading", icon: Mic },
-    { id: "ai", label: "settings.ai", icon: Cpu },
     { id: "advanced", label: "settings.paneAdvanced", icon: Wrench },
   ] as const;
   type Pane = (typeof panes)[number]["id"];
@@ -585,9 +585,6 @@
           {#if !app.settings?.modelsFolder?.missing}
             {@render folderSection()}
           {/if}
-          {#if hasAi}
-            <ApiAccessCard />
-          {/if}
         {:else}
           <SettingsGroup>
             <SettingsRow
@@ -607,6 +604,9 @@
               </button>
             </SettingsRow>
           </SettingsGroup>
+          {#if hasAi}
+            <ApiAccessCard />
+          {/if}
           <section class="mb-10">
             <button
               type="button"
