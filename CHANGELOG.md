@@ -5,6 +5,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-11
+
+### Changed
+
+- Updated jsdom 31.1, pnpm 12.29 (also in the Flatpak) and current Rust packages.
+
+### Fixed
+
+- Answers no longer say "Waited for another answer" under Looked through when no other conversation was answering. Only a reply that really waited its turn says so.
+- With thinking off, Qwen4 35B A3B no longer writes its reasoning at the top of some answers. Chat stopped telling the AI where to put its reasoning, which the AI's own settings already handle; in 75 test greetings the reasoning showed up 5 times before and 0 times after.
+
 ## [1.4.0] - 2026-12-10
 
 ### Added
@@ -822,7 +833,8 @@ First release. Rebost is a desktop application that runs an AI on the machine wh
 - App data on Mac and Linux is readable only by the operating-system user account that installed it.
 - Diagnostics do not send log contents into the window.
 
-[Unreleased]: https://github.com/Frontierz-AI/Rebost/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/Frontierz-AI/Rebost/compare/v1.4.1...HEAD
+[1.4.1]: https://github.com/Frontierz-AI/Rebost/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/Frontierz-AI/Rebost/compare/v1.3.3...v1.4.0
 [1.3.3]: https://github.com/Frontierz-AI/Rebost/compare/v1.3.2...v1.3.3
 [1.3.2]: https://github.com/Frontierz-AI/Rebost/compare/v1.3.1...v1.3.2

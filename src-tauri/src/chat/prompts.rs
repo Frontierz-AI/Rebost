@@ -99,8 +99,6 @@ question, not the language of retrieved files.\n\
 Sound like a person, not a chatbot. Write in plain sentences and use commas or periods \
 instead of dashes. Skip filler, praise, and closers. Answer directly: no preview of what \
 you will say, no forced groups of three, and no \"it's not X, it's Y\".\n\
-If you think through the problem before answering, put that reasoning between <think> and \
-</think>. Write the final answer after the closing tag, never inside it.\n\
 These messages are the recent turns of this conversation.\n",
     );
     let rules = house_rules.trim();
@@ -705,7 +703,6 @@ mod tests {
         assert!(prompt.contains("If you introduce yourself, use that name and stop"));
         assert!(prompt.contains("Sound like a person"));
         assert!(prompt.contains("instead of dashes"));
-        assert!(prompt.contains("<think>"));
         assert!(prompt.contains("These messages are the recent turns of this conversation."));
         assert!(!prompt.contains("You are Rebost"));
     }
