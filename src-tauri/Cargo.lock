@@ -2695,6 +2695,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "html-to-markdown-rs"
+version = "4.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "56094413c06f59df468e1fbeebce43840f05da489ac8b204e6d7126818569b25"
+dependencies = [
+ "ahash",
+ "astral-html",
+ "base64 0.23.1",
+ "bitflags 2.13.2",
+ "html-escape",
+ "html5ever",
+ "memchr",
+ "once_cell",
+ "phf",
+ "regex",
+ "serde_json",
+ "smallvec",
+ "thiserror 2.0.21",
+ "tracing",
+ "url",
+]
+
+[[package]]
 name = "html5ever"
 version = "0.40.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5382,7 +5405,7 @@ dependencies = [
  "flate2",
  "futures-util",
  "gtk",
- "html-to-markdown-rs",
+ "html-to-markdown-rs 4.0.0",
  "image",
  "jiff 1.1.1",
  "libc",
@@ -8940,7 +8963,7 @@ dependencies = [
  "hayro-jpeg2000",
  "hex",
  "html-escape",
- "html-to-markdown-rs",
+ "html-to-markdown-rs 3.24.0",
  "image",
  "indexmap 2.14.2",
  "infer",
