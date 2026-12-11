@@ -93,6 +93,9 @@
   </keywords>
 
   <releases>
+    <release version="1.4.1" date="2026-12-11">
+      <description><p>Answers no longer start with the AI's reasoning in some replies from Qwen4 35B A3B, and no longer say they waited for another answer when nothing else was running.</p></description>
+    </release>
     <release version="1.4.0" date="2026-12-10">
       <description><p>Rebost can write what you say in Chat and read audio files on a Shelf, with speech turned into text on the computer. Chat can also sort and rename the files in a Shelf's folder after showing every change, and a summary of what is new opens after updating.</p></description>
     </release>

@@ -169,13 +169,13 @@ modules:
       # pnpm itself, as the native build pnpm publishes (packageManager in package.json).
       - type: archive
         only-arches: [x86_64]
-        url: https://registry.npmjs.org/@pnpm/exe.linux-x64/-/exe.linux-x64-12.28.0.tgz
-        sha256: 2ba135c7cf9c8d7f07760309b153ccc38be7c9048501bc907d8db1206ab813a5
+        url: https://registry.npmjs.org/@pnpm/exe.linux-x64/-/exe.linux-x64-12.29.0.tgz
+        sha256: 55813b04f78ed8baf7ab572cf998ab7707399a1a64cf53accb231455108d05e9
         dest: pnpm-bin
       - type: archive
         only-arches: [aarch64]
-        url: https://registry.npmjs.org/@pnpm/exe.linux-arm64/-/exe.linux-arm64-12.28.0.tgz
-        sha256: b3bcf0066137a886e97ff3becd76043faaaa329f4c40a2f8525493bfa8568c5a
+        url: https://registry.npmjs.org/@pnpm/exe.linux-arm64/-/exe.linux-arm64-12.29.0.tgz
+        sha256: a392d3421b185f5c4eb08b19a6e80db6be94152da546136fa90581878efb6943
         dest: pnpm-bin
       # The sources xberg-tesseract 1.5.5 pins (its build.rs), in the layout
       # of its artifact cache: <cache>/source-artifacts/<key>/<sha256>/<name>.

@@ -237,12 +237,17 @@ impl ChatService {
                     result = wait_for_uploads(ctx, id) => result?,
                 }
             }
-            emit("status", json!({ "stage": "waiting" }));
-            // Stop also cancels a turn waiting behind another conversation.
-            let _generation = tokio::select! {
-                biased;
-                _ = crate::engine::wait_if_cancelled(&cancel) => return Ok(ChatOutput::default()),
-                guard = self.generation.lock() => guard,
+            let _generation = match self.generation.try_lock() {
+                Ok(guard) => guard,
+                Err(_) => {
+                    emit("status", json!({ "stage": "waiting" }));
+                    // Stop also cancels a turn waiting behind another conversation.
+                    tokio::select! {
+                        biased;
+                        _ = crate::engine::wait_if_cancelled(&cancel) => return Ok(ChatOutput::default()),
+                        guard = self.generation.lock() => guard,
+                    }
+                }
             };
             self.engine.ensure_ready_cancel(&cancel).await?;
             let think = shelf_think_level(ctx, library_id);

@@ -48,6 +48,30 @@ impl crate::core::Events for CollectChat {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_free_generation_slot_records_no_wait() {
+    let dir = tempfile::tempdir().unwrap();
+    let paths = Paths::new(dir.path().join("appdata"));
+    let events = Arc::new(CollectChat(std::sync::Mutex::new(Vec::new())));
+    let ctx = Ctx::new(paths, events.clone(), ExtractorSettings::default()).unwrap();
+    let engine = Engine::new(ctx.clone());
+    let chat = ChatService::new(ctx.clone(), engine);
+    let thread = Conversations::create(&ctx.paths, None).unwrap();
+
+    let message = tokio::time::timeout(
+        std::time::Duration::from_secs(10),
+        chat.send_message(&thread.id, "hola", None),
+    )
+    .await
+    .expect("a turn without a model ends on its own")
+    .unwrap();
+    assert!(message.activity.iter().all(|step| step.stage != "waiting"));
+    let captured = events.0.lock().unwrap();
+    assert!(captured.iter().all(|payload| {
+        payload.get("stage").and_then(|stage| stage.as_str()) != Some("waiting")
+    }));
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn cancel_while_waiting_for_the_generation_slot_skips_the_engine() {
     let dir = tempfile::tempdir().unwrap();
     let paths = Paths::new(dir.path().join("appdata"));
