@@ -1,3 +1,4 @@
+import { LogicalPosition } from "@tauri-apps/api/dpi";
 import { Menu, MenuItem, PredefinedMenuItem } from "@tauri-apps/api/menu";
 import { isTextInput } from "./keys";
 
@@ -10,7 +11,10 @@ export function isTextualTarget(target: EventTarget | null): boolean {
   return !!target.closest(".md-body, .select-text");
 }
 
-export async function popupNativeMenu(entries: NativeMenuEntry[]): Promise<void> {
+export async function popupNativeMenu(
+  entries: NativeMenuEntry[],
+  anchor?: HTMLElement,
+): Promise<void> {
   const items = await Promise.all(
     entries.map((entry) => {
       switch (entry.kind) {
@@ -30,7 +34,8 @@ export async function popupNativeMenu(entries: NativeMenuEntry[]): Promise<void>
     }),
   );
   const menu = await Menu.new({ items });
-  await menu.popup();
+  const point = anchor?.getBoundingClientRect();
+  await menu.popup(point ? new LogicalPosition(point.left, point.bottom) : undefined);
 }
 
 async function popupEditMenu(): Promise<void> {

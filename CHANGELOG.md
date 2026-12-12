@@ -5,6 +5,27 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-12
+
+### Added
+
+- Search inside a Shelf. Matching passages show the file, the highlighted words and the page or time when available. Search works offline before installing a chat AI. Open a passage to read it in context or start a question about the results.
+- Drop or choose a recording in Chat or on a Shelf. Rebost offers to turn on Voice before copying the file, without asking for microphone access. Read the transcript, listen around a time mark or draft meeting minutes with citations. Longer recordings are read in consecutive sections.
+- Open With lets you choose a new conversation or a Shelf before Rebost copies a file. On a Mac, press Space on a Shelf file for Quick Look and use the arrow keys to browse. On Windows, downloads and imports show progress in the taskbar. Linux packages accept multiple files from the file manager. Shelf rows have a native menu for opening, revealing and asking about a file.
+
+### Changed
+
+- Rebost saves new files and updates the search index in small batches. A file becomes ready once it is searchable. The Shelf updates its sorted list in batches too.
+- Chat reuses file names and image references while preparing an answer. Long paragraphs are split in one pass. Startup loads the selected interface language and English from the catalogs included with the app.
+- A second launch now signals the open window without polling. Errors stay in the selected interface language and technical details go to the log.
+
+### Fixed
+
+- Repeated paragraphs no longer outweigh the matching section when Chat combines searches. Two excerpts with different endings both keep their evidence.
+- When a conversation history is damaged or incomplete, image cleanup leaves its files alone. Excerpts around a citation now respect character boundaries in every language.
+- Recipes identify file fields and Shelf requirements explicitly in all 15 languages. Adding a file leaves language and free-text fields alone. Personal edits to the default Recipes are preserved.
+- A late response from one conversation can no longer replace the Shelf or draft in another. Citations keep the original quote after a file is moved and edited. If the old path is reused, Rebost warns before opening an ambiguous source.
+
 ## [1.4.1] - 2026-12-11
 
 ### Changed
@@ -833,7 +854,8 @@ First release. Rebost is a desktop application that runs an AI on the machine wh
 - App data on Mac and Linux is readable only by the operating-system user account that installed it.
 - Diagnostics do not send log contents into the window.
 
-[Unreleased]: https://github.com/Frontierz-AI/Rebost/compare/v1.4.1...HEAD
+[Unreleased]: https://github.com/Frontierz-AI/Rebost/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/Frontierz-AI/Rebost/compare/v1.4.1...v1.5.0
 [1.4.1]: https://github.com/Frontierz-AI/Rebost/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/Frontierz-AI/Rebost/compare/v1.3.3...v1.4.0
 [1.3.3]: https://github.com/Frontierz-AI/Rebost/compare/v1.3.2...v1.3.3

@@ -48,11 +48,13 @@ struct QueuedFile {
     epoch: u64,
 }
 
-/// Jobs accepted but not yet taken by a worker. Not persisted.
+type ActivePaths = Arc<Mutex<HashMap<(String, PathBuf), u32>>>;
+
+/// Paths awaiting extraction or a search commit. Not persisted.
 pub struct IngestQueue {
     waiting: Mutex<HashMap<String, u32>>,
     /// Paths a worker is reading right now, per Shelf.
-    active: Mutex<HashMap<(String, PathBuf), u32>>,
+    active: ActivePaths,
     queued: Mutex<HashMap<(String, PathBuf), QueuedFile>>,
     last_emit: Mutex<Option<Instant>>,
     generation: AtomicU64,
@@ -63,13 +65,13 @@ pub struct IngestQueue {
     synced: AtomicBool,
 }
 
-pub struct IngestWork<'a> {
-    queue: &'a IngestQueue,
+pub struct IngestWork {
+    active: ActivePaths,
     key: (String, PathBuf),
 }
-impl Drop for IngestWork<'_> {
+impl Drop for IngestWork {
     fn drop(&mut self) {
-        let mut active = mutex_lock(&self.queue.active);
+        let mut active = mutex_lock(&self.active);
         if let Some(n) = active.get_mut(&self.key) {
             *n = n.saturating_sub(1);
             if *n == 0 {
@@ -95,7 +97,7 @@ impl IngestQueue {
     pub fn new() -> Self {
         Self {
             waiting: Mutex::new(HashMap::new()),
-            active: Mutex::new(HashMap::new()),
+            active: ActivePaths::default(),
             queued: Mutex::new(HashMap::new()),
             last_emit: Mutex::new(None),
             generation: AtomicU64::new(0),
@@ -183,10 +185,13 @@ impl IngestQueue {
             .unwrap_or(0)
     }
 
-    pub fn begin_work(&self, shelf_id: &str, path: &Path) -> IngestWork<'_> {
+    pub fn begin_work(&self, shelf_id: &str, path: &Path) -> IngestWork {
         let key = (shelf_id.to_string(), path.to_path_buf());
         *mutex_lock(&self.active).entry(key.clone()).or_default() += 1;
-        IngestWork { queue: self, key }
+        IngestWork {
+            active: self.active.clone(),
+            key,
+        }
     }
 
     pub fn pending(&self, shelf_id: &str) -> bool {
@@ -252,17 +257,17 @@ impl IngestQueue {
         true
     }
 
-    /// Worker took the job: drop it from the in-flight set and waiting count.
+    /// Worker took the job: return whether the waiting count changed.
     /// A newer job for the same path is left alone.
-    pub fn start(&self, shelf_id: &str, path: &Path, epoch: u64) {
+    pub fn start(&self, shelf_id: &str, path: &Path, epoch: u64) -> bool {
         let key = (shelf_id.to_string(), path.to_path_buf());
         let counted = {
             let mut queued = mutex_lock(&self.queued);
             let Some(meta) = queued.get(&key) else {
-                return;
+                return false;
             };
             if meta.epoch != epoch {
-                return;
+                return false;
             }
             let counted = meta.counted;
             queued.remove(&key);
@@ -277,6 +282,7 @@ impl IngestQueue {
                 }
             }
         }
+        counted
     }
 
     /// Throttle shelf-stats emits during an enqueue burst. `force` always fires.

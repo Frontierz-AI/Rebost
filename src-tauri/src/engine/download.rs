@@ -99,7 +99,7 @@ pub async fn download(
                     "received": received,
                     "total": total,
                     "done": done,
-                    "error": error,
+                    "error": error.map(crate::errors::download),
                     "phase": phase,
                 }),
             );

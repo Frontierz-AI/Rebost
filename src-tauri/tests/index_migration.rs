@@ -73,6 +73,7 @@ async fn linked_document(ctx: &Arc<Ctx>, external: &Path) -> (String, DocumentMe
 
 fn message(text: &str, role: &str, status: &str) -> StoredMessage {
     StoredMessage {
+        selection: None,
         saved: None,
         moved: None,
         id: rebost::ids::message_id(),

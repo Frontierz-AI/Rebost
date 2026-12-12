@@ -42,9 +42,9 @@ const kind = extraWindow();
 async function applyWindowLocale() {
   try {
     const settings = await api.settingsGet();
-    applyLocale(parseAppLocale(settings.resolvedLocale));
+    await applyLocale(parseAppLocale(settings.resolvedLocale));
   } catch {
-    applyLocale("en");
+    await applyLocale("en");
   }
 }
 

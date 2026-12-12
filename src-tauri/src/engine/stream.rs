@@ -115,7 +115,7 @@ impl Engine {
                         .vision_limits()
                         .is_none_or(|limits| images > limits.max_images)
                 {
-                    return Err(anyhow!("{}", rust_i18n::t!("images.unavailable")));
+                    return Err(anyhow!("images.unavailable"));
                 }
                 body["messages"] = json!(messages.as_ref());
                 let caps = {

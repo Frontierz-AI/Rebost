@@ -233,7 +233,7 @@ fn open_on_linux(target: &str) -> Result<(), String> {
 
     let failed = |reason: String| {
         log::error!("open {target}: {reason}");
-        Err(rust_i18n::t!("errors.openFailed").to_string())
+        Err("errors.openFailed".to_string())
     };
     let mut last_error = None;
     let mut child = None;

@@ -9,7 +9,7 @@ mod parse;
 mod search;
 mod web;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::AtomicBool;
 
 use serde_json::{json, Value};
@@ -20,9 +20,7 @@ use crate::engine::ToolCall;
 use crate::shelf::ThinkLevel;
 use crate::types::SourcePassage;
 
-pub(crate) use open::{
-    catalog, disambiguate_labels, labels_for_schema, open_shelf_file, ShelfFile,
-};
+pub(crate) use open::{catalog, labels_for_schema, open_shelf_file, ShelfFile};
 pub(crate) use parse::{
     arg_string, merge_tool_calls, parse_tool_calls_from_text, requested_file_name,
 };
@@ -249,7 +247,7 @@ impl ToolSet {
                 "type": "string",
                 "description": "Exact file name from the shelf list. Use the path when two files share a name. This is the only argument.",
             });
-            if !labels.is_empty() && labels.len() <= TOOL_ENUM_MAX {
+            if !labels.is_empty() {
                 file["enum"] = json!(labels);
             }
             tools.push(json!({
@@ -751,56 +749,26 @@ pub(crate) fn assign_sids<'a>(
     passages: &mut [SourcePassage],
     known: impl IntoIterator<Item = &'a SourcePassage>,
 ) {
-    let mut owner: HashMap<u32, String> = HashMap::new();
-    let mut by_doc: HashMap<String, Vec<u32>> = HashMap::new();
+    let mut seen = HashSet::new();
+    let mut by_doc: HashMap<&str, VecDeque<u32>> = HashMap::new();
     for source in known {
         let Some(n) = sid_number(&source.sid) else {
             continue;
         };
-        if source.document_id.is_empty() {
-            continue;
-        }
-        match owner.get(&n) {
-            Some(id) if id != &source.document_id => continue,
-            Some(_) => {
-                let list = by_doc.entry(source.document_id.clone()).or_default();
-                if !list.contains(&n) {
-                    list.push(n);
-                }
-            }
-            None => {
-                owner.insert(n, source.document_id.clone());
-                by_doc
-                    .entry(source.document_id.clone())
-                    .or_default()
-                    .push(n);
-            }
+        if !source.document_id.is_empty() && seen.insert(n) {
+            by_doc.entry(&source.document_id).or_default().push_back(n);
         }
     }
-    let mut used = HashSet::new();
-    let mut next = owner.keys().copied().max().unwrap_or(0) + 1;
-    for passage in passages.iter_mut() {
+    let mut next = seen.into_iter().max().unwrap_or(0) as u64;
+    for passage in passages {
         let n = by_doc
-            .get(&passage.document_id)
-            .and_then(|ids| ids.iter().copied().find(|id| !used.contains(id)))
+            .get_mut(passage.document_id.as_str())
+            .and_then(VecDeque::pop_front)
+            .map(u64::from)
             .unwrap_or_else(|| {
-                while used.contains(&next)
-                    || owner
-                        .get(&next)
-                        .is_some_and(|id| id != &passage.document_id)
-                {
-                    next += 1;
-                }
-                let n = next;
                 next += 1;
-                owner.insert(n, passage.document_id.clone());
-                by_doc
-                    .entry(passage.document_id.clone())
-                    .or_default()
-                    .push(n);
-                n
+                next
             });
-        used.insert(n);
         passage.sid = format!("S{n}");
     }
 }

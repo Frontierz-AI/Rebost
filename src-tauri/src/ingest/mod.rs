@@ -7,8 +7,8 @@
 //! ```
 //!
 //! No chat model involved. Files are processed through an unbounded queue
-//! whose concurrency follows available memory, and each file becomes
-//! searchable on its own the moment it finishes. Audio has its own single
+//! whose concurrency follows available memory. Short batches become ready
+//! when the local search index can see them. Audio has its own single
 //! worker, so documents never wait behind a long recording, and is skipped
 //! while voice is off. A dump of new files
 //! waits in the queue instead of being dropped. Deleting a Shelf or unlinking
@@ -30,7 +30,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tokio::sync::mpsc;
 
-use crate::core::{read_lock, write_lock, Ctx};
+use crate::core::{read_lock, write_lock, Ctx, IngestWork};
 use crate::ids;
 use crate::shelf::{rel_is_skipped, scan_new_files};
 use crate::types::{DocStatus, DocumentMeta, SourceType};
@@ -54,6 +54,47 @@ pub struct ProcessJob {
     /// Queue generation at enqueue. `0` means unstamped (tests that call
     /// `process_file` directly).
     pub epoch: u64,
+}
+
+impl ProcessJob {
+    fn metadata(&self, id: String) -> DocumentMeta {
+        let file_name = self
+            .abs_path
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_else(|| self.rel_path.clone());
+        let format = self
+            .abs_path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.to_lowercase())
+            .unwrap_or_default();
+        DocumentMeta {
+            id,
+            written_by_rebost: false,
+            shelf_id: self.shelf_id.clone(),
+            source_id: self.source_id.clone(),
+            source_type: self.source_type,
+            path: self.abs_path.to_string_lossy().to_string(),
+            rel_path: self.rel_path.clone(),
+            file_name,
+            format,
+            size_bytes: 0,
+            mtime_ms: 0,
+            hash: String::new(),
+            status: DocStatus::Reading,
+            error: None,
+            passage_count: 0,
+            pages: None,
+            pii_total: 0,
+            pii_categories: Default::default(),
+            ocr: false,
+            extraction: extract::EXTRACTION,
+            updated_at: crate::timestamps::now_string(),
+            source_label: self.source_label.clone(),
+            former_ids: Vec::new(),
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -118,15 +159,18 @@ impl Ingestor {
     pub fn start(ctx: Arc<Ctx>) -> Self {
         let (tx, rx) = mpsc::unbounded_channel::<Job>();
         let rx = Arc::new(tokio::sync::Mutex::new(rx));
+        let (ready, pending) = mpsc::channel(BATCH_SIZE);
+        tokio::spawn(publish_batches(ctx.clone(), pending));
         let workers = Ctx::ingest_concurrency();
         log::info!("ingestion workers: {workers}");
         for _ in 0..workers {
-            tokio::spawn(run_jobs(ctx.clone(), rx.clone()));
+            tokio::spawn(run_jobs(ctx.clone(), rx.clone(), ready.clone()));
         }
         let (audio_tx, audio_rx) = mpsc::unbounded_channel::<Job>();
         tokio::spawn(run_jobs(
             ctx.clone(),
             Arc::new(tokio::sync::Mutex::new(audio_rx)),
+            ready,
         ));
         Self { ctx, tx, audio_tx }
     }
@@ -206,10 +250,9 @@ impl Ingestor {
         let already: HashSet<PathBuf> = {
             let library = read_lock(&self.ctx.library);
             library
-                .documents(shelf_id)
-                .into_iter()
+                .document_refs(shelf_id)
                 .filter(|d| d.source_id == source_id)
-                .map(|d| PathBuf::from(d.path))
+                .map(|d| PathBuf::from(&d.path))
                 .collect()
         };
         let max_new = remaining_file_slots(&self.ctx, shelf_id);
@@ -220,10 +263,12 @@ impl Ingestor {
             };
         }
         let scan_root_buf = scan_root.to_path_buf();
-        let outcome =
-            tokio::task::spawn_blocking(move || scan_new_files(&scan_root_buf, max_new, &already))
-                .await
-                .unwrap_or_default();
+        let include_audio = read_lock(&self.ctx.settings).voice_ready();
+        let outcome = tokio::task::spawn_blocking(move || {
+            scan_new_files(&scan_root_buf, max_new, &already, include_audio)
+        })
+        .await
+        .unwrap_or_default();
         let mut jobs = Vec::new();
         for file in &outcome.files {
             let rel = file
@@ -371,20 +416,129 @@ impl Ingestor {
     }
 }
 
-async fn run_jobs(ctx: Arc<Ctx>, rx: Arc<tokio::sync::Mutex<mpsc::UnboundedReceiver<Job>>>) {
+const BATCH_SIZE: usize = 32;
+const BATCH_DELAY: std::time::Duration = std::time::Duration::from_millis(80);
+
+struct Prepared {
+    meta: DocumentMeta,
+    epoch: u64,
+    // Keep chat waiting until the reader sees the new index.
+    _work: IngestWork,
+}
+
+async fn publish_batches(ctx: Arc<Ctx>, mut rx: mpsc::Receiver<Prepared>) {
+    // After an idle period the first result is immediately searchable.
+    let mut until = tokio::time::Instant::now();
+    while let Some(first) = rx.recv().await {
+        let mut batch = vec![first];
+        while batch.len() < BATCH_SIZE {
+            if let Ok(next) = rx.try_recv() {
+                batch.push(next);
+            } else if tokio::time::Instant::now() < until
+                && ctx.ingest_queue.waiting(&batch[0].meta.shelf_id) > 0
+            {
+                let Ok(Some(next)) = tokio::time::timeout_at(until, rx.recv()).await else {
+                    break;
+                };
+                batch.push(next);
+            } else {
+                break;
+            }
+        }
+        if let Err(error) = publish(ctx.clone(), batch).await {
+            log::error!("committing document batch: {error:#}");
+        }
+        until = tokio::time::Instant::now() + BATCH_DELAY;
+    }
+}
+
+async fn publish(ctx: Arc<Ctx>, mut batch: Vec<Prepared>) -> Result<()> {
+    tokio::task::spawn_blocking(move || {
+        let commit = if batch
+            .iter()
+            .any(|entry| entry.meta.status == DocStatus::Ready)
+        {
+            ctx.search.commit()
+        } else {
+            Ok(())
+        };
+        let mut library = write_lock(&ctx.library);
+        let mut shelves = HashSet::new();
+        batch.retain_mut(|entry| {
+            let doc = &mut entry.meta;
+            if ctx
+                .ingest_queue
+                .is_stale(&doc.shelf_id, &doc.source_id, entry.epoch)
+                || !library.source_is_live(&doc.shelf_id, &doc.source_id)
+                || !library
+                    .document(&doc.shelf_id, &doc.id)
+                    .is_some_and(|current| {
+                        current.status == DocStatus::Reading && current.hash == doc.hash
+                    })
+            {
+                return false;
+            }
+            if let Err(error) = &commit {
+                if doc.status == DocStatus::Ready {
+                    doc.status = DocStatus::Error;
+                    doc.error = Some(friendly_error(error));
+                }
+            }
+            library.upsert_document(doc.clone());
+            shelves.insert(doc.shelf_id.clone());
+            true
+        });
+        for shelf in &shelves {
+            persist_docs(&ctx, &library, shelf);
+        }
+        for item in &batch {
+            emit_file_event(&ctx, &item.meta);
+        }
+        drop(library);
+        drop(batch);
+        for shelf in shelves {
+            emit_shelf_stats(&ctx, &shelf);
+        }
+        commit
+    })
+    .await?
+}
+
+async fn run_jobs(
+    ctx: Arc<Ctx>,
+    rx: Arc<tokio::sync::Mutex<mpsc::UnboundedReceiver<Job>>>,
+    ready: mpsc::Sender<Prepared>,
+) {
     loop {
         let job = { rx.lock().await.recv().await };
         let Some(job) = job else { break };
         match job {
             Job::Process(job) => {
-                let _work = ctx.ingest_queue.begin_work(&job.shelf_id, &job.abs_path);
-                ctx.ingest_queue
+                let work = ctx.ingest_queue.begin_work(&job.shelf_id, &job.abs_path);
+                let counted = ctx
+                    .ingest_queue
                     .start(&job.shelf_id, &job.abs_path, job.epoch);
-                if !job_still_wanted(&ctx, &job) {
-                    continue;
+                if job_still_wanted(&ctx, &job) {
+                    match prepare_file(&ctx, &job, work).await {
+                        Ok(Some(item)) => {
+                            if ready.send(item).await.is_err() {
+                                break;
+                            }
+                            continue;
+                        }
+                        Ok(None) => {}
+                        Err(error) => {
+                            log::error!("pipeline error for {}: {error:#}", job.abs_path.display())
+                        }
+                    }
                 }
-                if let Err(error) = process_file(&ctx, &job).await {
-                    log::error!("pipeline error for {}: {error:#}", job.abs_path.display());
+                // A missing or skipped file never reaches the batch publisher.
+                if counted
+                    && ctx
+                        .ingest_queue
+                        .take_stats_emit(ctx.ingest_queue.waiting(&job.shelf_id) == 0)
+                {
+                    emit_shelf_stats(&ctx, &job.shelf_id);
                 }
             }
             Job::RemoveDocument { shelf_id, doc_id } => {
@@ -473,8 +627,6 @@ fn room_for_new(ctx: &Ctx, shelf_id: &str) -> bool {
     remaining_file_slots(ctx, shelf_id) > 0
 }
 
-/// Turn an internal failure into product language (action-oriented, no
-/// stack traces).
 /// Native text, local OCR when the file has none, or a transcript of audio.
 async fn read_file(ctx: &Arc<Ctx>, job: &ProcessJob, doc_id: &str) -> Result<extract::Extraction> {
     if !crate::voice::is_audio_file(&job.abs_path) {
@@ -516,32 +668,23 @@ async fn read_file(ctx: &Arc<Ctx>, job: &ProcessJob, doc_id: &str) -> Result<ext
 }
 
 fn friendly_error(error: &anyhow::Error) -> String {
-    if error
-        .downcast_ref::<crate::voice::audio::UnsupportedAudio>()
-        .is_some()
-    {
-        return "This audio format isn't supported. Use MP3, M4A, WAV, FLAC or OGG.".to_string();
-    }
-    if let Some(xberg_error) = error.downcast_ref::<xberg::XbergError>() {
-        return match xberg_error {
-            xberg::XbergError::UnsupportedFormat(_) => {
-                "This file type isn't supported.".to_string()
-            }
-            xberg::XbergError::Ocr { .. } => {
-                "Couldn't read this file. Try opening it to check it's OK, then try again."
-                    .to_string()
-            }
-            xberg::XbergError::Timeout { .. } => "Reading took too long. Try again.".to_string(),
-            xberg::XbergError::Io(_) => "Couldn't open this file. Try again.".to_string(),
-            _ => "Couldn't read this file. Try again.".to_string(),
-        };
-    }
-    let text = error.to_string();
-    if text.contains("couldn't read any text") {
-        "Rebost couldn't read any text in this file.".to_string()
+    use xberg::XbergError;
+    let key = if error.is::<crate::voice::audio::UnsupportedAudio>() {
+        "voice.unsupportedAudio"
     } else {
-        "Couldn't read this file. Try again.".to_string()
-    }
+        match error.downcast_ref::<XbergError>() {
+            Some(XbergError::UnsupportedFormat(_)) => "errors.unsupportedType",
+            Some(XbergError::Timeout { .. }) => "documents.timedOut",
+            _ if crate::errors::code(&error.to_string()) == "errors.noText" => "errors.noText",
+            _ => "documents.readFailed",
+        }
+    };
+    key.into()
+}
+
+pub(crate) fn unchanged_file(doc: &DocumentMeta) -> bool {
+    file_fingerprint(Path::new(&doc.path))
+        .is_ok_and(|f| f.size == doc.size_bytes && f.mtime_ms == doc.mtime_ms && f.mtime_ms > 0)
 }
 
 struct FileFingerprint {
@@ -664,7 +807,7 @@ pub(crate) fn fail_idle_reading(ctx: &Ctx, shelf_id: &str) {
     }
     for mut doc in docs {
         doc.status = DocStatus::Error;
-        doc.error = Some(rust_i18n::t!("documents.couldntRead").to_string());
+        doc.error = Some("documents.readFailed".to_string());
         library.upsert_document(doc.clone());
         emit_file_event(ctx, &doc);
     }
@@ -674,50 +817,27 @@ pub(crate) fn fail_idle_reading(ctx: &Ctx, shelf_id: &str) {
 }
 
 pub async fn process_file(ctx: &Arc<Ctx>, job: &ProcessJob) -> Result<()> {
+    let work = ctx.ingest_queue.begin_work(&job.shelf_id, &job.abs_path);
+    if let Some(item) = prepare_file(ctx, job, work).await? {
+        publish(ctx.clone(), vec![item]).await?;
+    }
+    Ok(())
+}
+
+async fn prepare_file(
+    ctx: &Arc<Ctx>,
+    job: &ProcessJob,
+    work: IngestWork,
+) -> Result<Option<Prepared>> {
     let result = process_file_inner(ctx, job).await;
     if let Err(error) = &result {
         if job_still_wanted(ctx, job) {
             let id = ids::document_id(&job.shelf_id, &job.source_id, &job.rel_path);
             let mut library = write_lock(&ctx.library);
             if library.accepts_document(&job.shelf_id, &id) {
-                let mut meta =
-                    library
-                        .document(&job.shelf_id, &id)
-                        .unwrap_or_else(|| DocumentMeta {
-                            id,
-                            written_by_rebost: false,
-                            shelf_id: job.shelf_id.clone(),
-                            source_id: job.source_id.clone(),
-                            source_type: job.source_type,
-                            path: job.abs_path.to_string_lossy().to_string(),
-                            rel_path: job.rel_path.clone(),
-                            file_name: job
-                                .abs_path
-                                .file_name()
-                                .unwrap_or_default()
-                                .to_string_lossy()
-                                .to_string(),
-                            format: job
-                                .abs_path
-                                .extension()
-                                .unwrap_or_default()
-                                .to_string_lossy()
-                                .to_string(),
-                            size_bytes: 0,
-                            mtime_ms: 0,
-                            hash: String::new(),
-                            status: DocStatus::Error,
-                            error: None,
-                            passage_count: 0,
-                            pages: None,
-                            pii_total: 0,
-                            pii_categories: Default::default(),
-                            ocr: false,
-                            extraction: 0,
-                            updated_at: crate::timestamps::now_string(),
-                            source_label: job.source_label.clone(),
-                            former_ids: Vec::new(),
-                        });
+                let mut meta = library
+                    .document(&job.shelf_id, &id)
+                    .unwrap_or_else(|| job.metadata(id));
                 meta.status = DocStatus::Error;
                 meta.error = Some(friendly_error(error));
                 meta.extraction = extract::EXTRACTION;
@@ -729,16 +849,20 @@ pub async fn process_file(ctx: &Arc<Ctx>, job: &ProcessJob) -> Result<()> {
             emit_shelf_stats(ctx, &job.shelf_id);
         }
     }
-    result
+    Ok(result?.map(|meta| Prepared {
+        meta,
+        epoch: job.epoch,
+        _work: work,
+    }))
 }
 
-async fn process_file_inner(ctx: &Arc<Ctx>, job: &ProcessJob) -> Result<()> {
+async fn process_file_inner(ctx: &Arc<Ctx>, job: &ProcessJob) -> Result<Option<DocumentMeta>> {
     if std::fs::symlink_metadata(&job.abs_path)
         .map(|m| m.file_type().is_symlink())
         .unwrap_or(false)
     {
         log::warn!("skipping symlink {}", job.abs_path.display());
-        return Ok(());
+        return Ok(None);
     }
     if !job.abs_path.exists() {
         if linked_source_offline(ctx, &job.shelf_id, &job.source_id) {
@@ -746,7 +870,7 @@ async fn process_file_inner(ctx: &Arc<Ctx>, job: &ProcessJob) -> Result<()> {
                 "skip remove for {} — linked source is offline",
                 job.abs_path.display()
             );
-            return Ok(());
+            return Ok(None);
         }
         let doc = {
             let library = read_lock(&ctx.library);
@@ -755,23 +879,23 @@ async fn process_file_inner(ctx: &Arc<Ctx>, job: &ProcessJob) -> Result<()> {
         if let Some(doc) = doc {
             remove_document(ctx, &job.shelf_id, &doc.id);
         }
-        return Ok(());
+        return Ok(None);
     }
     if crate::shelf::rel_is_skipped(&job.rel_path)
         || !crate::shelf::is_shelf_document(&job.abs_path)
         || (crate::voice::is_audio_file(&job.abs_path) && !read_lock(&ctx.settings).voice_ready())
     {
-        return Ok(());
+        return Ok(None);
     }
     if !job_still_wanted(ctx, job) {
-        return Ok(());
+        return Ok(None);
     }
 
     let doc_id = ids::document_id(&job.shelf_id, &job.source_id, &job.rel_path);
     let existing = {
         let library = read_lock(&ctx.library);
         if !library.accepts_document(&job.shelf_id, &doc_id) {
-            return Ok(());
+            return Ok(None);
         }
         library.document(&job.shelf_id, &doc_id)
     };
@@ -784,9 +908,9 @@ async fn process_file_inner(ctx: &Arc<Ctx>, job: &ProcessJob) -> Result<()> {
     if !reread {
         if let (Some(existing), Some(fp)) = (existing.as_ref(), fp.as_ref()) {
             match unchanged_on_disk(existing, fp) {
-                Some(Unchanged::Error) => return Ok(()),
+                Some(Unchanged::Error) => return Ok(None),
                 Some(Unchanged::Ready) if try_skip_ready(ctx, existing).await? => {
-                    return Ok(());
+                    return Ok(None);
                 }
                 Some(Unchanged::Ready) | None => {}
             }
@@ -797,13 +921,13 @@ async fn process_file_inner(ctx: &Arc<Ctx>, job: &ProcessJob) -> Result<()> {
         let path = job.abs_path.clone();
         match tokio::task::spawn_blocking(move || ids::content_hash_file_stable(&path)).await? {
             Ok(Some(hash)) => hash,
-            Ok(None) => return Ok(()),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Ok(None) => return Ok(None),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(error.into()),
         }
     };
     if !job_still_wanted(ctx, job) {
-        return Ok(());
+        return Ok(None);
     }
     let fp = file_fingerprint(&job.abs_path).ok().or(fp);
 
@@ -816,14 +940,14 @@ async fn process_file_inner(ctx: &Arc<Ctx>, job: &ProcessJob) -> Result<()> {
                             persist_fingerprint(ctx, existing, fp);
                         }
                         if try_skip_ready(ctx, existing).await? {
-                            return Ok(());
+                            return Ok(None);
                         }
                     }
                     DocStatus::Error => {
                         if let Some(fp) = fp.as_ref() {
                             persist_fingerprint(ctx, existing, fp);
                         }
-                        return Ok(());
+                        return Ok(None);
                     }
                     DocStatus::Reading => {}
                 }
@@ -831,123 +955,81 @@ async fn process_file_inner(ctx: &Arc<Ctx>, job: &ProcessJob) -> Result<()> {
         }
     }
 
-    let file_name = job
-        .abs_path
-        .file_name()
-        .map(|n| n.to_string_lossy().to_string())
-        .unwrap_or_else(|| job.rel_path.clone());
-    let format = job
-        .abs_path
-        .extension()
-        .and_then(|e| e.to_str())
-        .map(|e| e.to_lowercase())
-        .unwrap_or_default();
     let size_bytes = fp.as_ref().map(|f| f.size).unwrap_or_else(|| {
         std::fs::metadata(&job.abs_path)
             .map(|m| m.len())
             .unwrap_or(0)
     });
     let mtime_ms = fp.as_ref().map(|f| f.mtime_ms).unwrap_or(0);
-    let now = crate::timestamps::now_string();
-
-    let mut meta = DocumentMeta {
-        id: doc_id.clone(),
-        // A file Rebost saved from Chat stays marked across re-reads.
-        written_by_rebost: existing.as_ref().is_some_and(|e| e.written_by_rebost),
-        shelf_id: job.shelf_id.clone(),
-        source_id: job.source_id.clone(),
-        source_type: job.source_type,
-        path: job.abs_path.to_string_lossy().to_string(),
-        rel_path: job.rel_path.clone(),
-        file_name,
-        format,
-        size_bytes,
-        mtime_ms,
-        hash: hash.clone(),
-        status: DocStatus::Reading,
-        error: None,
-        passage_count: 0,
-        pages: None,
-        pii_total: 0,
-        pii_categories: Default::default(),
-        ocr: false,
-        extraction: extract::EXTRACTION,
-        updated_at: now,
-        source_label: job.source_label.clone(),
-        former_ids: Vec::new(),
-    };
+    let mut meta = job.metadata(doc_id.clone());
+    meta.size_bytes = size_bytes;
+    meta.mtime_ms = mtime_ms;
+    meta.hash = hash;
+    if let Some(previous) = existing {
+        meta.written_by_rebost = previous.written_by_rebost;
+        meta.former_ids = previous.former_ids;
+    }
 
     {
         if ctx
             .ingest_queue
             .is_stale(&job.shelf_id, &job.source_id, job.epoch)
         {
-            return Ok(());
+            return Ok(None);
         }
         let mut library = write_lock(&ctx.library);
         if !library.source_is_live(&job.shelf_id, &job.source_id)
             || !library.accepts_document(&job.shelf_id, &doc_id)
         {
-            return Ok(());
+            return Ok(None);
         }
         library.upsert_document(meta.clone());
-        persist_docs(ctx, &library, &job.shelf_id);
     }
     emit_file_event(ctx, &meta);
-    emit_shelf_stats(ctx, &job.shelf_id);
+    if ctx
+        .ingest_queue
+        .take_stats_emit(ctx.ingest_queue.waiting(&job.shelf_id) == 0)
+    {
+        emit_shelf_stats(ctx, &job.shelf_id);
+    }
 
     let extraction = match read_file(ctx, job, &doc_id).await {
         Ok(extraction) => extraction,
         Err(error) => {
-            if !job_still_wanted(ctx, job) {
-                return Ok(());
+            // Leave an interrupted recording eligible for the next startup scan.
+            if ctx.voice.is_shutting_down() || !job_still_wanted(ctx, job) {
+                return Ok(None);
             }
             meta.status = DocStatus::Error;
             meta.error = Some(friendly_error(&error));
             meta.updated_at = crate::timestamps::now_string();
-            {
-                if ctx
-                    .ingest_queue
-                    .is_stale(&job.shelf_id, &job.source_id, job.epoch)
-                {
-                    return Ok(());
-                }
-                let mut library = write_lock(&ctx.library);
-                if !library.source_is_live(&job.shelf_id, &job.source_id) {
-                    return Ok(());
-                }
-                library.upsert_document(meta.clone());
-                persist_docs(ctx, &library, &job.shelf_id);
-            }
-            emit_file_event(ctx, &meta);
-            emit_shelf_stats(ctx, &job.shelf_id);
             log::warn!(
                 "extraction failed for {}: {error:#}",
                 job.abs_path.display()
             );
-            return Ok(());
+            return Ok(Some(meta));
         }
     };
 
     if !job_still_wanted(ctx, job) {
         abort_derived(ctx, &job.shelf_id, &doc_id);
-        return Ok(());
+        return Ok(None);
     }
 
     // Counts only. The card keeps placeholders, never the matched values.
     let (privacy, summary, keywords) = {
-        let content = extraction.content.clone();
-        let summary = extraction.summary.clone();
-        let keywords = extraction.keywords.clone();
+        let content = &extraction.content;
+        let summary = &extraction.summary;
+        let keywords = &extraction.keywords;
         let pii = &ctx.pii;
         // pii scan is CPU-bound regex work — keep it off the async threads.
         tokio::task::block_in_place(|| {
             (
-                pii.summarize(&content),
-                pii.redact(&summary),
+                pii.summarize(content),
+                pii.redact(summary),
                 keywords
-                    .into_iter()
-                    .map(|word| pii.redact(&word))
+                    .iter()
+                    .map(|word| pii.redact(word))
                     .collect::<Vec<_>>(),
             )
         })
@@ -958,7 +1040,7 @@ async fn process_file_inner(ctx: &Arc<Ctx>, job: &ProcessJob) -> Result<()> {
         doc_id: &doc_id,
         source_type: job.source_type,
         path: &meta.path,
-        hash: &hash,
+        hash: &meta.hash,
         title: &extraction.title,
         format: &meta.format,
         language: extraction.language_tag.as_deref(),
@@ -978,7 +1060,7 @@ async fn process_file_inner(ctx: &Arc<Ctx>, job: &ProcessJob) -> Result<()> {
 
     if !job_still_wanted(ctx, job) {
         abort_derived(ctx, &job.shelf_id, &doc_id);
-        return Ok(());
+        return Ok(None);
     }
 
     // Index passages for retrieval.
@@ -987,13 +1069,11 @@ async fn process_file_inner(ctx: &Arc<Ctx>, job: &ProcessJob) -> Result<()> {
     {
         let ctx2 = ctx.clone();
         let meta2 = meta.clone();
-        let summary = summary.clone();
-        let keywords = keywords.clone();
         let title = extraction.title.clone();
         let language = extraction.language;
         let quality = card::quality_label(extraction.ocr_used, extraction.partial);
         tokio::task::spawn_blocking(move || {
-            ctx2.search.index_document(
+            ctx2.search.index_document_deferred(
                 &meta2, &summary, &keywords, &passages, language, quality, &title,
             )
         })
@@ -1002,37 +1082,17 @@ async fn process_file_inner(ctx: &Arc<Ctx>, job: &ProcessJob) -> Result<()> {
 
     if !job_still_wanted(ctx, job) {
         abort_derived(ctx, &job.shelf_id, &doc_id);
-        return Ok(());
+        return Ok(None);
     }
 
-    // Mark ready once the index write succeeds.
     meta.status = DocStatus::Ready;
-    meta.error = None;
     meta.passage_count = passage_count;
     meta.pages = extraction.page_count;
     meta.pii_total = privacy.total;
-    meta.pii_categories = privacy.categories.clone();
+    meta.pii_categories = privacy.categories;
     meta.ocr = extraction.ocr_used;
     meta.updated_at = crate::timestamps::now_string();
-    {
-        if ctx
-            .ingest_queue
-            .is_stale(&job.shelf_id, &job.source_id, job.epoch)
-        {
-            abort_derived(ctx, &job.shelf_id, &doc_id);
-            return Ok(());
-        }
-        let mut library = write_lock(&ctx.library);
-        if !library.source_is_live(&job.shelf_id, &job.source_id) {
-            abort_derived(ctx, &job.shelf_id, &doc_id);
-            return Ok(());
-        }
-        library.upsert_document(meta.clone());
-        persist_docs(ctx, &library, &job.shelf_id);
-    }
-    emit_file_event(ctx, &meta);
-    emit_shelf_stats(ctx, &job.shelf_id);
-    Ok(())
+    Ok(Some(meta))
 }
 
 /// Remove one document's derived data (card, extracted text, index records,
@@ -1188,6 +1248,116 @@ mod tests {
             rx,
             shelf,
         )
+    }
+
+    fn imported(ctx: &Ctx, shelf: &crate::shelf::Shelf, rel: &str) -> ProcessJob {
+        ProcessJob {
+            shelf_id: shelf.id.clone(),
+            source_id: crate::shelf::Shelf::IMPORTED_SOURCE.into(),
+            source_type: SourceType::Imported,
+            source_label: "Imported".into(),
+            abs_path: shelf.managed_path.join(rel),
+            rel_path: rel.into(),
+            force: false,
+            epoch: ctx.ingest_queue.stamp(),
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn interrupted_audio_is_not_persisted_as_a_failed_file() {
+        let (_dir, ingestor, _rx, shelf) = test_ingestor();
+        let ctx = &ingestor.ctx;
+        let job = imported(ctx, &shelf, "meeting.mp3");
+        std::fs::write(&job.abs_path, b"incomplete").unwrap();
+        {
+            let mut settings = write_lock(&ctx.settings);
+            settings.voice_model = Some("voice.bin".into());
+            settings.voice_enabled = true;
+        }
+        ctx.voice.shutdown();
+        process_file(ctx, &job).await.unwrap();
+        assert_eq!(read_lock(&ctx.library).stats(&shelf.id).reading, 1);
+        let loaded = crate::shelf::Library::load(&ctx.paths).unwrap();
+        assert_eq!(loaded.stats(&shelf.id).errors, 0);
+    }
+
+    async fn staged(ctx: &Arc<Ctx>, shelf: &crate::shelf::Shelf, rel: &str) -> Prepared {
+        let job = imported(ctx, shelf, rel);
+        std::fs::write(&job.abs_path, "The renewal period is thirty days.").unwrap();
+        let work = ctx.ingest_queue.begin_work(&job.shelf_id, &job.abs_path);
+        prepare_file(ctx, &job, work).await.unwrap().unwrap()
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn batch_is_searchable_before_it_becomes_ready_and_survives_reload() {
+        let (_dir, ingestor, _rx, shelf) = test_ingestor();
+        let ctx = &ingestor.ctx;
+        let mut batch = Vec::new();
+        for n in 0..5 {
+            batch.push(staged(ctx, &shelf, &format!("note-{n}.md")).await);
+        }
+        assert!(ctx.ingest_queue.pending(&shelf.id));
+        assert_eq!(read_lock(&ctx.library).stats(&shelf.id).reading, 5);
+        assert!(batch
+            .iter()
+            .all(|item| !ctx.search.has_document(&item.meta.id)));
+        publish(ctx.clone(), batch).await.unwrap();
+        assert!(!ctx.ingest_queue.pending(&shelf.id));
+        let loaded = crate::shelf::Library::load(&ctx.paths).unwrap();
+        assert_eq!(loaded.stats(&shelf.id).searchable, 5);
+        assert!(loaded
+            .document_refs(&shelf.id)
+            .all(|doc| ctx.search.has_document(&doc.id)));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn pending_batch_cannot_resurrect_a_removed_shelf() {
+        let (_dir, ingestor, _rx, shelf) = test_ingestor();
+        let ctx = &ingestor.ctx;
+        let doc = staged(ctx, &shelf, "note.md").await;
+        let id = doc.meta.id.clone();
+        ctx.ingest_queue.cancel_shelf(&shelf.id);
+        write_lock(&ctx.library)
+            .remove_shelf(&ctx.paths, &shelf.id)
+            .unwrap();
+        ctx.search.remove_shelf(&shelf.id).unwrap();
+        publish(ctx.clone(), vec![doc]).await.unwrap();
+        assert!(!ctx.search.has_document(&id));
+        assert!(!ctx.ingest_queue.pending(&shelf.id));
+        assert!(!ctx.paths.documents_registry(&shelf.id).exists());
+        assert_eq!(read_lock(&ctx.library).document_count(&shelf.id), 0);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn startup_picks_up_an_interrupted_batch_and_drains_a_burst() {
+        let (_dir, ingestor, _rx, shelf) = test_ingestor();
+        let ctx = &ingestor.ctx;
+        drop(staged(ctx, &shelf, "lost.md").await);
+        for n in 0..BATCH_SIZE + 1 {
+            std::fs::write(
+                shelf.managed_path.join(format!("note-{n}.md")),
+                "Trial renewal period",
+            )
+            .unwrap();
+        }
+        let paths = ctx.paths.clone();
+        drop(ingestor);
+        let reopened =
+            Ctx::new(paths, Arc::new(crate::core::NoopEvents), Default::default()).unwrap();
+        let queue = Ingestor::start(reopened.clone());
+        queue.sync_all(false).await;
+        tokio::time::timeout(std::time::Duration::from_secs(30), async {
+            while reopened.ingest_queue.pending(&shelf.id) {
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .unwrap();
+        let loaded = crate::shelf::Library::load(&reopened.paths).unwrap();
+        assert_eq!(loaded.stats(&shelf.id).searchable as usize, BATCH_SIZE + 2);
+        assert!(loaded
+            .document_refs(&shelf.id)
+            .all(|doc| reopened.search.has_document(&doc.id)));
     }
 
     /// Registry entries for files that are already on the Shelf.

@@ -312,7 +312,7 @@
               >
                 <span class="min-w-0 flex-1">
                   <span class="block truncate text-[12.5px] font-medium text-ink">
-                    {thread.title}
+                    {thread.title || t("chat.newConversation")}
                   </span>
                   {#if thread.shelfId}
                     {@const subtitle = threadShelfSubtitle(thread, shelves)}

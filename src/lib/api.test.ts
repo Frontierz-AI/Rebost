@@ -37,71 +37,39 @@ describe("catalogHostLabel", () => {
   });
 });
 
-describe("userFacingError", () => {
-  it("maps install and start failures without naming the machinery", () => {
-    expect(userFacingError("no AI model installed yet")).toBe(
-      "Rebost needs an AI before it can answer.",
-    );
-    expect(userFacingError("model file must be .gguf")).toBe(
-      "That AI isn't available. Try another.",
-    );
-    expect(userFacingError("SHA-256 mismatch: got abcd, expected efgh")).toBe(
-      "The download couldn't be verified. Try again.",
-    );
-    expect(userFacingError("llama-server exited early (1)")).toBe(
-      "Rebost isn't ready yet. Try again in a moment.",
-    );
-    expect(userFacingError("engine archive did not contain llama-server")).toBe(
-      "Rebost isn't ready yet. Try again in a moment.",
-    );
-    expect(userFacingError("generation stalled")).toBe(
-      "Rebost couldn't finish that answer. Try again.",
-    );
-    expect(userFacingError("empty generation")).toBe(
-      "Rebost couldn't finish that answer. Try again.",
-    );
-    expect(userFacingError("warmup-failed")).toBe(
-      "That AI didn't start. Try again, or pick a smaller one.",
-    );
-  });
-
-  it("tells a failed image start apart from an AI without images", () => {
-    expect(userFacingError("image-start-failed")).toBe(
-      "This AI's image reading didn't start on this computer, so Rebost removed it. Chat still works with text.",
-    );
-    expect(userFacingError("image-unavailable")).toBe(
-      "Image input is unavailable with this AI on this computer. Choose another AI to attach images.",
-    );
-  });
-
-  it("keeps quiet product copy and hides leftover pins", () => {
-    expect(userFacingError("A Shelf needs a name.")).toBe("A Shelf needs a name.");
-    expect(userFacingError("thread 'main' panicked at src/engine/ready.rs:120")).toBe(
-      "Something went wrong. Try again.",
-    );
-  });
-});
-
-describe("downloadErrorMessage", () => {
-  it("stays quiet when the user cancelled", () => {
+describe("public errors", () => {
+  it("uses the same translated cause for a failed command or download", async () => {
     expect(downloadErrorMessage("cancelled")).toBeNull();
-  });
-
-  it("keeps the previous AI when the new one does not start", () => {
-    expect(downloadErrorMessage("switch-failed")).toContain("previous");
-  });
-
-  it("asks to retry or pick a smaller AI when the first one does not start", () => {
-    expect(downloadErrorMessage("warmup-failed")).toContain("smaller");
-  });
-
-  it("names an incompatible AI without the file format", () => {
-    expect(downloadErrorMessage("incompatible-format")).toBe(
-      "This AI uses a format Rebost can't run. Pick another.",
+    expect(downloadErrorMessage("errors.switchFailed")).toContain("previous");
+    expect(userFacingError("errors.warmupFailed")).toContain("smaller");
+    expect(userFacingError("errors.warmupFailed")).toBe(
+      downloadErrorMessage("errors.warmupFailed"),
     );
-    expect(userFacingError("incompatible-format")).toBe(
-      "This AI uses a format Rebost can't run. Pick another.",
-    );
+    expect(userFacingError("errors.shelfExists:Notes: 2026")).toContain("Notes: 2026");
+    try {
+      await applyLocale("es");
+      expect(userFacingError("errors.warmupFailed")).toBe(
+        downloadErrorMessage("errors.warmupFailed"),
+      );
+      expect(userFacingError("errors.warmupFailed")).not.toContain("smaller");
+    } finally {
+      await applyLocale("en");
+    }
+  });
+
+  it("distinguishes absence of image input from a failed start", () => {
+    expect(userFacingError("images.startFailed")).toContain("Chat still works");
+    expect(userFacingError("images.unavailable")).toContain("Choose another AI");
+  });
+
+  it("keeps paths, technical details and unknown codes out of toasts", () => {
+    for (const raw of [
+      "Read /tmp/private.txt.",
+      "panic src/engine/ready.rs:120",
+      "errors.unknown",
+    ]) {
+      expect(userFacingError(raw)).toBe("Something went wrong. Try again.");
+    }
   });
 });
 
@@ -112,15 +80,15 @@ describe("Privacy Lens labels", () => {
     expect(piiEmptyHint()).toContain("it recognizes");
   });
 
-  it("identifies the country of Social Security numbers", () => {
+  it("identifies the country of Social Security numbers", async () => {
     expect(piiLabel("ssn", 1)).toBe("US Social Security number");
     expect(piiLabel("ssn", 2)).toBe("US Social Security numbers");
-    applyLocale("nl");
+    await applyLocale("nl");
     expect(piiLabel("ssn", 1)).toBe("Amerikaans socialezekerheidsnummer");
   });
 
-  it("uses Czech count forms for one, two to four, and other totals", () => {
-    applyLocale("cs");
+  it("uses Czech count forms for one, two to four, and other totals", async () => {
+    await applyLocale("cs");
     expect(piiLabel("email", 1)).toBe("e-mailová adresa");
     for (const count of [2, 3, 4]) {
       expect(piiLabel("email", count)).toBe("e-mailové adresy");
@@ -132,24 +100,13 @@ describe("Privacy Lens labels", () => {
     expect(piiLabel("phone", 5)).toBe("telefonních čísel");
   });
 
-  it("keeps Finnish count forms and Japanese invariant labels", () => {
-    applyLocale("fi");
+  it("keeps Finnish count forms and Japanese invariant labels", async () => {
+    await applyLocale("fi");
     expect(piiLabel("name", 1)).toBe("nimi");
     expect(piiLabel("name", 2)).toBe("nimeä");
-    applyLocale("ja");
+    await applyLocale("ja");
     expect(piiLabel("name", 1)).toBe("氏名");
     expect(piiLabel("name", 5)).toBe("氏名");
     expect(piiLabel("unknown_category", 5)).toBe("unknown_category");
-  });
-});
-
-describe("formatCount", () => {
-  it("compacts Hugging Face download totals", () => {
-    expect(formatCount(0)).toBe("0");
-    expect(formatCount(999)).toBe("999");
-    expect(formatCount(1200)).toBe("1.2k");
-    expect(formatCount(12_000)).toBe("12k");
-    expect(formatCount(1_200_000)).toBe("1.2M");
-    expect(formatCount(12_000_000)).toBe("12M");
   });
 });

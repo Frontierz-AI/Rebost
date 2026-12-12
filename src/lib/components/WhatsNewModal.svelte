@@ -9,7 +9,7 @@
 
   let { line, onClose }: { line: string; onClose: () => void } = $props();
 
-  const items = $derived(whatsNewItems(i18n.locale, line));
+  const items = $derived(whatsNewItems(line));
   const published = $derived.by(() => {
     const day = publishedOn(line);
     // No time zone, so the day is read in this computer's.

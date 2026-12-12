@@ -33,54 +33,93 @@ enum ResolveError {
     },
 }
 
-pub(crate) fn catalog(ctx: &crate::core::Ctx, shelf_id: &str) -> Vec<ShelfFile> {
-    let library = crate::core::read_lock(&ctx.library);
-    let docs: Vec<_> = library
-        .documents(shelf_id)
-        .into_iter()
-        .filter(|d| d.status == DocStatus::Ready)
-        .collect();
-    let mut files: Vec<_> = docs
-        .into_iter()
-        .map(|doc| ShelfFile {
-            id: doc.id,
-            shelf_id: shelf_id.to_string(),
-            label: doc.file_name.clone(),
-            file_name: doc.file_name,
-            rel_path: doc.rel_path,
-            path: doc.path,
-            pages: doc.pages,
-        })
-        .collect();
+pub(crate) fn catalog(
+    ctx: &crate::core::Ctx,
+    ids: impl IntoIterator<Item = impl AsRef<str>>,
+) -> Vec<ShelfFile> {
+    let mut files = Vec::new();
+    {
+        let library = crate::core::read_lock(&ctx.library);
+        for id in ids {
+            files.extend(
+                library
+                    .document_refs(id.as_ref())
+                    .filter(|d| d.status == DocStatus::Ready)
+                    .map(|doc| ShelfFile {
+                        id: doc.id.clone(),
+                        shelf_id: doc.shelf_id.clone(),
+                        label: String::new(),
+                        file_name: doc.file_name.clone(),
+                        rel_path: doc.rel_path.replace('\\', "/"),
+                        path: doc.path.replace('\\', "/"),
+                        pages: doc.pages,
+                    }),
+            );
+        }
+    }
     disambiguate_labels(&mut files);
     files
 }
 
-pub(crate) fn disambiguate_labels(files: &mut [ShelfFile]) {
-    let mut names = std::collections::HashMap::<String, usize>::new();
-    let mut paths = std::collections::HashMap::<String, usize>::new();
-    for file in files.iter() {
-        *names.entry(fold_ws(&file.file_name)).or_default() += 1;
-        *paths
-            .entry(fold_ws(&file.rel_path.replace('\\', "/")))
-            .or_default() += 1;
+/// Exact paths in an approved move take precedence over a bare file name.
+/// Repeated names and repeated relative paths are ambiguous independently.
+#[derive(Default)]
+pub(super) struct FileNames {
+    names: std::collections::HashMap<String, Option<usize>>,
+    paths: std::collections::HashMap<String, Option<usize>>,
+}
+
+impl FileNames {
+    pub(super) fn insert(&mut self, index: usize, [name, relative, full]: [&str; 3]) {
+        let add = |map: &mut std::collections::HashMap<String, Option<usize>>, alias: &str| {
+            map.entry(fold_ws(&alias.replace('\\', "/")))
+                .and_modify(|candidate| {
+                    if *candidate != Some(index) {
+                        *candidate = None;
+                    }
+                })
+                .or_insert(Some(index));
+        };
+        add(&mut self.names, name);
+        add(&mut self.paths, relative);
+        add(&mut self.paths, full);
+    }
+
+    pub(super) fn unique(&self, alias: &str) -> Option<usize> {
+        let key = fold_ws(&alias.replace('\\', "/"));
+        self.paths
+            .get(&key)
+            .or_else(|| self.names.get(&key))
+            .copied()
+            .flatten()
+    }
+
+    fn label<'a>(&self, file: &'a ShelfFile) -> &'a str {
+        if self.names[&fold_ws(&file.file_name)].is_some() {
+            &file.file_name
+        } else if file.rel_path.contains('/') && self.unique(&file.rel_path).is_some() {
+            &file.rel_path
+        } else {
+            &file.path
+        }
+    }
+}
+
+fn disambiguate_labels(files: &mut [ShelfFile]) {
+    let mut names = FileNames::default();
+    for (i, file) in files.iter().enumerate() {
+        names.insert(i, [&file.file_name, &file.rel_path, &file.path]);
     }
     for file in files {
-        let relative = file.rel_path.replace('\\', "/");
-        file.label = if names[&fold_ws(&file.file_name)] <= 1 {
-            file.file_name.clone()
-        } else if paths[&fold_ws(&relative)] <= 1 {
-            relative
-        } else {
-            file.path.replace('\\', "/")
-        };
+        file.label = names.label(file).to_owned();
     }
 }
 
 pub(crate) fn labels_for_schema(files: &[ShelfFile]) -> Vec<String> {
-    let mut labels: Vec<String> = files.iter().map(|f| f.label.clone()).collect();
-    labels.sort_by_key(|a| a.to_lowercase());
-    labels
+    if files.len() > super::TOOL_ENUM_MAX {
+        return Vec::new();
+    }
+    files.iter().map(|f| f.label.clone()).collect()
 }
 
 pub(crate) fn open_shelf_file(tool: &ToolCtx<'_>, requested: &str) -> ToolOutcome {
@@ -228,8 +267,8 @@ fn resolve_file<'a>(
         .filter(|f| {
             fold_ws(&f.label) == folded
                 || fold_ws(&f.file_name) == folded
-                || fold_ws(&f.rel_path.replace('\\', "/")) == folded
-                || fold_ws(&f.path.replace('\\', "/")) == folded
+                || fold_ws(&f.rel_path) == folded
+                || fold_ws(&f.path) == folded
         })
         .collect();
     if exact.len() == 1 {
@@ -352,6 +391,30 @@ mod tests {
             assert_eq!(resolve_file(&files, &file.label).unwrap().id, file.id);
         }
         assert_eq!(labels_for_schema(&files).len(), 3);
+    }
+
+    #[test]
+    fn schema_lists_at_most_48_files() {
+        let mut files = vec![file("a", "m", "dir/m"); 48];
+        assert_eq!(labels_for_schema(&files).len(), 48);
+        files.push(file("b", "n", "dir/n"));
+        assert!(labels_for_schema(&files).is_empty());
+    }
+
+    #[test]
+    fn ambiguous_basename_at_the_root_needs_a_full_path() {
+        let mut files = [
+            file("a", "Offer.pdf", "Offer.pdf"),
+            file("b", "offer.pdf", "Docs/offer.pdf"),
+            file("c", "one.txt", "Docs/one.txt"),
+        ];
+        disambiguate_labels(&mut files);
+        assert_eq!(files[0].label, "/Offer.pdf");
+        assert_eq!(files[1].label, "Docs/offer.pdf");
+        assert_eq!(files[2].label, "one.txt");
+        for file in &files {
+            assert_eq!(resolve_file(&files, &file.label).unwrap().id, file.id);
+        }
     }
 
     #[test]

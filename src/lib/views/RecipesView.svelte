@@ -21,6 +21,15 @@
   let editingId = $state<string | null>(null);
   let formName = $state("");
   let formPrompt = $state("");
+  let needsShelf = $state(false);
+  let promptInput = $state<HTMLTextAreaElement>();
+
+  function insertFileField() {
+    if (!promptInput) return;
+    promptInput.setRangeText("«@»", promptInput.selectionStart, promptInput.selectionEnd, "end");
+    formPrompt = promptInput.value;
+    promptInput.focus();
+  }
 
   async function refresh() {
     recipes = await api.recipesList();
@@ -38,6 +47,7 @@
     editingId = null;
     formName = "";
     formPrompt = "";
+    needsShelf = false;
     formOpen = true;
   }
 
@@ -46,6 +56,7 @@
     editingId = recipe.id;
     formName = recipe.name;
     formPrompt = recipe.prompt;
+    needsShelf = recipe.needsShelf;
     formOpen = true;
   }
 
@@ -54,6 +65,7 @@
     editingId = null;
     formName = "";
     formPrompt = "";
+    needsShelf = false;
   }
 
   async function remove(recipe: Recipe, event: MouseEvent) {
@@ -75,9 +87,9 @@
   async function save() {
     try {
       if (editingId) {
-        await api.recipeUpdate(editingId, formName, formPrompt);
+        await api.recipeUpdate(editingId, formName, formPrompt, needsShelf);
       } else {
-        await api.recipeCreate(formName, formPrompt);
+        await api.recipeCreate(formName, formPrompt, needsShelf);
       }
       cancelForm();
       await refresh();
@@ -103,6 +115,7 @@
       if (editingId === id) {
         formName = recipe.name;
         formPrompt = recipe.prompt;
+        needsShelf = recipe.needsShelf;
       }
     } catch (error) {
       notifyInvokeError(error);
@@ -156,7 +169,22 @@
         class="input min-h-28 cursor-text resize-y select-text"
         placeholder={t("recipes.promptPlaceholder")}
         maxlength={PROMPT_MAX_CHARS}
+        bind:this={promptInput}
         bind:value={formPrompt}></textarea>
+      <div class="mt-1 flex flex-wrap items-center justify-between gap-2 text-[13px]">
+        <label class="inline-flex items-center gap-2">
+          <input type="checkbox" bind:checked={needsShelf} />
+          {t("recipes.needsShelf")}
+        </label>
+        <button
+          type="button"
+          class="btn-ghost"
+          onclick={insertFileField}
+          disabled={formPrompt.length + 3 > PROMPT_MAX_CHARS}
+        >
+          {t("recipes.insertFile")}
+        </button>
+      </div>
       <div class="mt-2.5 flex flex-wrap justify-end gap-2">
         {#if recipes.some((recipe) => recipe.id === editingId && recipe.builtin)}
           <button type="button" class="btn-ghost mr-auto" onclick={resetDefault}>

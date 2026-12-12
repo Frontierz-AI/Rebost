@@ -1,7 +1,13 @@
 <script lang="ts">
   import { api, formatBytes, type VoiceView } from "$lib/api";
   import { APP_LOCALES, t } from "$lib/i18n.svelte";
-  import { app, invalidateSettingsLoads, notifyInvokeError, turnOnVoice } from "$lib/stores.svelte";
+  import {
+    app,
+    invalidateSettingsLoads,
+    notifyInvokeError,
+    offerVoice,
+    turnOnVoice,
+  } from "$lib/stores.svelte";
   import DownloadProgress from "./DownloadProgress.svelte";
   import SettingsGroup from "./SettingsGroup.svelte";
   import SettingsRow from "./SettingsRow.svelte";
@@ -37,7 +43,7 @@
     // The box shows what is true; the download asks first.
     box.checked = voice.enabled;
     if (on && !voice.installed) {
-      app.voiceOffer = true;
+      void offerVoice();
       return;
     }
     void run(async () => {

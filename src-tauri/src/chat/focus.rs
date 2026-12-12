@@ -197,14 +197,6 @@ pub(crate) fn slice_from_char(text: &str, start: usize) -> &str {
     }
 }
 
-fn slice_chars(text: &str, start: usize, take: usize) -> &str {
-    let from = slice_from_char(text, start);
-    match from.char_indices().nth(take) {
-        Some((i, _)) => &from[..i],
-        None => from,
-    }
-}
-
 pub(crate) fn body_is_file_prefix(extracted: &str, body: &str) -> bool {
     let needle = window_needle(body);
     if needle.is_empty() || extracted.is_empty() {
@@ -429,6 +421,7 @@ pub(super) fn shelf_ready_files(ctx: &Ctx, shelf_id: &str) -> Vec<(String, Strin
 }
 
 fn coverage_windows(text: &str, chunk: usize) -> Vec<String> {
+    let chunk = chunk.max(1);
     let mut windows = Vec::new();
     let mut buf = String::new();
     let flush = |windows: &mut Vec<String>, buf: &mut String| {
@@ -441,17 +434,17 @@ fn coverage_windows(text: &str, chunk: usize) -> Vec<String> {
         if para.is_empty() {
             continue;
         }
-        if para.chars().count() > chunk {
+        if para.char_indices().nth(chunk).is_some() {
             flush(&mut windows, &mut buf);
-            let mut start = 0usize;
-            let n = para.chars().count();
-            while start < n {
-                let piece = slice_chars(para, start, chunk);
-                if piece.is_empty() {
-                    break;
-                }
-                windows.push(piece.to_string());
-                start += piece.chars().count();
+            let mut rest = para;
+            while !rest.is_empty() {
+                let end = rest
+                    .char_indices()
+                    .nth(chunk)
+                    .map_or(rest.len(), |(i, _)| i);
+                let (piece, tail) = rest.split_at(end);
+                windows.push(piece.to_owned());
+                rest = tail;
             }
             continue;
         }
@@ -551,6 +544,14 @@ mod tests {
         assert_eq!(picks.last().copied(), Some(windows.len() - 1));
         assert!(windows[0].contains("ALPHA"));
         assert!(windows[windows.len() - 1].contains("OMEGA"));
+    }
+
+    #[test]
+    fn unicode_coverage_never_drops_or_repeats_a_character() {
+        let text = "à中🍎x".repeat(12_000);
+        let windows = coverage_windows(&text, 127);
+        assert_eq!(windows.concat(), text);
+        assert!(windows.iter().all(|w| w.chars().count() <= 127));
     }
 
     #[test]

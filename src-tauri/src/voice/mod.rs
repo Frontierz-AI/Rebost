@@ -10,7 +10,8 @@ pub mod mic;
 
 use anyhow::{anyhow, Result};
 use std::path::Path;
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
 use whisper_rs::{
     FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters, WhisperState,
@@ -35,7 +36,7 @@ const IDLE: Duration = Duration::from_secs(60);
 /// Files are transcribed this much at a time, which bounds memory and sets
 /// how often progress moves.
 const CHUNK_SECONDS: usize = 5 * 60;
-/// A transcript groups its text under a time mark about once a minute.
+/// Index the transcript in roughly minute-long groups, retaining each cue.
 const MARK_EVERY_MS: u64 = 60_000;
 
 pub fn is_audio_file(path: &Path) -> bool {
@@ -78,6 +79,8 @@ struct Loaded {
 
 #[derive(Default)]
 pub struct Voice {
+    shutting_down: AtomicBool,
+    sessions: RwLock<()>,
     model: Mutex<Option<Loaded>>,
     pub(crate) recording: Mutex<Option<mic::Recording>>,
 }
@@ -118,6 +121,17 @@ impl Voice {
         *crate::core::mutex_lock(&self.model) = None;
     }
 
+    pub(crate) fn is_shutting_down(&self) -> bool {
+        self.shutting_down.load(Ordering::Acquire)
+    }
+
+    /// Release every Whisper state and its model before Metal tears down the device.
+    pub(crate) fn shutdown(&self) {
+        self.shutting_down.store(true, Ordering::Release);
+        let _exclusive = crate::core::write_lock(&self.sessions);
+        self.unload();
+    }
+
     /// Transcribe 16 kHz mono samples. Blocking.
     fn transcribe(
         &self,
@@ -126,12 +140,27 @@ impl Voice {
         language: Option<&str>,
         offset_ms: u64,
     ) -> Result<Transcript> {
+        let _session = crate::core::read_lock(&self.sessions);
+        if self.is_shutting_down() {
+            return Err(anyhow!("voice stopped"));
+        }
         let context = self.context(model)?;
         let mut state = context
             .create_state()
             .map_err(|error| anyhow!("voice state: {error}"))?;
         let language = language.or_else(|| heard_language(&mut state, samples));
         let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
+        unsafe extern "C" fn should_abort(data: *mut std::ffi::c_void) -> bool {
+            // SAFETY: data points to the atomic borrowed for the synchronous call below.
+            unsafe { &*data.cast::<AtomicBool>() }.load(Ordering::Acquire)
+        }
+        // SAFETY: the callback only reads self.shutting_down during state.full().
+        unsafe {
+            params.set_abort_callback_user_data(
+                std::ptr::from_ref(&self.shutting_down).cast_mut().cast(),
+            );
+            params.set_abort_callback(Some(should_abort));
+        }
         params.set_language(Some(language.unwrap_or("auto")));
         params.set_n_threads(threads());
         params.set_suppress_nst(true);
@@ -276,9 +305,14 @@ pub fn clock(ms: u64) -> String {
     }
 }
 
-/// A transcript as a document: a time mark heading about once a minute
-/// with the words spoken from there, so passages and citations carry the
-/// minute they came from.
+/// Time mark at or just before a match inside a transcript.
+pub(crate) fn cue_before(text: &str) -> Option<String> {
+    let line = text.rsplit_once("## ")?.1.lines().next()?;
+    (line.contains(':') && line.bytes().all(|b| b.is_ascii_digit() || b == b':'))
+        .then(|| line.to_owned())
+}
+
+/// Use the same time marks for the readable transcript, search, and playback.
 pub fn transcript_extraction(path: &Path, transcript: &Transcript) -> Extraction {
     let mut blocks: Vec<Block> = Vec::new();
     let mut mark: Option<u64> = None;
@@ -298,7 +332,8 @@ pub fn transcript_extraction(path: &Path, transcript: &Transcript) -> Extraction
                 page_end: None,
             });
         } else if let Some(last) = blocks.last_mut() {
-            last.text.push(' ');
+            last.text
+                .push_str(&format!("\n\n## {}\n\n", clock(segment.start_ms)));
             last.text.push_str(&segment.text);
         }
     }
@@ -312,12 +347,12 @@ pub fn transcript_extraction(path: &Path, transcript: &Transcript) -> Extraction
             .collect::<Vec<_>>()
             .join("\n\n"),
     );
-    let prose = blocks
+    let prose = transcript
+        .segments
         .iter()
-        .filter(|b| b.kind == BlockKind::Paragraph)
-        .map(|b| b.text.as_str())
+        .map(|s| s.text.as_str())
         .collect::<Vec<_>>()
-        .join("\n\n");
+        .join(" ");
     let language = transcript
         .language
         .as_deref()
@@ -340,6 +375,22 @@ pub fn transcript_extraction(path: &Path, transcript: &Transcript) -> Extraction
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn quitting_waits_for_active_sessions_and_blocks_future_model_loads() {
+        let voice = Voice::default();
+        std::thread::scope(|scope| {
+            let session = crate::core::read_lock(&voice.sessions);
+            let stop = scope.spawn(|| voice.shutdown());
+            while !voice.is_shutting_down() {
+                std::thread::yield_now();
+            }
+            assert!(!stop.is_finished());
+            drop(session);
+        });
+        let result = voice.transcribe(Path::new("unused"), &[], None, 0);
+        assert_eq!(result.err().unwrap().to_string(), "voice stopped");
+    }
 
     #[test]
     fn spanish_with_this_much_catalan_is_catalan() {
@@ -384,7 +435,12 @@ mod tests {
         let extraction = transcript_extraction(Path::new("/x/standup-notes.m4a"), &transcript);
         assert_eq!(
             extraction.content,
-            "## 0:00\n\nGood morning. Budget first.\n\n## 1:01\n\nThen hiring.\n\n## 2:10\n\nClose."
+            "## 0:00\n\nGood morning.\n\n## 0:20\n\nBudget first.\n\n## 1:01\n\nThen hiring.\n\n## 2:10\n\nClose."
+        );
+        assert_eq!(
+            cue_before(&extraction.content[..extraction.content.find("Budget").unwrap()])
+                .as_deref(),
+            Some("0:20")
         );
         assert_eq!(extraction.language, Some("en"));
         let passages = crate::ingest::passages::build_passages(&extraction.blocks);

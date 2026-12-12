@@ -37,39 +37,23 @@ export function shelfCapMessage(
   return next ? `${added} ${next}` : added;
 }
 
-export function skippedLongMessage(n: number): string | null {
-  if (n <= 0) return null;
-  if (n === 1) {
-    return "That file wasn't copied; the path is too long. Add the folder instead, or use a shorter name.";
-  }
-  return `${n.toLocaleString("en-US")} files weren't copied; their paths are too long. Add the folder instead, or use a shorter name.`;
-}
-
-/** Toast for an import or Add folder result. Null when nothing needs saying. */
+/** A chat confirms successful attachments. A Shelf already shows the added files. */
 export function importFeedback(
   queued: number,
   atLimit: boolean,
   skippedLong = 0,
   limit = DEFAULT_FILE_LIMIT,
+  chat = false,
 ): string | null {
-  const longMsg = skippedLongMessage(skippedLong);
-  if (atLimit) {
-    const cap = shelfCapMessage(queued, limit);
-    return longMsg ? `${cap} ${longMsg}` : cap;
+  const skipped = skippedLong ? t("imports.pathTooLong", { count: formatCount(skippedLong) }) : "";
+  let message = "";
+  if (atLimit) message = shelfCapMessage(queued, limit, !chat);
+  else if (!queued) return skipped || t("imports.unsupported");
+  else if (chat || skipped) {
+    const scope = chat ? "imports" : "shelves";
+    message = t(scope + (queued === 1 ? ".addedOne" : ".addedMany"), {
+      count: formatCount(queued),
+    });
   }
-  if (queued === 0) {
-    return longMsg ?? "Those files aren't a supported type.";
-  }
-  if (longMsg && queued === 1) return `Added 1 file. ${longMsg}`;
-  if (longMsg) {
-    return `Added ${queued.toLocaleString("en-US")} files. ${longMsg}`;
-  }
-  return null;
-}
-
-/** Files accepted but not yet being read. Empty when none. */
-export function waitingMessage(n: number): string {
-  if (n <= 0) return "";
-  if (n === 1) return "1 file waiting";
-  return `${n.toLocaleString("en-US")} files waiting`;
+  return [message, skipped].filter(Boolean).join(" ") || null;
 }

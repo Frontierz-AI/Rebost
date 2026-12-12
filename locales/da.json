@@ -237,7 +237,6 @@
     "startTitle": "Start en samtale",
     "startBody": "Stil et spørgsmål. Vælg en hylde, når svaret skal komme fra dine filer.",
     "chooseShelfForRecipes": "Vælg en hylde for at se Recipes, der bruger dine filer.",
-    "needsAi": "For at komme i gang med Rebost skal du hente en AI.",
     "messageLabel": "Skriv til Rebost",
     "placeholderReady": "Skriv til Rebost…",
     "placeholderNeedsAi": "Installer en AI først…",
@@ -382,8 +381,6 @@
     "emptyRegion": "Tom hylde",
     "dropToFill": "Slip filer for at føje dem til denne hylde",
     "dropTypes": "PDF'er, Office-dokumenter, regneark, præsentationer, e-mails og websider. Rebost læser dem på denne computer.",
-    "filterByName": "Filtrer efter filnavn",
-    "filterByNamePlaceholder": "Filtrer efter navn",
     "filterBySource": "Filtrer efter kilde",
     "filterByType": "Filtrer efter type",
     "allSources": "Alle kilder",
@@ -434,7 +431,10 @@
     "removeSynced": "Fjern synkroniseret mappe fra denne hylde",
     "removeSyncedHint": "Fjern fra denne hylde (filerne bliver på disken)",
     "moreSynced": "Flere synkroniserede mapper",
-    "showAllRows": "Vis alle rækker til læsning eller tastaturnavigation"
+    "showAllRows": "Vis alle rækker til læsning eller tastaturnavigation",
+    "addedOne": "1 fil tilføjet.",
+    "addedMany": "%{count} filer tilføjet.",
+    "options": "Indstillinger for hylden"
   },
   "documents": {
     "ready": "Klar til brug",
@@ -466,7 +466,11 @@
     "citedPassage": "Passage brugt til dette svar",
     "sourceChanged": "Filen er ændret, siden svaret blev skrevet. Den gemte passage ovenfor stammer fra den version, der blev brugt dengang.",
     "currentContext": "Teksten omkring passagen i den aktuelle fil",
-    "sourceUnverified": "Den gemte passage blev ikke fundet i den aktuelle fil."
+    "sourceUnverified": "Den gemte passage blev ikke fundet i den aktuelle fil.",
+    "ambiguous": "Flere filer matcher citatet. Det gemte uddrag vises ovenfor.",
+    "timedOut": "Læsningen tog for lang tid. Prøv igen.",
+    "readFailed": "Tjek, at filen kan åbnes, og prøv igen.",
+    "quickLook": "Tryk på mellemrum for Vis"
   },
   "recipes": {
     "title": "Opskrifter",
@@ -490,7 +494,9 @@
     "restore": "Gendan manglende standard-Recipes",
     "deleteConfirm": "Slet Recipe »%{name}«?",
     "resetAction": "Nulstil denne Recipe",
-    "resetConfirm": "Gendan det oprindelige navn og den oprindelige tekst for denne Recipe?"
+    "resetConfirm": "Gendan det oprindelige navn og den oprindelige tekst for denne Recipe?",
+    "needsShelf": "Brug en hylde",
+    "insertFile": "Indsæt filfelt"
   },
   "defaults": {
     "recipes": {
@@ -500,15 +506,15 @@
       },
       "one-page-brief": {
         "name": "Resumé på én side",
-        "prompt": "Giv mig et resumé på én side af «dokumentnavn» fra denne hylde: hvad det er, de vigtigste punkter, præcise datoer og beløb, og eventuelle risici eller åbne spørgsmål."
+        "prompt": "Giv mig et resumé på én side af «@ dokumentnavn» fra denne hylde: hvad det er, de vigtigste punkter, præcise datoer og beløb, og eventuelle risici eller åbne spørgsmål."
       },
       "compare-documents": {
         "name": "Sammenlign to dokumenter",
-        "prompt": "Sammenlign «dokument A» og «dokument B» fra denne hylde. Start med en konklusion på to sætninger, list derefter de forskelle, der betyder noget (betaling, datoer, forpligtelser, priser, opsigelse), og slut med, hvad vi bør dobbelttjekke."
+        "prompt": "Sammenlign «@ dokument A» og «@ dokument B» fra denne hylde. Start med en konklusion på to sætninger, list derefter de forskelle, der betyder noget (betaling, datoer, forpligtelser, priser, opsigelse), og slut med, hvad vi bør dobbelttjekke."
       },
       "document-key-terms": {
         "name": "Dokumentets vigtigste vilkår",
-        "prompt": "Opstil de vigtigste vilkår i «dokumentnavn» fra denne hylde i en tabel: vilkår, hvad der står, den præcise dato eller det præcise beløb, og hvor det står."
+        "prompt": "Opstil de vigtigste vilkår i «@ dokumentnavn» fra denne hylde i en tabel: vilkår, hvad der står, den præcise dato eller det præcise beløb, og hvor det står."
       },
       "minutes-actions": {
         "name": "Referat → handlingsliste",
@@ -687,7 +693,8 @@
     "saveEmpty": "Der er ingen tekst at gemme.",
     "saveFailed": "Rebost kunne ikke skrive filen til hyldens mappe.",
     "saveUndoFailed": "Det dokument kan ikke fjernes herfra.",
-    "saveUndoChanged": "Filen blev ændret, efter Rebost gemte den, så den blev bevaret. Fjern den under Hylder i stedet."
+    "saveUndoChanged": "Filen blev ændret, efter Rebost gemte den, så den blev bevaret. Fjern den under Hylder i stedet.",
+    "selectionChanged": "Udvalget er ændret. Åbn filerne igen for at tjekke den nyeste version."
   },
   "pii": {
     "heading": "Personoplysninger",
@@ -773,7 +780,10 @@
     "addedMany": "%{count} filer er føjet til denne samtale.",
     "unsupported": "Disse filtyper understøttes ikke.",
     "capFull": "Denne samtale har allerede %{limit} vedhæftede filer. Fjern nogle for at tilføje flere.",
-    "capRest": "En samtale kan have op til %{limit} vedhæftede filer; resten blev ikke læst."
+    "capRest": "En samtale kan have op til %{limit} vedhæftede filer; resten blev ikke læst.",
+    "pathTooLong": "Nogle stier var for lange til at kopiere (%{count}). Tilføj mappen eller forkort navnene.",
+    "openTitle": "Åbn med Rebost",
+    "destination": "Hvor vil du gemme en kopi?"
   },
   "images": {
     "pasted": "Indsat billede",
@@ -820,6 +830,20 @@
           "lead": "Ryd op på en hylde.",
           "body": "Bed Rebost om at sortere eller omdøbe filerne på en hylde. Hver ændring vises først, og du kan fortryde den."
         }
+      },
+      "v1_5": {
+        "find": {
+          "lead": "Hvor står det?",
+          "body": "Søg på en hylde for at finde de relevante afsnit. Åbn kilden, eller spørg om resultaterne i chatten."
+        },
+        "meeting": {
+          "lead": "Fra optagelse til referat.",
+          "body": "Træk en optagelse ind i chatten. Læs udskriften, lyt til et uddrag, eller bed Rebost om et udkast til referatet."
+        },
+        "open": {
+          "lead": "Åbn med Rebost.",
+          "body": "Vælg Rebost i filens menu Åbn med. Vælg en ny samtale eller en hylde, før filen kopieres."
+        }
       }
     }
   },
@@ -855,5 +879,29 @@
     "unsupportedAudio": "Dette lydformat understøttes ikke. Brug MP3, M4A, WAV, FLAC eller OGG.",
     "failed": "Rebost kunne ikke lave talen om til tekst. Prøv igen.",
     "off": "Tale er slået fra. Slå den til i Indstillinger."
+  },
+  "lookup": {
+    "placeholder": "Søg i navne og indhold",
+    "inFiles": "I filer",
+    "empty": "Ingen resultater i den tekst, der er læst indtil nu.",
+    "ask": "Spørg om disse resultater",
+    "resultsFor": "Resultater for »%{query}«",
+    "remove": "Fjern markering",
+    "prompt": "Hvad siger disse uddrag om »%{query}«?",
+    "askFile": "Spørg om denne fil",
+    "more": "Der er flere resultater. Tilføj et ord, eller brug et filter for at afgrænse søgningen.",
+    "hint": "Skriv eller rediger dit spørgsmål. Rebost bruger dette udvalg til at svare."
+  },
+  "recording": {
+    "title": "Transskriber denne lyd",
+    "privacy": "Rebost gemmer en kopi af filen og transskriberer den på denne computer uden at bruge mikrofonen.",
+    "download": "Tale kræver en enkelt download på %{size}.",
+    "read": "Vis transskription",
+    "minutes": "Lav referat",
+    "listen": "Lyt her",
+    "prompt": "Lav et referat af »%{name}« i kun tre afsnit. Medtag udtrykkelige beslutninger, opgaver med de nævnte ansvarlige og frister samt åbne spørgsmål. Udelad hilsner og afskedsord.",
+    "ready": "Udskriften er klar",
+    "hint": "Tjek anmodningen, og tryk på Send for at få referatet.",
+    "transcribing": "Transskriberer optagelsen…"
   }
 }

@@ -237,7 +237,6 @@
     "startTitle": "Begin een gesprek",
     "startBody": "Stel een vraag. Kies een plank als het antwoord uit je bestanden moet komen.",
     "chooseShelfForRecipes": "Kies een plank om Recipes te zien die je bestanden gebruiken.",
-    "needsAi": "Om Rebost te gebruiken moet je eerst een AI downloaden.",
     "messageLabel": "Bericht aan Rebost",
     "placeholderReady": "Bericht aan Rebost…",
     "placeholderNeedsAi": "Eerst een AI installeren…",
@@ -382,8 +381,6 @@
     "emptyRegion": "Lege plank",
     "dropToFill": "Laat bestanden los om ze aan deze plank toe te voegen",
     "dropTypes": "PDF’s, Office-documenten, spreadsheets, presentaties, e-mails en webpagina’s. Rebost leest ze op deze computer.",
-    "filterByName": "Filteren op bestandsnaam",
-    "filterByNamePlaceholder": "Filteren op naam",
     "filterBySource": "Filteren op bron",
     "filterByType": "Filteren op type",
     "allSources": "Alle bronnen",
@@ -434,7 +431,10 @@
     "removeSynced": "Gesynchroniseerde map van deze plank halen",
     "removeSyncedHint": "Van deze plank halen (bestanden blijven op schijf)",
     "moreSynced": "Meer gesynchroniseerde mappen",
-    "showAllRows": "Alle rijen tonen om te lezen of met het toetsenbord te navigeren"
+    "showAllRows": "Alle rijen tonen om te lezen of met het toetsenbord te navigeren",
+    "addedOne": "1 bestand toegevoegd.",
+    "addedMany": "%{count} bestanden toegevoegd.",
+    "options": "Opties voor de plank"
   },
   "documents": {
     "ready": "Klaar voor gebruik",
@@ -466,7 +466,11 @@
     "citedPassage": "Passage gebruikt voor dit antwoord",
     "sourceChanged": "Dit bestand is gewijzigd sinds het antwoord is geschreven. De opgeslagen passage hierboven komt uit de versie die toen is gebruikt.",
     "currentContext": "Tekst rond de passage in het huidige bestand",
-    "sourceUnverified": "De opgeslagen passage is niet gevonden in het huidige bestand."
+    "sourceUnverified": "De opgeslagen passage is niet gevonden in het huidige bestand.",
+    "ambiguous": "Meerdere bestanden komen overeen met dit citaat. Het opgeslagen fragment staat hierboven.",
+    "timedOut": "Het lezen duurde te lang. Probeer het opnieuw.",
+    "readFailed": "Controleer of je het bestand kunt openen en probeer het opnieuw.",
+    "quickLook": "Druk op de spatiebalk voor Snelle weergave"
   },
   "recipes": {
     "title": "Recepten",
@@ -490,7 +494,9 @@
     "restore": "Ontbrekende standaard-Recipes herstellen",
     "deleteConfirm": "De Recipe “%{name}” verwijderen?",
     "resetAction": "Deze Recipe resetten",
-    "resetConfirm": "De oorspronkelijke naam en tekst van deze Recipe herstellen?"
+    "resetConfirm": "De oorspronkelijke naam en tekst van deze Recipe herstellen?",
+    "needsShelf": "Gebruik een plank",
+    "insertFile": "Bestandsveld invoegen"
   },
   "defaults": {
     "recipes": {
@@ -500,15 +506,15 @@
       },
       "one-page-brief": {
         "name": "Samenvatting van één pagina",
-        "prompt": "Geef me een samenvatting van één pagina van «documentnaam» op deze plank: wat het is, de kernpunten, exacte datums en bedragen, en eventuele risico’s of open vragen."
+        "prompt": "Geef me een samenvatting van één pagina van «@ documentnaam» op deze plank: wat het is, de kernpunten, exacte datums en bedragen, en eventuele risico’s of open vragen."
       },
       "compare-documents": {
         "name": "Twee documenten vergelijken",
-        "prompt": "Vergelijk «document A» en «document B» op deze plank. Begin met een oordeel van twee zinnen, zet daarna de verschillen die ertoe doen op een rij (betaling, datums, verplichtingen, prijzen, beëindiging) en sluit af met wat we nog moeten nakijken."
+        "prompt": "Vergelijk «@ document A» en «@ document B» op deze plank. Begin met een oordeel van twee zinnen, zet daarna de verschillen die ertoe doen op een rij (betaling, datums, verplichtingen, prijzen, beëindiging) en sluit af met wat we nog moeten nakijken."
       },
       "document-key-terms": {
         "name": "Kernpunten uit een document",
-        "prompt": "Zet de kernpunten van «documentnaam» op deze plank in een tabel: punt, wat er staat, de exacte datum of het exacte bedrag, en waar het staat."
+        "prompt": "Zet de kernpunten van «@ documentnaam» op deze plank in een tabel: punt, wat er staat, de exacte datum of het exacte bedrag, en waar het staat."
       },
       "minutes-actions": {
         "name": "Notulen → actielijst",
@@ -687,7 +693,8 @@
     "saveEmpty": "Er is geen tekst om te bewaren.",
     "saveFailed": "Rebost kon het bestand niet in de map van de plank schrijven.",
     "saveUndoFailed": "Dat document kan hier niet worden verwijderd.",
-    "saveUndoChanged": "Het bestand is gewijzigd nadat Rebost het bewaarde, dus het is behouden. Verwijder het bij Planken."
+    "saveUndoChanged": "Het bestand is gewijzigd nadat Rebost het bewaarde, dus het is behouden. Verwijder het bij Planken.",
+    "selectionChanged": "De selectie is gewijzigd. Open de bestanden opnieuw om de laatste versie te controleren."
   },
   "pii": {
     "heading": "Persoonsgegevens",
@@ -773,7 +780,10 @@
     "addedMany": "%{count} bestanden toegevoegd aan dit gesprek.",
     "unsupported": "Deze bestandstypen worden niet ondersteund.",
     "capFull": "Dit gesprek heeft al %{limit} bijlagen. Haal er een paar weg om meer toe te voegen.",
-    "capRest": "Een gesprek kan tot %{limit} bijlagen hebben; de rest is niet gelezen."
+    "capRest": "Een gesprek kan tot %{limit} bijlagen hebben; de rest is niet gelezen.",
+    "pathTooLong": "Sommige paden zijn te lang om te kopiëren (%{count}). Voeg de map toe of maak de namen korter.",
+    "openTitle": "Openen met Rebost",
+    "destination": "Waar wil je een kopie bewaren?"
   },
   "images": {
     "pasted": "Geplakte afbeelding",
@@ -820,6 +830,20 @@
           "lead": "Ruim een plank op.",
           "body": "Vraag Rebost de bestanden op een plank te sorteren of te hernoemen. Elke wijziging zie je eerst, en je kunt ze ongedaan maken."
         }
+      },
+      "v1_5": {
+        "find": {
+          "lead": "Waar staat dat?",
+          "body": "Zoek op een plank naar passages. Open de bron of stel in de chat een vraag over de resultaten."
+        },
+        "meeting": {
+          "lead": "Van opname naar notulen.",
+          "body": "Sleep een opname naar de chat. Lees het transcript, luister naar een fragment of vraag Rebost om een eerste versie van de notulen."
+        },
+        "open": {
+          "lead": "Openen met Rebost.",
+          "body": "Kies Rebost in het menu ‘Openen met’ van een bestand. Kies een nieuw gesprek of een plank voordat het bestand wordt gekopieerd."
+        }
       }
     }
   },
@@ -855,5 +879,29 @@
     "unsupportedAudio": "Dit audioformaat wordt niet ondersteund. Gebruik MP3, M4A, WAV, FLAC of OGG.",
     "failed": "Rebost kon de spraak niet omzetten in tekst. Probeer het opnieuw.",
     "off": "Spraak staat uit. Zet het aan in Instellingen."
+  },
+  "lookup": {
+    "placeholder": "Zoek op naam of inhoud",
+    "inFiles": "In bestanden",
+    "empty": "Geen resultaten in de tot nu toe gelezen tekst.",
+    "ask": "Vraag over deze resultaten",
+    "resultsFor": "Resultaten voor ‘%{query}’",
+    "remove": "Selectie verwijderen",
+    "prompt": "Wat staat er in deze fragmenten over ‘%{query}’?",
+    "askFile": "Stel een vraag over dit bestand",
+    "more": "Er zijn meer resultaten. Voeg een woord toe of gebruik een filter om gerichter te zoeken.",
+    "hint": "Schrijf of wijzig je vraag. Rebost gebruikt deze selectie voor het antwoord."
+  },
+  "recording": {
+    "title": "Deze audio transcriberen",
+    "privacy": "Rebost bewaart een kopie van het bestand en schrijft het op deze computer uit zonder de microfoon te gebruiken.",
+    "download": "Voor spraak is een eenmalige download van %{size} nodig.",
+    "read": "Transcript bekijken",
+    "minutes": "Notulen maken",
+    "listen": "Hier luisteren",
+    "prompt": "Maak notulen van ‘%{name}’ met alleen drie onderdelen. Vermeld expliciete besluiten, taken met de genoemde verantwoordelijken en termijnen, en openstaande vragen. Laat begroetingen en afscheidsgroeten weg.",
+    "ready": "Je transcript is klaar",
+    "hint": "Controleer het verzoek en klik op Verzenden om de notulen te maken.",
+    "transcribing": "Opname wordt uitgeschreven…"
   }
 }

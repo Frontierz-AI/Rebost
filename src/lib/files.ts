@@ -1,3 +1,4 @@
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 
 export function fileNameFromPath(path: string): string {
@@ -34,19 +35,18 @@ export function listenFileDrop(handlers: {
   onOver: (active: boolean) => void;
   onDrop: (paths: string[]) => void;
 }): () => void {
-  let unlisten: (() => void) | null = null;
-  let cancelled = false;
-  getCurrentWebview()
-    .onDragDropEvent((event) => {
+  const subscriptions = [
+    // Native admission completes before the paths reach either import view.
+    listen<string[]>("rebost://drop", ({ payload }) => {
+      if (payload.length) handlers.onDrop(payload);
+    }),
+    getCurrentWebview().onDragDropEvent((event) => {
       switch (event.payload.type) {
         case "enter":
         case "over":
           handlers.onOver(true);
           break;
         case "drop":
-          handlers.onOver(false);
-          if (event.payload.paths.length > 0) handlers.onDrop(event.payload.paths);
-          break;
         case "leave":
           handlers.onOver(false);
           break;
@@ -55,13 +55,9 @@ export function listenFileDrop(handlers: {
           void _exhaustive;
         }
       }
-    })
-    .then((fn) => {
-      if (cancelled) fn();
-      else unlisten = fn;
-    });
+    }),
+  ];
   return () => {
-    cancelled = true;
-    unlisten?.();
+    for (const subscription of subscriptions) void subscription.then((unlisten) => unlisten());
   };
 }

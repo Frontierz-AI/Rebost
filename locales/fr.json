@@ -237,7 +237,6 @@
     "startTitle": "Commencez une conversation",
     "startBody": "Posez une question. Choisissez une étagère quand la réponse doit venir de vos fichiers.",
     "chooseShelfForRecipes": "Choisissez une étagère pour voir les Recipes qui utilisent vos fichiers.",
-    "needsAi": "Pour commencer à utiliser Rebost, il faut télécharger une IA.",
     "messageLabel": "Écrire à Rebost",
     "placeholderReady": "Écrire à Rebost…",
     "placeholderNeedsAi": "Installez d’abord une IA…",
@@ -382,8 +381,6 @@
     "emptyRegion": "Étagère vide",
     "dropToFill": "Déposez des fichiers pour les ajouter à cette étagère",
     "dropTypes": "PDF, documents Office, feuilles de calcul, présentations, e-mails et pages web. Rebost les lit sur cet ordinateur.",
-    "filterByName": "Filtrer par nom de fichier",
-    "filterByNamePlaceholder": "Filtrer par nom",
     "filterBySource": "Filtrer par origine",
     "filterByType": "Filtrer par type",
     "allSources": "Toutes les origines",
@@ -434,7 +431,10 @@
     "removeSynced": "Retirer le dossier synchronisé de cette étagère",
     "removeSyncedHint": "Retirer de cette étagère (les fichiers restent sur le disque)",
     "moreSynced": "Autres dossiers synchronisés",
-    "showAllRows": "Afficher toutes les lignes pour la lecture ou la navigation au clavier"
+    "showAllRows": "Afficher toutes les lignes pour la lecture ou la navigation au clavier",
+    "addedOne": "1 fichier ajouté.",
+    "addedMany": "%{count} fichiers ajoutés.",
+    "options": "Options de l’étagère"
   },
   "documents": {
     "ready": "Prêt à l’emploi",
@@ -466,7 +466,11 @@
     "citedPassage": "Passage utilisé pour cette réponse",
     "sourceChanged": "Ce fichier a changé depuis la rédaction de la réponse. Le passage enregistré ci-dessus provient de la version utilisée à ce moment-là.",
     "currentContext": "Texte autour du passage dans le fichier actuel",
-    "sourceUnverified": "Le passage enregistré n'a pas pu être retrouvé dans le fichier actuel."
+    "sourceUnverified": "Le passage enregistré n'a pas pu être retrouvé dans le fichier actuel.",
+    "ambiguous": "Plusieurs fichiers correspondent à cette citation. L’extrait enregistré figure ci-dessus.",
+    "timedOut": "La lecture a pris trop de temps. Réessayez.",
+    "readFailed": "Vérifiez que le fichier s’ouvre et réessayez.",
+    "quickLook": "Appuyez sur Espace pour afficher Coup d’œil"
   },
   "recipes": {
     "title": "Recettes",
@@ -490,7 +494,9 @@
     "restore": "Restaurer les Recipes par défaut manquantes",
     "deleteConfirm": "Supprimer la Recipe « %{name} » ?",
     "resetAction": "Réinitialiser cette Recipe",
-    "resetConfirm": "Rétablir le nom et le texte d’origine de cette Recipe ?"
+    "resetConfirm": "Rétablir le nom et le texte d’origine de cette Recipe ?",
+    "needsShelf": "Utiliser une étagère",
+    "insertFile": "Insérer un champ de fichier"
   },
   "defaults": {
     "recipes": {
@@ -500,15 +506,15 @@
       },
       "one-page-brief": {
         "name": "Synthèse d’une page",
-        "prompt": "Faites-moi une synthèse d’une page de «nom du document» de cette étagère : de quoi il s’agit, les points clés, les dates et montants exacts, et les risques ou questions en suspens."
+        "prompt": "Faites-moi une synthèse d’une page de «@ nom du document» de cette étagère : de quoi il s’agit, les points clés, les dates et montants exacts, et les risques ou questions en suspens."
       },
       "compare-documents": {
         "name": "Comparer deux documents",
-        "prompt": "Comparez «document A» et «document B» de cette étagère. Commencez par un verdict en deux phrases, puis listez les différences qui comptent (paiement, dates, obligations, prix, résiliation) et terminez par ce qu’il faut revérifier."
+        "prompt": "Comparez «@ document A» et «@ document B» de cette étagère. Commencez par un verdict en deux phrases, puis listez les différences qui comptent (paiement, dates, obligations, prix, résiliation) et terminez par ce qu’il faut revérifier."
       },
       "document-key-terms": {
         "name": "Termes clés du document",
-        "prompt": "Listez les termes clés de «nom du document» de cette étagère sous forme de tableau : le terme, ce qu’il prévoit, la date ou le montant exact, et où c’est indiqué."
+        "prompt": "Listez les termes clés de «@ nom du document» de cette étagère sous forme de tableau : le terme, ce qu’il prévoit, la date ou le montant exact, et où c’est indiqué."
       },
       "minutes-actions": {
         "name": "Compte rendu → liste d’actions",
@@ -687,7 +693,8 @@
     "saveEmpty": "Il n’y a pas de texte à enregistrer.",
     "saveFailed": "Rebost n’a pas pu écrire le fichier dans le dossier de l’étagère.",
     "saveUndoFailed": "Ce document ne peut pas être retiré d’ici.",
-    "saveUndoChanged": "Le fichier a changé depuis que Rebost l’a enregistré, il a donc été conservé. Retirez-le depuis Étagères."
+    "saveUndoChanged": "Le fichier a changé depuis que Rebost l’a enregistré, il a donc été conservé. Retirez-le depuis Étagères.",
+    "selectionChanged": "La sélection a changé. Rouvrez les fichiers pour vérifier la dernière version."
   },
   "pii": {
     "heading": "Informations personnelles",
@@ -773,7 +780,10 @@
     "addedMany": "%{count} fichiers ajoutés à cette conversation.",
     "unsupported": "Le type de ces fichiers n'est pas pris en charge.",
     "capFull": "Cette conversation contient déjà %{limit} fichiers joints. Retirez-en quelques-uns pour en ajouter d’autres.",
-    "capRest": "Une conversation accepte jusqu’à %{limit} fichiers joints ; les autres n’ont pas été lus."
+    "capRest": "Une conversation accepte jusqu’à %{limit} fichiers joints ; les autres n’ont pas été lus.",
+    "pathTooLong": "Certains chemins sont trop longs pour la copie (%{count}). Ajoutez le dossier ou raccourcissez les noms.",
+    "openTitle": "Ouvrir avec Rebost",
+    "destination": "Où conserver une copie ?"
   },
   "images": {
     "pasted": "Image collée",
@@ -820,6 +830,20 @@
           "lead": "Rangez une étagère.",
           "body": "Demandez à Rebost de trier ou de renommer les fichiers d’une étagère. Il montre chaque changement d’abord, et vous pouvez l’annuler."
         }
+      },
+      "v1_5": {
+        "find": {
+          "lead": "Où est-ce écrit ?",
+          "body": "Recherchez des passages dans une étagère. Ouvrez la source ou posez une question sur les résultats dans le chat."
+        },
+        "meeting": {
+          "lead": "De l’enregistrement au compte rendu.",
+          "body": "Glissez un enregistrement dans le chat. Lisez la transcription, écoutez un passage ou demandez à Rebost de rédiger un compte rendu."
+        },
+        "open": {
+          "lead": "Ouvrir avec Rebost.",
+          "body": "Choisissez Rebost dans le menu « Ouvrir avec » d’un fichier. Avant la copie, choisissez une nouvelle conversation ou une étagère."
+        }
       }
     }
   },
@@ -855,5 +879,29 @@
     "unsupportedAudio": "Ce format audio n’est pas pris en charge. Utilisez MP3, M4A, WAV, FLAC ou OGG.",
     "failed": "Rebost n’a pas pu convertir la voix en texte. Réessayez.",
     "off": "La voix est désactivée. Activez-la dans les Réglages."
+  },
+  "lookup": {
+    "placeholder": "Chercher par nom ou contenu",
+    "inFiles": "Dans les fichiers",
+    "empty": "Aucun résultat dans le texte déjà lu.",
+    "ask": "Poser une question sur ces résultats",
+    "resultsFor": "Résultats pour « %{query} »",
+    "remove": "Retirer la sélection",
+    "prompt": "Que disent ces extraits sur “%{query}” ?",
+    "askFile": "Poser une question sur ce fichier",
+    "more": "Il y a d’autres résultats. Ajoutez un mot ou utilisez un filtre pour affiner la recherche.",
+    "hint": "Écrivez ou modifiez votre question. Rebost utilisera cette sélection pour répondre."
+  },
+  "recording": {
+    "title": "Transcrire cet enregistrement",
+    "privacy": "Rebost conserve une copie du fichier et le transcrit sur cet ordinateur sans utiliser le micro.",
+    "download": "L’activation de la voix nécessite un seul téléchargement de %{size}.",
+    "read": "Voir la transcription",
+    "minutes": "Préparer le compte rendu",
+    "listen": "Écouter ce passage",
+    "prompt": "Rédige un compte rendu de “%{name}” en trois parties seulement. Présente les décisions explicites, les tâches avec les responsables et les échéances indiqués, et les questions en suspens. Omets les salutations et les formules de clôture.",
+    "ready": "La transcription est prête",
+    "hint": "Vérifiez la demande et cliquez sur Envoyer pour obtenir le compte rendu.",
+    "transcribing": "Transcription de l’enregistrement…"
   }
 }

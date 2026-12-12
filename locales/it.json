@@ -237,7 +237,6 @@
     "startTitle": "Inizia una conversazione",
     "startBody": "Fai una domanda. Scegli uno scaffale se la risposta deve basarsi sui tuoi file.",
     "chooseShelfForRecipes": "Scegli uno scaffale per vedere le Recipe che usano i tuoi file.",
-    "needsAi": "Per iniziare a usare Rebost devi scaricare un'IA.",
     "messageLabel": "Scrivi a Rebost",
     "placeholderReady": "Scrivi a Rebost…",
     "placeholderNeedsAi": "Installa prima un'IA…",
@@ -382,8 +381,6 @@
     "emptyRegion": "Scaffale vuoto",
     "dropToFill": "Rilascia i file per aggiungerli a questo scaffale",
     "dropTypes": "PDF, documenti Office, fogli di calcolo, presentazioni, e-mail e pagine web. Rebost li legge su questo computer.",
-    "filterByName": "Filtra per nome file",
-    "filterByNamePlaceholder": "Filtra per nome",
     "filterBySource": "Filtra per origine",
     "filterByType": "Filtra per tipo",
     "allSources": "Tutte le origini",
@@ -434,7 +431,10 @@
     "removeSynced": "Rimuovi la cartella sincronizzata da questo scaffale",
     "removeSyncedHint": "Rimuovi da questo scaffale (i file restano sul disco)",
     "moreSynced": "Altre cartelle sincronizzate",
-    "showAllRows": "Mostra tutte le righe per leggere o navigare con la tastiera"
+    "showAllRows": "Mostra tutte le righe per leggere o navigare con la tastiera",
+    "addedOne": "Aggiunto 1 file.",
+    "addedMany": "Aggiunti %{count} file.",
+    "options": "Opzioni dello scaffale"
   },
   "documents": {
     "ready": "Pronto all'uso",
@@ -466,7 +466,11 @@
     "citedPassage": "Passaggio usato per questa risposta",
     "sourceChanged": "Questo file è cambiato da quando è stata scritta la risposta. Il passaggio salvato sopra proviene dalla versione usata allora.",
     "currentContext": "Testo attorno al passaggio nel file attuale",
-    "sourceUnverified": "Non è stato possibile trovare il passaggio salvato nel file attuale."
+    "sourceUnverified": "Non è stato possibile trovare il passaggio salvato nel file attuale.",
+    "ambiguous": "Più file corrispondono alla citazione. Il brano salvato è riportato sopra.",
+    "timedOut": "La lettura ha richiesto troppo tempo. Riprova.",
+    "readFailed": "Verifica che il file si apra e riprova.",
+    "quickLook": "Premi la barra spaziatrice per Visualizzazione rapida"
   },
   "recipes": {
     "title": "Ricette",
@@ -490,7 +494,9 @@
     "restore": "Ripristina le Recipes predefinite mancanti",
     "deleteConfirm": "Eliminare la Recipe «%{name}»?",
     "resetAction": "Reimposta questa Recipe",
-    "resetConfirm": "Ripristinare il nome e il testo originali di questa Recipe?"
+    "resetConfirm": "Ripristinare il nome e il testo originali di questa Recipe?",
+    "needsShelf": "Usa uno scaffale",
+    "insertFile": "Inserisci campo file"
   },
   "defaults": {
     "recipes": {
@@ -500,15 +506,15 @@
       },
       "one-page-brief": {
         "name": "Sintesi in una pagina",
-        "prompt": "Preparami una sintesi in una pagina di «nome del documento» di questo scaffale: che cos'è, i punti chiave, date e importi esatti, ed eventuali rischi o questioni aperte."
+        "prompt": "Preparami una sintesi in una pagina di «@ nome del documento» di questo scaffale: che cos'è, i punti chiave, date e importi esatti, ed eventuali rischi o questioni aperte."
       },
       "compare-documents": {
         "name": "Confronta due documenti",
-        "prompt": "Confronta «documento A» e «documento B» di questo scaffale. Inizia con una conclusione di due frasi, poi elenca le differenze rilevanti (pagamenti, date, obblighi, prezzi, recesso) e chiudi con ciò che conviene ricontrollare."
+        "prompt": "Confronta «@ documento A» e «@ documento B» di questo scaffale. Inizia con una conclusione di due frasi, poi elenca le differenze rilevanti (pagamenti, date, obblighi, prezzi, recesso) e chiudi con ciò che conviene ricontrollare."
       },
       "document-key-terms": {
         "name": "Termini chiave del documento",
-        "prompt": "Elenca i termini chiave di «nome del documento» di questo scaffale in una tabella: termine, cosa dice, la data o l'importo esatto e dove lo dice."
+        "prompt": "Elenca i termini chiave di «@ nome del documento» di questo scaffale in una tabella: termine, cosa dice, la data o l'importo esatto e dove lo dice."
       },
       "minutes-actions": {
         "name": "Verbale → elenco azioni",
@@ -687,7 +693,8 @@
     "saveEmpty": "Non c’è testo da salvare.",
     "saveFailed": "Rebost non è riuscito a scrivere il file nella cartella dello scaffale.",
     "saveUndoFailed": "Quel documento non si può togliere da qui.",
-    "saveUndoChanged": "Il file è cambiato dopo che Rebost lo ha salvato, quindi è stato mantenuto. Toglilo da Scaffali."
+    "saveUndoChanged": "Il file è cambiato dopo che Rebost lo ha salvato, quindi è stato mantenuto. Toglilo da Scaffali.",
+    "selectionChanged": "La selezione è cambiata. Riapri i file per verificare l’ultima versione."
   },
   "pii": {
     "heading": "Informazioni personali",
@@ -773,7 +780,10 @@
     "addedMany": "%{count} file aggiunti a questa conversazione.",
     "unsupported": "Il tipo di questi file non è supportato.",
     "capFull": "Questa conversazione ha già %{limit} file allegati. Rimuovine alcuni per aggiungerne altri.",
-    "capRest": "Una conversazione accetta fino a %{limit} file allegati; gli altri non sono stati letti."
+    "capRest": "Una conversazione accetta fino a %{limit} file allegati; gli altri non sono stati letti.",
+    "pathTooLong": "Alcuni percorsi sono troppo lunghi per la copia (%{count}). Aggiungi la cartella o abbrevia i nomi.",
+    "openTitle": "Apri con Rebost",
+    "destination": "Dove vuoi salvare una copia?"
   },
   "images": {
     "pasted": "Immagine incollata",
@@ -820,6 +830,20 @@
           "lead": "Riordina uno scaffale.",
           "body": "Chiedi a Rebost di ordinare o rinominare i file di uno scaffale. Ti mostra prima ogni modifica, e puoi annullarla."
         }
+      },
+      "v1_5": {
+        "find": {
+          "lead": "Dove c’è scritto?",
+          "body": "Cerca in uno scaffale per vedere i passaggi corrispondenti. Apri la fonte o chiedi dei risultati in chat."
+        },
+        "meeting": {
+          "lead": "Dalla registrazione al verbale.",
+          "body": "Trascina una registrazione nella chat. Leggi la trascrizione, ascolta un passaggio o chiedi a Rebost una bozza del verbale."
+        },
+        "open": {
+          "lead": "Apri con Rebost.",
+          "body": "Scegli Rebost nel menu «Apri con» di un file. Prima di copiarlo, scegli una nuova conversazione o uno scaffale."
+        }
       }
     }
   },
@@ -855,5 +879,29 @@
     "unsupportedAudio": "Questo formato audio non è supportato. Usa MP3, M4A, WAV, FLAC o OGG.",
     "failed": "Rebost non è riuscito a trasformare la voce in testo. Riprova.",
     "off": "La voce è disattivata. Attivala nelle Impostazioni."
+  },
+  "lookup": {
+    "placeholder": "Cerca per nome o contenuto",
+    "inFiles": "Nei file",
+    "empty": "Nessun risultato nel testo letto finora.",
+    "ask": "Chiedi di questi risultati",
+    "resultsFor": "Risultati per «%{query}»",
+    "remove": "Rimuovi selezione",
+    "prompt": "Cosa dicono questi brani su “%{query}”?",
+    "askFile": "Chiedi di questo file",
+    "more": "Ci sono altri risultati. Aggiungi una parola o usa un filtro per restringere la ricerca.",
+    "hint": "Scrivi o modifica la domanda. Rebost userà questa selezione per rispondere."
+  },
+  "recording": {
+    "title": "Trascrivi questa registrazione",
+    "privacy": "Rebost conserva una copia del file e lo trascrive su questo computer senza usare il microfono.",
+    "download": "Per attivare la voce è necessario scaricare %{size} una sola volta.",
+    "read": "Vedi trascrizione",
+    "minutes": "Prepara verbale",
+    "listen": "Ascolta questo punto",
+    "prompt": "Prepara il verbale di “%{name}” in tre sole sezioni. Includi le decisioni esplicite, le attività con i responsabili e le scadenze citati e le questioni aperte. Ometti i saluti iniziali e finali.",
+    "ready": "La trascrizione è pronta",
+    "hint": "Controlla la richiesta e premi Invia per ottenere il verbale.",
+    "transcribing": "Trascrizione della registrazione…"
   }
 }

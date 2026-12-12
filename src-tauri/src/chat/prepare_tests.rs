@@ -23,9 +23,10 @@ async fn shelf_with_file(name: &str, body: &str) -> Fixture {
     };
     let file = dir.path().join(name);
     std::fs::write(&file, body).unwrap();
-    let copied = crate::shelf::import_into_shelf(&shelf, &[file], crate::shelf::DEFAULT_FILE_LIMIT)
-        .unwrap()
-        .files;
+    let copied =
+        crate::shelf::import_into_shelf(&shelf, &[file], crate::shelf::DEFAULT_FILE_LIMIT, false)
+            .unwrap()
+            .files;
     let abs = copied.into_iter().next().unwrap();
     let rel = abs
         .strip_prefix(&shelf.managed_path)
@@ -135,6 +136,182 @@ fn idle_cancel() -> &'static AtomicBool {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn search_results_are_local_highlighted_and_bound_to_the_selected_version() {
+    let fixture = shelf_with_file(
+        "oferta.md",
+        "El contrato prevé la renovación automática el día 30.",
+    )
+    .await;
+    let ctx = &fixture.ctx;
+    let id = fixture.shelf.id.as_str();
+    let results = crate::search::shelf::lookup(ctx, id, "renovacion automatica", None).unwrap();
+    assert!(!results.more);
+    assert_eq!(results.hits.len(), 1);
+    let literal = crate::search::shelf::lookup(ctx, id, r#""el""#, None).unwrap();
+    assert!(literal.hits[0]
+        .snippet
+        .iter()
+        .any(|s| s.mark && s.text == "El"));
+    let hit = &results.hits[0];
+    assert_eq!(hit.source.title, "oferta.md");
+    assert!(hit.snippet.iter().any(|s| s.mark && s.text == "renovación"));
+    let anchor = hit.source.anchor.as_ref().unwrap();
+    assert!(anchor.quote.contains("día 30"));
+    let selected = |hash: &str| {
+        serde_json::from_value::<FileSelection>(serde_json::json!({
+            "shelfId": id,
+            "query": "renovacion automatica",
+            "files": [{"id": hit.source.document_id, "hash": hash}]
+        }))
+        .unwrap()
+    };
+    let selection = selected(&anchor.hash);
+    let turn = prepare_turn(
+        ctx,
+        "thread",
+        "¿Cuándo?",
+        Some(id),
+        None,
+        "m",
+        &[],
+        ThinkLevel::Off,
+        &[],
+        Some(&selection),
+    )
+    .unwrap();
+    assert!(turn.focused && turn.requires_citations);
+    assert_eq!(turn.sources.len(), 1);
+    assert!(turn.sources[0].body.contains("día 30"));
+    assert!(turn.files.is_empty() && turn.organize_shelf.is_none());
+    assert!(selection.sources(ctx, Some("another"), None, 1000).is_err());
+    assert!(selected("old-hash")
+        .sources(ctx, Some(id), None, 1000)
+        .is_err());
+    let mut doc = crate::core::read_lock(&ctx.library)
+        .document(id, &hit.source.document_id)
+        .unwrap();
+    doc.status = crate::types::DocStatus::Reading;
+    crate::core::write_lock(&ctx.library).upsert_document(doc);
+    assert!(crate::search::shelf::lookup(ctx, id, "renovacion", None)
+        .unwrap()
+        .hits
+        .is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn repeated_questions_cannot_hide_a_distinct_answer_behind_shared_boilerplate() {
+    let repeated =
+        "General background about the office kitchen and shared equipment.\n\n".repeat(600);
+    let handbook = format!("# Handbook\n\n{repeated}\n## Delivery / Entrega / Lliurament\n\nThe delivery code is 7391. El código de entrega es 7391. El codi de lliurament és 7391.\n");
+    let fixture = shelf_with_file("Handbook.md", &handbook).await;
+    let ctx = &fixture.ctx;
+    let question =
+        "Según Handbook.md, ¿cuál es el código de entrega? Responde con el código y una cita.";
+    for n in 0..24 {
+        for (role, text) in [
+            ("user", question),
+            ("assistant", "El código de entrega es 7391 [S1]."),
+        ] {
+            ctx.search
+                .index_message_deferred(
+                    "earlier",
+                    &format!("m_{n}_{role}"),
+                    role,
+                    text,
+                    Some("es"),
+                    jiff::Timestamp::now(),
+                )
+                .unwrap();
+        }
+    }
+    ctx.search.commit().unwrap();
+    let turn = prepare_turn(
+        ctx,
+        "thread",
+        question,
+        Some(&fixture.shelf.id),
+        None,
+        "m",
+        &["Handbook código entrega".into()],
+        ThinkLevel::Deep,
+        &[],
+        None,
+    )
+    .unwrap();
+    assert!(turn.sources[0].body.contains("7391"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn shelf_search_signals_when_there_are_more_matches() {
+    let report = (0..32)
+        .map(|n| {
+            format!(
+                "## Pedido {n}\n\n{}\n\n",
+                "Entrega sin confirmar. ".repeat(80)
+            )
+        })
+        .collect::<String>();
+    let fixture = shelf_with_file("pedidos.md", &report).await;
+    let results =
+        crate::search::shelf::lookup(&fixture.ctx, &fixture.shelf.id, "entrega", None).unwrap();
+    assert!(results.more);
+    assert_eq!(results.hits.len(), crate::search::shelf::MAX_RESULTS);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn long_recordings_keep_every_cue_in_order_and_fit_each_pass() {
+    let fixture = shelf_with_file("notes.md", "Decisions and pending work.").await;
+    let doc = crate::core::read_lock(&fixture.ctx.library)
+        .documents(&fixture.shelf.id)
+        .pop()
+        .unwrap();
+    let mut text = String::new();
+    for minute in 0..96 {
+        text.push_str(&format!(
+            "## {}\n\nPunto número {minute}. Acordamos la entrega el miércoles. 明日は金曜日。\n\n",
+            crate::voice::clock(minute * 60_000)
+        ));
+    }
+    for budget in [360, 1400, 3000] {
+        let sources = selection::transcript_sources(&doc, &text, budget).unwrap();
+        let chapters = selection::chapters(&sources, budget);
+        assert!(chapters.len() > 1);
+        assert_eq!(
+            sources.len(),
+            96,
+            "a minute between cues needs distinct play buttons"
+        );
+        let mut read = Vec::new();
+        for range in chapters {
+            let group = &sources[range];
+            assert!(tools::sources_cost(group) <= budget);
+            for source in group {
+                let anchor = source.anchor.as_ref().unwrap();
+                assert!(source.section.is_some());
+                let start = anchor.start_char.unwrap() as usize;
+                assert!(focus::slice_from_char(&text, start).starts_with(&anchor.quote));
+                read.push(source.body.as_str());
+            }
+        }
+        assert_eq!(read.join("\n\n"), text.trim());
+    }
+}
+
+#[test]
+fn retrying_a_dense_chapter_preserves_every_original_passage_once() {
+    let mut ranges = vec![0..12, 12..33, 33..37];
+    assert!(selection::split_chapter(&mut ranges, 1));
+    assert_eq!(ranges, vec![0..12, 12..22, 22..33, 33..37]);
+    while selection::split_chapter(&mut ranges, 2) {}
+    assert_eq!(ranges[2].len(), 1);
+    assert_eq!(
+        ranges.into_iter().flatten().collect::<Vec<_>>(),
+        (0..37).collect::<Vec<_>>()
+    );
+    assert!(!selection::split_chapter(&mut Vec::new(), 0));
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn prepare_turn_puts_shelf_passages_in_the_prompt() {
     let fixture = shelf_with_file(
         "handbook.md",
@@ -152,6 +329,7 @@ async fn prepare_turn_puts_shelf_passages_in_the_prompt() {
         &[],
         ThinkLevel::Off,
         &[],
+        None,
     )
     .unwrap();
     assert!(
@@ -233,6 +411,7 @@ async fn prepare_turn_keeps_the_library_shelf_and_appends_uploads() {
         &[],
         ThinkLevel::Off,
         &[],
+        None,
     )
     .unwrap();
     assert!(
@@ -292,6 +471,7 @@ async fn prepare_turn_upload_only_does_not_name_uploaded_files() {
         &[],
         ThinkLevel::Off,
         &[],
+        None,
     )
     .unwrap();
     let system = prepared.messages[0].as_text();
@@ -335,6 +515,7 @@ async fn prepare_turn_keeps_the_upload_to_its_share() {
         &[],
         ThinkLevel::Off,
         &[],
+        None,
     )
     .unwrap();
     let budget = prepared.budget;
@@ -424,6 +605,7 @@ async fn prepare_turn_searches_when_the_file_is_too_long() {
         &[],
         ThinkLevel::Off,
         &[],
+        None,
     )
     .unwrap();
     assert!(
@@ -467,6 +649,7 @@ async fn prepare_turn_fuses_extra_queries_when_the_file_is_long() {
         &["office zebra east wing".into()],
         ThinkLevel::Light,
         &[],
+        None,
     )
     .unwrap();
     assert!(prepared
@@ -516,6 +699,7 @@ async fn prepare_turn_keeps_citation_ids_on_a_short_follow_up() {
         &[],
         ThinkLevel::Off,
         &[],
+        None,
     )
     .unwrap();
     let mac = first
@@ -547,6 +731,7 @@ async fn prepare_turn_keeps_citation_ids_on_a_short_follow_up() {
         &[],
         ThinkLevel::Off,
         &[],
+        None,
     )
     .unwrap();
     let mac = follow
@@ -618,6 +803,7 @@ async fn prepare_turn_does_not_stuff_earlier_chats() {
         &[],
         ThinkLevel::Off,
         &[],
+        None,
     )
     .unwrap();
     let user = prepared
@@ -633,7 +819,7 @@ async fn open_shelf_file_loads_a_long_file_into_sources() {
     let mut body = String::from("# Encyclopedia\n\n");
     body.push_str(&"The office zebra lives in the east wing.\n".repeat(800));
     let fixture = shelf_with_file("encyclopedia.md", &body).await;
-    let files = super::tools::catalog(&fixture.ctx, &fixture.shelf.id);
+    let files = super::tools::catalog(&fixture.ctx, [&fixture.shelf.id]);
     assert_eq!(files.len(), 1);
     let tool = tool_ctx(&fixture.ctx, "t", &fixture.shelf.id, &files, &[], 12_000);
     let outcome = super::tools::open_shelf_file(&tool, "encyclopedia.md");
@@ -657,7 +843,7 @@ async fn search_shelf_adds_a_fresh_excerpt() {
     body.push_str("The office zebra lives in the east wing.\n");
     body.push_str(&"More padding after the zebra sentence.\n".repeat(400));
     let fixture = shelf_with_file("encyclopedia.md", &body).await;
-    let files = super::tools::catalog(&fixture.ctx, &fixture.shelf.id);
+    let files = super::tools::catalog(&fixture.ctx, [&fixture.shelf.id]);
     let tool = tool_ctx(&fixture.ctx, "t", &fixture.shelf.id, &files, &[], 12_000);
     let call = ToolCall::function(
         "c1",
@@ -682,7 +868,7 @@ async fn look_around_widens_an_excerpt() {
     body.push_str("omega paragraph after the hit.\n");
     body.push_str(&"Padding so stuffing does not apply.\n".repeat(800));
     let fixture = shelf_with_file("encyclopedia.md", &body).await;
-    let files = super::tools::catalog(&fixture.ctx, &fixture.shelf.id);
+    let files = super::tools::catalog(&fixture.ctx, [&fixture.shelf.id]);
     let excerpt = SourcePassage {
         anchor: None,
         written_by_rebost: false,
@@ -723,6 +909,7 @@ async fn look_around_widens_an_excerpt() {
 
 fn user_line(text: &str) -> StoredMessage {
     StoredMessage {
+        selection: None,
         saved: None,
         moved: None,
         images: Vec::new(),
@@ -983,6 +1170,7 @@ async fn prepare_turn_covers_a_named_attached_file() {
         &[],
         ThinkLevel::Off,
         &[doc_id],
+        None,
     )
     .unwrap();
     let upload_text = prepared
@@ -1041,7 +1229,7 @@ async fn open_shelf_file_pages_and_keeps_other_excerpts() {
     body.push_str(&"The office zebra lives in the east wing.\n".repeat(800));
     body.push_str("\nEND unique closing.\n");
     let fixture = shelf_with_file("encyclopedia.md", &body).await;
-    let files = super::tools::catalog(&fixture.ctx, &fixture.shelf.id);
+    let files = super::tools::catalog(&fixture.ctx, [&fixture.shelf.id]);
     let mid = SourcePassage {
         anchor: None,
         written_by_rebost: false,
@@ -1109,7 +1297,7 @@ async fn open_shelf_file_pages_when_the_model_repeats_offset_zero() {
     }
     body.push_str("END unique closing.\n");
     let fixture = shelf_with_file("encyclopedia.md", &body).await;
-    let files = super::tools::catalog(&fixture.ctx, &fixture.shelf.id);
+    let files = super::tools::catalog(&fixture.ctx, [&fixture.shelf.id]);
     let mut used = tools::ToolUse::default();
     let mut sources = Vec::new();
     let mut windows = Vec::new();
@@ -1159,7 +1347,7 @@ async fn look_around_continues_a_prefix_when_the_window_is_full() {
     body.push_str(&"The office zebra lives in the east wing.\n".repeat(800));
     body.push_str("\nEND unique closing.\n");
     let fixture = shelf_with_file("encyclopedia.md", &body).await;
-    let files = super::tools::catalog(&fixture.ctx, &fixture.shelf.id);
+    let files = super::tools::catalog(&fixture.ctx, [&fixture.shelf.id]);
     let extracted = std::fs::read_to_string(
         fixture
             .ctx
@@ -1210,7 +1398,7 @@ async fn look_around_does_not_rewind_a_continued_window() {
     body.push_str(&"The office zebra lives in the east wing.\n".repeat(200));
     body.push_str("\nEND unique closing.\n");
     let fixture = shelf_with_file("encyclopedia.md", &body).await;
-    let files = super::tools::catalog(&fixture.ctx, &fixture.shelf.id);
+    let files = super::tools::catalog(&fixture.ctx, [&fixture.shelf.id]);
     let excerpt = SourcePassage {
         anchor: None,
         written_by_rebost: false,
@@ -1292,6 +1480,7 @@ async fn small_context_reclaims_unused_history_without_clipping_the_question() {
         &[],
         ThinkLevel::Off,
         &[],
+        None,
     )
     .unwrap();
     assert!(
@@ -1471,6 +1660,7 @@ async fn save_is_offered_for_a_document_request_on_a_library_shelf_only() {
             &[],
             ThinkLevel::Off,
             &[],
+            None,
         )
         .unwrap()
     };
@@ -1531,6 +1721,7 @@ async fn a_document_rebost_wrote_is_labelled_in_the_prompt() {
         &[],
         ThinkLevel::Off,
         &[],
+        None,
     )
     .unwrap();
     let written = turn

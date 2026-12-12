@@ -1,18 +1,4 @@
-import ca from "$locales/ca.json";
-import cs from "$locales/cs.json";
-import da from "$locales/da.json";
-import de from "$locales/de.json";
-import el from "$locales/el.json";
 import en from "$locales/en.json";
-import es from "$locales/es.json";
-import fi from "$locales/fi.json";
-import fr from "$locales/fr.json";
-import it from "$locales/it.json";
-import ja from "$locales/ja.json";
-import nb from "$locales/nb.json";
-import nl from "$locales/nl.json";
-import pt from "$locales/pt.json";
-import sv from "$locales/sv.json";
 
 export const REVIEWED_LOCALES = ["en", "es", "ca"] as const;
 export const DRAFT_LOCALES = [
@@ -33,23 +19,11 @@ export const APP_LOCALES = [...REVIEWED_LOCALES, ...DRAFT_LOCALES] as const;
 export type AppLocale = (typeof APP_LOCALES)[number];
 export type LocalePref = "system" | AppLocale;
 
-const catalogs = {
-  en,
-  es,
-  ca,
-  pt,
-  fr,
-  ja,
-  de,
-  it,
-  sv,
-  nb,
-  nl,
-  cs,
-  el,
-  da,
-  fi,
-} as const;
+const catalogs = import.meta.glob<typeof en>(["../../locales/*.json", "!../../locales/en.json"], {
+  import: "default",
+});
+let current = en;
+let request = 0;
 
 export const i18n = $state({
   locale: "en" as AppLocale,
@@ -90,12 +64,14 @@ export function t(key: MessageKey, vars?: Vars): string;
 export function t(key: string, vars?: Vars): string;
 export function t(key: string, vars?: Vars): string {
   void i18n.locale;
-  const local = lookup(catalogs[i18n.locale], key);
-  const fallback = i18n.locale === "en" ? undefined : lookup(catalogs.en, key);
-  return interpolate(local ?? fallback ?? key, vars);
+  return interpolate(lookup(current, key) ?? lookup(en, key) ?? key, vars);
 }
 
-export function applyLocale(locale: AppLocale) {
+export async function applyLocale(locale: AppLocale) {
+  const id = ++request;
+  const catalog = locale === "en" ? en : await catalogs["../../locales/" + locale + ".json"]!();
+  if (id !== request) return;
+  current = catalog;
   i18n.locale = locale;
   if (typeof document !== "undefined") {
     document.documentElement.lang = locale;
@@ -122,18 +98,3 @@ export function dateLocale(): string {
   }
   return i18n.locale;
 }
-
-/** Nested string keys in a catalog, for the parity test. Keys starting with `_` are notes. */
-export function catalogKeys(source: unknown, prefix = ""): string[] {
-  if (typeof source !== "object" || source == null) return [];
-  const out: string[] = [];
-  for (const [key, value] of Object.entries(source as Record<string, unknown>)) {
-    if (key.startsWith("_")) continue;
-    const path = prefix ? `${prefix}.${key}` : key;
-    if (typeof value === "string") out.push(path);
-    else out.push(...catalogKeys(value, path));
-  }
-  return out;
-}
-
-export const catalogsByLocale = catalogs;

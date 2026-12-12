@@ -237,7 +237,6 @@
     "startTitle": "Aloita keskustelu",
     "startBody": "Kysy jotain. Valitse hylly, kun haluat vastauksen omista tiedostoistasi.",
     "chooseShelfForRecipes": "Valitse hylly, niin näet Recipet, jotka käyttävät tiedostojasi.",
-    "needsAi": "Lataa ensin tekoäly, niin voit aloittaa Rebostin käytön.",
     "messageLabel": "Kirjoita Rebostille",
     "placeholderReady": "Kirjoita Rebostille…",
     "placeholderNeedsAi": "Asenna ensin tekoäly…",
@@ -382,8 +381,6 @@
     "emptyRegion": "Tyhjä hylly",
     "dropToFill": "Pudota tiedostot tälle hyllylle",
     "dropTypes": "PDF-tiedostot, Office-asiakirjat, laskentataulukot, esitykset, sähköpostit ja verkkosivut. Rebost lukee ne tällä tietokoneella.",
-    "filterByName": "Suodata tiedostonimen mukaan",
-    "filterByNamePlaceholder": "Suodata nimen mukaan",
     "filterBySource": "Suodata lähteen mukaan",
     "filterByType": "Suodata tyypin mukaan",
     "allSources": "Kaikki lähteet",
@@ -434,7 +431,10 @@
     "removeSynced": "Irrota synkronoitu kansio tältä hyllyltä",
     "removeSyncedHint": "Irrota tältä hyllyltä (tiedostot jäävät levylle)",
     "moreSynced": "Lisää synkronoituja kansioita",
-    "showAllRows": "Näytä kaikki rivit lukemista tai näppäimistöllä siirtymistä varten"
+    "showAllRows": "Näytä kaikki rivit lukemista tai näppäimistöllä siirtymistä varten",
+    "addedOne": "Lisättiin 1 tiedosto.",
+    "addedMany": "Lisättiin %{count} tiedostoa.",
+    "options": "Hyllyn asetukset"
   },
   "documents": {
     "ready": "Valmis käytettäväksi",
@@ -466,7 +466,11 @@
     "citedPassage": "Vastauksessa käytetty katkelma",
     "sourceChanged": "Tiedosto on muuttunut vastauksen kirjoittamisen jälkeen. Yllä näkyvä tallennettu katkelma on tuolloin käytetystä versiosta.",
     "currentContext": "Katkelmaa ympäröivä teksti nykyisessä tiedostossa",
-    "sourceUnverified": "Tallennettua katkelmaa ei löytynyt nykyisestä tiedostosta."
+    "sourceUnverified": "Tallennettua katkelmaa ei löytynyt nykyisestä tiedostosta.",
+    "ambiguous": "Usea tiedosto vastaa tätä lainausta. Tallennettu katkelma näkyy yllä.",
+    "timedOut": "Lukeminen kesti liian kauan. Yritä uudelleen.",
+    "readFailed": "Varmista, että tiedosto aukeaa, ja yritä uudelleen.",
+    "quickLook": "Avaa Pikakatselu painamalla välilyöntinäppäintä"
   },
   "recipes": {
     "title": "Reseptit",
@@ -490,7 +494,9 @@
     "restore": "Palauta puuttuvat oletus-Recipes",
     "deleteConfirm": "Poistetaanko Recipe ”%{name}”?",
     "resetAction": "Palauta tämä Recipe",
-    "resetConfirm": "Palautetaanko tämän Recipen alkuperäinen nimi ja teksti?"
+    "resetConfirm": "Palautetaanko tämän Recipen alkuperäinen nimi ja teksti?",
+    "needsShelf": "Käytä hyllyä",
+    "insertFile": "Lisää tiedostokenttä"
   },
   "defaults": {
     "recipes": {
@@ -500,15 +506,15 @@
       },
       "one-page-brief": {
         "name": "Yhden sivun tiivistelmä",
-        "prompt": "Tee yhden sivun tiivistelmä tällä hyllyllä olevasta asiakirjasta «asiakirjan nimi»: mistä siinä on kyse, keskeiset kohdat, tarkat päivämäärät ja summat sekä riskit tai avoimet kysymykset."
+        "prompt": "Tee yhden sivun tiivistelmä tällä hyllyllä olevasta asiakirjasta «@ asiakirjan nimi»: mistä siinä on kyse, keskeiset kohdat, tarkat päivämäärät ja summat sekä riskit tai avoimet kysymykset."
       },
       "compare-documents": {
         "name": "Vertaa kahta asiakirjaa",
-        "prompt": "Vertaa tällä hyllyllä olevia asiakirjoja «asiakirja A» ja «asiakirja B». Aloita kahden virkkeen arviolla, luettele sitten merkittävät erot (maksut, päivämäärät, velvoitteet, hinnat, irtisanominen) ja kerro lopuksi, mitä meidän kannattaa vielä tarkistaa."
+        "prompt": "Vertaa tällä hyllyllä olevia asiakirjoja «@ asiakirja A» ja «@ asiakirja B». Aloita kahden virkkeen arviolla, luettele sitten merkittävät erot (maksut, päivämäärät, velvoitteet, hinnat, irtisanominen) ja kerro lopuksi, mitä meidän kannattaa vielä tarkistaa."
       },
       "document-key-terms": {
         "name": "Asiakirjan keskeiset ehdot",
-        "prompt": "Esitä tällä hyllyllä olevan asiakirjan «asiakirjan nimi» keskeiset ehdot taulukkona: ehto, mitä siinä sanotaan, tarkka päivämäärä tai summa ja kohta, jossa se mainitaan."
+        "prompt": "Esitä tällä hyllyllä olevan asiakirjan «@ asiakirjan nimi» keskeiset ehdot taulukkona: ehto, mitä siinä sanotaan, tarkka päivämäärä tai summa ja kohta, jossa se mainitaan."
       },
       "minutes-actions": {
         "name": "Muistio → tehtävälista",
@@ -687,7 +693,8 @@
     "saveEmpty": "Tallennettavaa tekstiä ei ole.",
     "saveFailed": "Rebost ei voinut kirjoittaa tiedostoa hyllyn kansioon.",
     "saveUndoFailed": "Asiakirjaa ei voi poistaa täältä.",
-    "saveUndoChanged": "Tiedosto muuttui sen jälkeen, kun Rebost tallensi sen, joten se säilytettiin. Poista se Hyllyt-näkymässä."
+    "saveUndoChanged": "Tiedosto muuttui sen jälkeen, kun Rebost tallensi sen, joten se säilytettiin. Poista se Hyllyt-näkymässä.",
+    "selectionChanged": "Valinta on muuttunut. Tarkista uusin versio avaamalla tiedostot uudelleen."
   },
   "pii": {
     "heading": "Henkilötiedot",
@@ -773,7 +780,10 @@
     "addedMany": "Tähän keskusteluun lisättiin %{count} tiedostoa.",
     "unsupported": "Näitä tiedostotyyppejä ei tueta.",
     "capFull": "Tässä keskustelussa on jo %{limit} liitetiedostoa. Poista joitakin, jotta voit lisätä uusia.",
-    "capRest": "Keskusteluun mahtuu enintään %{limit} liitetiedostoa; loput jäivät lukematta."
+    "capRest": "Keskusteluun mahtuu enintään %{limit} liitetiedostoa; loput jäivät lukematta.",
+    "pathTooLong": "Osa poluista oli liian pitkiä kopioitavaksi (%{count}). Lisää kansio tai lyhennä nimiä.",
+    "openTitle": "Avaa Rebostissa",
+    "destination": "Mihin kopio tallennetaan?"
   },
   "images": {
     "pasted": "Liitetty kuva",
@@ -820,6 +830,20 @@
           "lead": "Siivoa hylly.",
           "body": "Pyydä Rebostia järjestämään tai nimeämään uudelleen hyllyn tiedostot. Se näyttää ensin jokaisen muutoksen, ja voit perua sen."
         }
+      },
+      "v1_5": {
+        "find": {
+          "lead": "Missä se lukee?",
+          "body": "Etsi hyllyltä hakua vastaavia kohtia. Avaa lähde tai kysy tuloksista chatissa."
+        },
+        "meeting": {
+          "lead": "Tallenteesta muistioksi.",
+          "body": "Vedä tallenne chattiin. Lue litterointi, kuuntele tietty kohta tai pyydä Rebostia luonnostelemaan muistio."
+        },
+        "open": {
+          "lead": "Avaa Rebostilla.",
+          "body": "Valitse tiedoston Avaa sovelluksessa -valikosta Rebost. Valitse uusi keskustelu tai hylly ennen kopiointia."
+        }
       }
     }
   },
@@ -855,5 +879,29 @@
     "unsupportedAudio": "Tätä äänimuotoa ei tueta. Käytä MP3-, M4A-, WAV-, FLAC- tai OGG-muotoa.",
     "failed": "Rebost ei pystynyt muuttamaan puhetta tekstiksi. Yritä uudelleen.",
     "off": "Puhe on pois päältä. Ota se käyttöön asetuksissa."
+  },
+  "lookup": {
+    "placeholder": "Hae nimestä tai sisällöstä",
+    "inFiles": "Tiedostojen sisältö",
+    "empty": "Tähän mennessä luetusta tekstistä ei löytynyt osumia.",
+    "ask": "Kysy näistä tuloksista",
+    "resultsFor": "Tulokset haulle ”%{query}”",
+    "remove": "Poista valinta",
+    "prompt": "Mitä näissä katkelmissa sanotaan aiheesta ”%{query}”?",
+    "askFile": "Kysy tästä tiedostosta",
+    "more": "Osumia on lisää. Tarkenna hakua lisäämällä sana tai käyttämällä suodatinta.",
+    "hint": "Kirjoita kysymys tai muokkaa sitä. Rebost käyttää vastaamiseen tätä valintaa."
+  },
+  "recording": {
+    "title": "Litteroi tämä tallenne",
+    "privacy": "Rebost tallentaa tiedostosta kopion ja litteroi sen tällä tietokoneella ilman mikrofonia.",
+    "download": "Puhetoiminnon käyttöön tarvitaan kertaluonteinen lataus (%{size}).",
+    "read": "Näytä litterointi",
+    "minutes": "Laadi muistio",
+    "listen": "Kuuntele tämä kohta",
+    "prompt": "Laadi tallenteesta ”%{name}” kolmiosainen muistio. Sisällytä siihen vain nimenomaiset päätökset, tehtävät mainittuine vastuuhenkilöineen ja määräaikoineen sekä avoimet kysymykset. Jätä tervehdykset ja hyvästelyt pois.",
+    "ready": "Litterointi on valmis",
+    "hint": "Tarkista pyyntö ja laadi muistio painamalla Lähetä.",
+    "transcribing": "Tallennetta litteroidaan…"
   }
 }

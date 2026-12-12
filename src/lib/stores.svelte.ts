@@ -7,6 +7,7 @@ import {
   userFacingError,
   type AppUpdate,
   type DocumentMeta,
+  type FileSelection,
   type IngestEvent,
   type Approval,
   type ChatEvent,
@@ -47,18 +48,17 @@ export const app = $state({
   engine: { state: "no-model" } as EngineStatus,
   settings: null as SettingsView | null,
   downloads: {} as Record<string, DownloadEvent>,
+  countingFiles: 0,
   /** Shelf open on the Shelves view. */
   openShelfId: null as string | null,
   /** Open the new-shelf form when the Shelves view next mounts. */
   createShelf: false,
-  /** Bumped so shelf views refetch documents. */
-  ingestTick: 0,
   /** Set only when a newer GitHub release is confirmed. Never set on a failed check. */
   update: null as AppUpdate | null,
   /** What's new is open. */
   whatsNew: false,
   /** "Turn on voice" is open. */
-  voiceOffer: false,
+  voiceOffer: null as { audio: boolean; finish: (ok: boolean) => void } | null,
   /** Minutes transcribed, by document id, while an audio file is read. */
   audioProgress: {} as Record<string, { done: number; total: number }>,
 });
@@ -67,6 +67,7 @@ export const chatState = $state({
   activeThreadId: null as string | null,
   navigation: 0,
   drafts: {} as Record<string, string>,
+  selections: {} as Record<string, FileSelection>,
   imports: {} as Record<string, number>,
   imageImports: {} as Record<string, number>,
   approvals: {} as Record<string, Approval>,
@@ -97,11 +98,11 @@ export const chatState = $state({
   loadingOlder: false,
 });
 
-let creatingConversation = false;
+const shelfWrites = new Map<string, Promise<void>>();
 let preferredShelfId: ShelfPreference = loadPreferredShelf();
 
 /** Remember a manual composer pick, including No Shelf. */
-export function rememberPreferredShelf(shelfId: string | null) {
+function rememberPreferredShelf(shelfId: string | null) {
   preferredShelfId = shelfId;
   savePreferredShelf(shelfId);
 }
@@ -115,28 +116,51 @@ function conversationHasLibraryShelf(): boolean {
   return Boolean(current && current !== uploadId);
 }
 
-/** Point Chat at a library Shelf when this conversation has none yet. */
-export async function bindLibraryShelfIfUnset(shelfId: string): Promise<void> {
-  if (conversationHasLibraryShelf()) return;
+/** Serialize writes to one conversation, without holding up a different one. */
+export async function chooseShelf(shelfId: string | null) {
+  const navigation = chatState.navigation;
   const threadId = chatState.activeThreadId;
-  const previousSelected = chatState.selectedShelfId;
-  const previousThreads = app.threads;
-  rememberPreferredShelf(shelfId);
-  if (threadId) {
-    app.threads = app.threads.map((thread) =>
-      thread.id === threadId ? { ...thread, shelfId } : thread,
-    );
+  if (!threadId) {
+    if (creatingThread?.navigation === navigation) {
+      try {
+        await creatingThread.promise;
+      } catch {
+        return; // The operation that created the conversation reports its error.
+      }
+      if (navigation === chatState.navigation) await chooseShelf(shelfId);
+      return;
+    }
+    delete chatState.selections.new;
+    chatState.selectedShelfId = shelfId;
+    rememberPreferredShelf(shelfId);
+    return;
   }
-  chatState.selectedShelfId = shelfId;
-  if (!threadId) return;
-  try {
-    await api.threadSetShelf(threadId, shelfId);
-    await refreshThreads();
-  } catch (error) {
-    app.threads = previousThreads;
-    chatState.selectedShelfId = previousSelected;
-    notifyInvokeError(error);
-  }
+  const previous = shelfWrites.get(threadId);
+  const write = async () => {
+    if (previous) await previous;
+    try {
+      await api.threadSetShelf(threadId, shelfId);
+      ++threadsLoad;
+      delete chatState.selections[threadId];
+      const thread = app.threads.find((item) => item.id === threadId);
+      if (thread) thread.shelfId = shelfId;
+      if (chatState.activeThreadId === threadId) {
+        chatState.selectedShelfId = shelfId;
+        if (navigation === chatState.navigation) rememberPreferredShelf(shelfId);
+      }
+    } catch (error) {
+      notifyInvokeError(error);
+    }
+  };
+  const pending = write();
+  shelfWrites.set(threadId, pending);
+  await pending;
+  if (shelfWrites.get(threadId) === pending) shelfWrites.delete(threadId);
+}
+
+export async function bindLibraryShelfIfUnset(shelfId: string) {
+  if (conversationHasLibraryShelf() || shelfWrites.has(chatState.activeThreadId ?? "")) return;
+  await chooseShelf(shelfId);
 }
 
 /** Shelf for a new conversation: last manual pick, else the only Shelf. */
@@ -155,6 +179,7 @@ export function fillDraft(text: string) {
 function clearConversation() {
   rememberDraft();
   chatState.navigation += 1;
+  delete chatState.selections.new;
   chatState.activeThreadId = null;
   chatState.messages = [];
   chatState.uploadShelf = null;
@@ -170,38 +195,35 @@ export function closeConversation() {
 }
 
 /** Start a fresh conversation with a Recipe prompt already in the composer. */
-export function startRecipe(prompt: string) {
+export function startRecipe(prompt: string, selection?: FileSelection) {
   clearConversation();
-  chatState.selectedShelfId = preferredShelfForNew();
+  chatState.selectedShelfId = selection?.shelfId ?? preferredShelfForNew();
+  if (selection) chatState.selections.new = selection;
   fillDraft(prompt);
   app.view = "chat";
 }
 
 /** Same as the Chat sidebar +: a new empty conversation. */
 export async function newConversation() {
-  if (creatingConversation || !app.ready || app.onboarding) return;
-  if (chatState.outbound["new"]) return;
-  creatingConversation = true;
-  try {
-    app.view = "chat";
-    clearConversation();
-    chatState.draft = "";
-    const shelfId = preferredShelfForNew();
-    chatState.selectedShelfId = shelfId;
-    const thread = await api.threadCreate(shelfId);
-    await refreshThreads();
-    await openThread(thread.id);
-  } catch (error) {
-    notifyInvokeError(error);
-  } finally {
-    creatingConversation = false;
-  }
+  if (!app.ready || app.onboarding || chatState.outbound["new"]) return;
+  if (creatingThread?.navigation === chatState.navigation) return;
+  app.view = "chat";
+  closeConversation();
+  await ensureActiveThread().catch(notifyInvokeError);
 }
 
 export function goView(view: View) {
   if (!app.ready || app.onboarding) return;
   app.view = view;
   if (view === "shelves") app.openShelfId = null;
+}
+
+/** A file operation may finish after the user has left its view, Shelf or chat. */
+export function trackNavigation() {
+  const { view, openShelfId } = app;
+  const { navigation } = chatState;
+  return () =>
+    view === app.view && openShelfId === app.openShelfId && navigation === chatState.navigation;
 }
 
 export function handleMenuAction(action: MenuAction) {
@@ -311,7 +333,28 @@ export async function refreshSettings() {
   if (load !== settingsLoad) return;
   app.settings = settings;
   paintTextSize(parseTextSize(app.settings.textSize));
-  applyLocale(parseAppLocale(app.settings.resolvedLocale));
+  await applyLocale(parseAppLocale(app.settings.resolvedLocale));
+}
+
+export async function countingFiles<T>(work: Promise<T>): Promise<T> {
+  app.countingFiles++;
+  try {
+    return await work;
+  } finally {
+    app.countingFiles--;
+  }
+}
+
+export function offerVoice(audio = false): Promise<boolean> {
+  if (app.voiceOffer || !app.settings) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const finish = (ok: boolean) => {
+      if (app.voiceOffer?.finish !== finish) return;
+      app.voiceOffer = null;
+      resolve(ok);
+    };
+    app.voiceOffer = { audio, finish };
+  });
 }
 
 /** Turn voice on (downloading its model the first time). Throws on failure. */
@@ -358,22 +401,23 @@ export async function setUiLocale(next: LocalePref) {
   const previousPref = parseLocalePref(app.settings?.uiLocale);
   const previousResolved = parseAppLocale(app.settings?.resolvedLocale);
   if (next === previousPref && app.settings) return;
+  const load = ++settingsLoad;
   if (app.settings) app.settings = { ...app.settings, uiLocale: next };
   try {
-    invalidateSettingsLoads();
     const view = await api.setUiLocale(next);
-    invalidateSettingsLoads();
-    app.settings = view;
-    applyLocale(parseAppLocale(view.resolvedLocale));
+    if (load !== settingsLoad) return;
+    await applyLocale(parseAppLocale(view.resolvedLocale));
+    if (load === settingsLoad) app.settings = view;
   } catch (error) {
+    if (load !== settingsLoad) return;
     if (app.settings) app.settings = { ...app.settings, uiLocale: previousPref };
-    applyLocale(previousResolved);
+    await applyLocale(previousResolved);
     notifyInvokeError(error);
   }
 }
 
 /** Show the progress UI on the same click as Install, before the backend resolves the file. */
-export function beginModelInstall(
+export async function beginModelInstall(
   source: string,
   reference: string,
   name: string,
@@ -393,7 +437,11 @@ export function beginModelInstall(
       phase: "downloading",
     },
   };
-  return api.modelInstall(source, reference, name, license);
+  try {
+    return await api.modelInstall(source, reference, name, license);
+  } finally {
+    if (app.downloads[id]) app.downloads[id].done = true;
+  }
 }
 
 function rememberDraft() {
@@ -402,14 +450,18 @@ function rememberDraft() {
 
 export async function ensureActiveThread(): Promise<string> {
   if (chatState.activeThreadId) return chatState.activeThreadId;
-  if (creatingThread) return creatingThread;
   const navigation = chatState.navigation;
+  if (creatingThread?.navigation === navigation) return creatingThread.promise;
   const shelfId = chatState.selectedShelfId;
-  creatingThread = api
+  const promise = api
     .threadCreate(shelfId)
     .then(async (thread) => {
       if (chatState.navigation === navigation && !chatState.activeThreadId) {
         chatState.activeThreadId = thread.id;
+        if (chatState.selections.new) {
+          chatState.selections[thread.id] = chatState.selections.new;
+          delete chatState.selections.new;
+        }
         chatState.messages = [];
         chatState.hasOlder = false;
         chatState.uploadShelf = null;
@@ -418,11 +470,12 @@ export async function ensureActiveThread(): Promise<string> {
       return thread.id;
     })
     .finally(() => {
-      creatingThread = null;
+      if (creatingThread?.navigation === navigation) creatingThread = null;
     });
-  return creatingThread;
+  creatingThread = { navigation, promise };
+  return promise;
 }
-let creatingThread: Promise<string> | null = null;
+let creatingThread: { navigation: number; promise: Promise<string> } | null = null;
 
 export async function openThread(threadId: string) {
   rememberDraft();
@@ -500,6 +553,7 @@ function handleChatEvent(event: ChatEvent) {
     }
     delete chatState.sentDrafts[event.threadId];
     delete chatState.sentImages[event.threadId];
+    delete chatState.selections[event.threadId];
   }
   if (event.kind === "error" && !event.messageId) {
     const images = chatState.sentImages[event.threadId];
@@ -561,43 +615,74 @@ export function logInvokeError(error: unknown, context: string) {
   console.error(`${context}: ${invokeError(error)}`);
 }
 
-const documentLoads = new Map<string, Promise<DocumentMeta[]>>();
-const duringLoad = new Map<string, IngestEvent[]>();
-function patchDocuments(docs: DocumentMeta[], event: IngestEvent): DocumentMeta[] {
-  if (event.status === "removed") return docs.filter((d) => d.id !== event.documentId);
-  if (!event.document) return docs;
-  const index = docs.findIndex((d) => d.id === event.documentId);
-  if (index < 0) return [...docs, event.document];
-  const next = [...docs];
-  next[index] = event.document;
-  return next;
+interface ShelfDocuments {
+  byId: Map<string, DocumentMeta>;
+  changes: Map<string, DocumentMeta | null>;
+  loading?: Promise<DocumentMeta[]>;
+  timer?: ReturnType<typeof setTimeout>;
 }
+const documentCache = new Map<string, ShelfDocuments>();
+
+export function forgetShelfDocuments(id: string) {
+  clearTimeout(documentCache.get(id)?.timer);
+  documentCache.delete(id);
+  delete app.documents[id];
+}
+
+function publishDocuments(id: string, cache: ShelfDocuments) {
+  clearTimeout(cache.timer);
+  cache.timer = undefined;
+  for (const [key, document] of cache.changes) {
+    if (document) cache.byId.set(key, document);
+    else cache.byId.delete(key);
+  }
+  cache.changes.clear();
+  const sorted = [...cache.byId.values()].sort((a, b) =>
+    a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0,
+  );
+  app.documents[id] = sorted;
+  return sorted;
+}
+
 function applyDocumentDelta(event: IngestEvent) {
-  duringLoad.get(event.shelfId)?.push(event);
-  if (app.documents[event.shelfId])
-    app.documents[event.shelfId] = patchDocuments(app.documents[event.shelfId]!, event);
+  const cache = documentCache.get(event.shelfId);
+  if (!cache || (event.status !== "removed" && !event.document)) return;
+  cache.changes.set(event.documentId, event.status === "removed" ? null : event.document!);
+  if (!cache.loading) {
+    cache.timer ??= setTimeout(() => publishDocuments(event.shelfId, cache), 40);
+  }
 }
+
 export async function loadShelfDocuments(
   shelfId: string,
   refresh = false,
 ): Promise<DocumentMeta[]> {
-  const running = documentLoads.get(shelfId);
-  if (running) return running;
+  const cache: ShelfDocuments = documentCache.get(shelfId) ?? {
+    byId: new Map(),
+    changes: new Map(),
+  };
+  if (cache.loading) return cache.loading;
   if (!refresh && app.documents[shelfId]) return app.documents[shelfId]!;
-  duringLoad.set(shelfId, []);
-  const promise = api
+  clearTimeout(cache.timer);
+  documentCache.set(shelfId, cache);
+  cache.loading = api
     .shelfDocuments(shelfId)
     .then((docs) => {
-      for (const event of duringLoad.get(shelfId) ?? []) docs = patchDocuments(docs, event);
-      app.documents[shelfId] = docs;
-      return docs;
+      if (documentCache.get(shelfId) !== cache) return [];
+      cache.byId = new Map(docs.map((doc) => [doc.id, doc]));
+      return publishDocuments(shelfId, cache);
+    })
+    .catch((error) => {
+      if (documentCache.get(shelfId) === cache) {
+        if (app.documents[shelfId]) publishDocuments(shelfId, cache);
+        else forgetShelfDocuments(shelfId);
+      }
+      throw error;
     })
     .finally(() => {
-      documentLoads.delete(shelfId);
-      duringLoad.delete(shelfId);
+      cache.loading = undefined;
     });
-  documentLoads.set(shelfId, promise);
-  return promise;
+  return cache.loading;
 }
 
 let bufferedChat: ChatEvent[] = [];
@@ -630,7 +715,7 @@ function enqueueChatEvent(event: ChatEvent) {
 function showWhatsNewOnce() {
   const settings = app.settings;
   if (!settings?.whatsNewUnseen) return;
-  if (whatsNewItems("en", settings.releaseLine).length === 0) return;
+  if (whatsNewItems(settings.releaseLine).length === 0) return;
   app.whatsNew = true;
   api.whatsNewSeen().catch((error) => logInvokeError(error, "remember What's new"));
 }

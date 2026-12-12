@@ -85,16 +85,14 @@ pub async fn models_search(
     let profile = MachineProfile::detect(&ctx.models_dir());
     models::search_models(engine.catalog_client(), &query, &profile)
         .await
-        .map_err(|_| {
-            "Couldn't reach the AI catalogs. Check your connection and try again.".to_string()
-        })
+        .map_err(|_| "explore.couldntReach".to_string())
 }
 
 /// Open the public Hugging Face or Ollama page for a catalog AI.
 #[tauri::command]
 pub async fn open_model_page(app: AppHandle, source: String, reference: String) -> CmdResult<()> {
     let url = models::catalog_page_url(&source, &reference)
-        .map_err(|_| "That page isn't available.".to_string())?;
+        .map_err(|_| "errors.notAvailable".to_string())?;
     crate::host::open(&app, url).await
 }
 
@@ -119,25 +117,7 @@ pub fn model_install(
         {
             log::error!("model install failed: {error:#}");
             let message = error.to_string();
-            let error = if message.contains("stalled") {
-                "stalled"
-            } else if message.contains("SHA-256") || message.contains("verification") {
-                "verification failed"
-            } else if message.contains("incompatible-format") {
-                "incompatible-format"
-            } else if message.contains("invalid") || message.contains("unsupported model") {
-                "That AI source isn't allowed."
-            } else if message.contains("switch-failed") {
-                "switch-failed"
-            } else if message.contains("warmup-failed") {
-                "warmup-failed"
-            } else if message.contains("models-folder-missing") {
-                "models-folder-missing"
-            } else if message.contains("models-folder-full") {
-                "models-folder-full"
-            } else {
-                "The download didn't finish. Try again."
-            };
+            let error = crate::errors::download(&message);
             engine.ctx().events.emit(
                 "rebost://download",
                 json!({

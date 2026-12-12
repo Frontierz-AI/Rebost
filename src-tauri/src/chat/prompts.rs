@@ -1,7 +1,6 @@
 //! Prompt assembly: house rules, shelf inventory, source wrapping, citations.
 //! What the AI may call is described on the tools, not in the system prompt.
 
-use std::collections::HashMap;
 use std::fmt::Write;
 use std::sync::OnceLock;
 
@@ -13,30 +12,6 @@ pub(crate) const WRITTEN_BY_REBOST_NOTE: &str =
 
 /// Joined-filename budget for the standing Shelf index in the system prompt.
 const SHELF_INVENTORY_MAX_CHARS: usize = 3_000;
-
-/// Basenames when unique; `rel_path` (forward slashes) when a name repeats.
-pub(crate) fn shelf_file_labels<'a, I>(files: I) -> Vec<String>
-where
-    I: IntoIterator<Item = (&'a str, &'a str)>,
-{
-    let files: Vec<(&str, &str)> = files.into_iter().collect();
-    let mut counts = HashMap::<&str, usize>::new();
-    for (name, _) in &files {
-        *counts.entry(*name).or_default() += 1;
-    }
-    let mut labels: Vec<String> = files
-        .into_iter()
-        .map(|(name, rel)| {
-            if counts[name] > 1 {
-                rel.replace('\\', "/")
-            } else {
-                name.to_string()
-            }
-        })
-        .collect();
-    labels.sort_by_key(|a| a.to_lowercase());
-    labels
-}
 
 pub(crate) fn format_shelf_inventory(shelf_name: &str, labels: &[String]) -> String {
     format_file_inventory(&format!("Shelf \"{shelf_name}\""), labels)
@@ -492,25 +467,6 @@ mod tests {
         assert!(content.contains("90 days notice."));
         assert!(!content.contains("When can they terminate?"));
         assert!(format_retrieved_context(&[]).is_empty());
-    }
-
-    #[test]
-    fn shelf_labels_use_basename_unless_duplicated() {
-        let labels = shelf_file_labels([
-            ("README.md", "Project/README.md"),
-            ("notes.md", "notes.md"),
-            ("README.md", "Project/docs/README.md"),
-            ("invoice.md", "Vendors/invoice.md"),
-        ]);
-        assert_eq!(
-            labels,
-            vec![
-                "invoice.md".to_string(),
-                "notes.md".to_string(),
-                "Project/docs/README.md".to_string(),
-                "Project/README.md".to_string(),
-            ]
-        );
     }
 
     #[test]

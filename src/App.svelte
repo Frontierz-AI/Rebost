@@ -5,6 +5,7 @@
   import {
     app,
     bootstrap,
+    chatState,
     handleMenuAction,
     notifyInvokeError,
     setNotifier,
@@ -14,12 +15,15 @@
   import { motionMs } from "$lib/motion";
   import { parseMenuAction, shortcutAction } from "$lib/shortcuts";
   import { colorScheme, onColorSchemeChange } from "$lib/appearance";
-  import { isMac, shellMaterial } from "$lib/platform";
+  import { taskbarProgress } from "$lib/taskbar";
+  import { getCurrentWindow } from "@tauri-apps/api/window";
+  import { isMac, isWindows, shellMaterial } from "$lib/platform";
   import { i18n, t } from "$lib/i18n.svelte";
   import { shot, startShotControl } from "$lib/shot-control.svelte";
   import ChatView from "$lib/views/ChatView.svelte";
   import Onboarding from "$lib/views/Onboarding.svelte";
   import WhatsNewModal from "$lib/components/WhatsNewModal.svelte";
+  import OpenFiles from "$lib/components/OpenFiles.svelte";
   import VoiceModal from "$lib/components/VoiceModal.svelte";
   import { MessageCircle, LibraryBig, ChefHat, Settings, ArrowUpCircle } from "@lucide/svelte";
   import icon from "./assets/rebost-icon.png";
@@ -30,6 +34,15 @@
   const loadSettings = () => import("$lib/views/SettingsView.svelte");
 
   const mac = isMac();
+  const taskbar = isWindows()
+    ? taskbarProgress((state) => getCurrentWindow().setProgressBar(state))
+    : null;
+  $effect(() => {
+    if (!taskbar) return;
+    const shelves = chatState.uploadShelf ? [...app.shelves, chatState.uploadShelf] : app.shelves;
+    const remaining = shelves.reduce((sum, s) => sum + s.stats.waiting + s.stats.reading, 0);
+    taskbar(Object.values(app.downloads), remaining, app.countingFiles > 0);
+  });
   // Overlay title bar on macOS: content is full height and the traffic lights
   // sit on the sidebar, so it needs top clearance and drag regions. On macOS
   // and Windows 11 the window is transparent, so the sidebar shows the system
@@ -286,10 +299,13 @@
       </div>
     </main>
   </div>
+  <OpenFiles />
   {#if app.whatsNew && app.settings}
     <WhatsNewModal line={app.settings.releaseLine} onClose={() => (app.whatsNew = false)} />
   {/if}
   {#if app.voiceOffer && app.settings}
-    <VoiceModal onClose={() => (app.voiceOffer = false)} />
+    {#key app.voiceOffer}
+      <VoiceModal audio={app.voiceOffer.audio} finish={app.voiceOffer.finish} />
+    {/key}
   {/if}
 {/if}

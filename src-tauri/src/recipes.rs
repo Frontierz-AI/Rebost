@@ -29,6 +29,8 @@ pub struct Recipe {
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct RecipesFile {
+    #[serde(default)]
+    version: u8,
     recipes: Vec<Recipe>,
 }
 
@@ -66,12 +68,28 @@ fn default_recipes_in(locale: &str) -> Vec<Recipe> {
         .collect()
 }
 
-fn read(paths: &Paths) -> Option<Vec<Recipe>> {
-    crate::paths::read_json::<RecipesFile>(&paths.recipes_path()).map(|f| f.recipes)
+fn migrate(recipes: &mut [Recipe]) {
+    let defaults: Vec<_> = rust_i18n::available_locales!()
+        .iter()
+        .flat_map(|locale| default_recipes_in(locale))
+        .collect();
+    for recipe in recipes.iter_mut().filter(|r| r.builtin) {
+        if recipe.id == "contract-key-terms" {
+            recipe.id = "document-key-terms".into();
+        }
+        if let Some(original) = defaults
+            .iter()
+            .find(|r| r.id == recipe.id && r.prompt.replace("«@ ", "«") == recipe.prompt)
+        {
+            recipe.prompt.clone_from(&original.prompt);
+            recipe.needs_shelf = original.needs_shelf;
+        }
+    }
 }
 
 fn write(paths: &Paths, recipes: &[Recipe]) -> Result<()> {
     let file = RecipesFile {
+        version: 1,
         recipes: recipes.to_vec(),
     };
     crate::paths::write_json(&paths.recipes_path(), &file)
@@ -85,21 +103,15 @@ pub fn list(paths: &Paths) -> Vec<Recipe> {
 }
 
 fn list_unlocked(paths: &Paths) -> Vec<Recipe> {
-    match read(paths) {
-        Some(mut recipes) => {
-            let mut changed = false;
-            for recipe in recipes.iter_mut() {
-                if recipe.id == "contract-key-terms" {
-                    recipe.id = "document-key-terms".into();
-                    changed = true;
-                }
-            }
-            if changed {
-                if let Err(error) = write(paths, &recipes) {
+    match crate::paths::read_json::<RecipesFile>(&paths.recipes_path()) {
+        Some(mut file) => {
+            if file.version == 0 {
+                migrate(&mut file.recipes);
+                if let Err(error) = write(paths, &file.recipes) {
                     log::error!("saving recipes: {error:#}");
                 }
             }
-            recipes
+            file.recipes
         }
         None => {
             let defaults = default_recipes();
@@ -115,18 +127,18 @@ fn validated_recipe_fields(name: &str, prompt: &str) -> Result<(String, String)>
     let name = name.trim();
     let prompt = prompt.trim();
     if name.is_empty() {
-        return Err(anyhow!("{}", rust_i18n::t!("errors.recipeNeedsName")));
+        return Err(anyhow!("errors.recipeNeedsName"));
     }
     if prompt.is_empty() {
-        return Err(anyhow!("{}", rust_i18n::t!("errors.recipeNeedsPrompt")));
+        return Err(anyhow!("errors.recipeNeedsPrompt"));
     }
     if prompt.chars().count() > crate::limits::PROMPT_MAX_CHARS {
-        return Err(anyhow!("{}", rust_i18n::t!("errors.recipeTooLong")));
+        return Err(anyhow!("errors.recipeTooLong"));
     }
     Ok((name.to_string(), prompt.to_string()))
 }
 
-pub fn create(paths: &Paths, name: &str, prompt: &str) -> Result<Recipe> {
+pub fn create(paths: &Paths, name: &str, prompt: &str, needs_shelf: bool) -> Result<Recipe> {
     let transaction = crate::paths::metadata_lock(&paths.recipes_path());
     let _write = crate::core::mutex_lock(&transaction);
     let (name, prompt) = validated_recipe_fields(name, prompt)?;
@@ -136,14 +148,20 @@ pub fn create(paths: &Paths, name: &str, prompt: &str) -> Result<Recipe> {
         name,
         prompt,
         builtin: false,
-        needs_shelf: false,
+        needs_shelf,
     };
     recipes.push(recipe.clone());
     write(paths, &recipes)?;
     Ok(recipe)
 }
 
-pub fn update(paths: &Paths, id: &str, name: &str, prompt: &str) -> Result<Recipe> {
+pub fn update(
+    paths: &Paths,
+    id: &str,
+    name: &str,
+    prompt: &str,
+    needs_shelf: bool,
+) -> Result<Recipe> {
     let transaction = crate::paths::metadata_lock(&paths.recipes_path());
     let _write = crate::core::mutex_lock(&transaction);
     let (name, prompt) = validated_recipe_fields(name, prompt)?;
@@ -154,6 +172,7 @@ pub fn update(paths: &Paths, id: &str, name: &str, prompt: &str) -> Result<Recip
         .ok_or_else(|| anyhow!("Recipe not found"))?;
     recipe.name = name;
     recipe.prompt = prompt;
+    recipe.needs_shelf = needs_shelf;
     let saved = recipe.clone();
     write(paths, &recipes)?;
     Ok(saved)
@@ -237,9 +256,17 @@ mod tests {
             &paths,
             "Weekly update",
             "Write our weekly team update: «notes»",
+            true,
         )
         .unwrap();
         assert!(!mine.builtin);
+        assert!(
+            list(&paths)
+                .iter()
+                .find(|r| r.id == mine.id)
+                .unwrap()
+                .needs_shelf
+        );
         assert_eq!(list(&paths).len(), DEFAULTS.len() + 1);
 
         // Defaults are deletable too.
@@ -266,6 +293,7 @@ mod tests {
             "translate",
             "Translate for me",
             "Put this into «language».\n\n«paste the text here»",
+            false,
         )
         .unwrap();
         assert_eq!(updated.name, "Translate for me");
@@ -279,7 +307,7 @@ mod tests {
             "Translate for me"
         );
 
-        let mine = create(&paths, "Custom brief", "My prompt").unwrap();
+        let mine = create(&paths, "Custom brief", "My prompt", false).unwrap();
         delete(&paths, "one-page-brief").unwrap();
         let restored = restore_defaults(&paths).unwrap();
         assert_eq!(restored.len(), DEFAULTS.len() + 1);
@@ -334,24 +362,62 @@ mod tests {
     #[test]
     fn create_validates_input() {
         let (_dir, paths) = paths();
-        assert!(create(&paths, "", "prompt").is_err());
-        assert!(create(&paths, "name", "  ").is_err());
+        assert!(create(&paths, "", "prompt", false).is_err());
+        assert!(create(&paths, "name", "  ", false).is_err());
         let too_long = "a".repeat(crate::limits::PROMPT_MAX_CHARS + 1);
-        assert!(create(&paths, "Long", &too_long).is_err());
+        assert!(create(&paths, "Long", &too_long, false).is_err());
         let fits = "a".repeat(crate::limits::PROMPT_MAX_CHARS);
-        assert!(create(&paths, "Fits", &fits).is_ok());
+        assert!(create(&paths, "Fits", &fits, false).is_ok());
     }
 
     #[test]
-    fn old_contract_key_terms_id_is_renamed() {
+    fn migration_upgrades_only_recognizable_templates_once() {
         let (_dir, paths) = paths();
         let _ = list(&paths);
         let mut recipes = list(&paths);
         if let Some(recipe) = recipes.iter_mut().find(|r| r.id == "document-key-terms") {
             recipe.id = "contract-key-terms".into();
         }
-        write(&paths, &recipes).unwrap();
+        let edited = "Mi resumen con «un campo personalizado»";
+        recipes
+            .iter_mut()
+            .find(|r| r.id == "one-page-brief")
+            .unwrap()
+            .prompt = edited.into();
+        let es = default_recipes_in("es")
+            .into_iter()
+            .find(|r| r.id == "compare-documents")
+            .unwrap();
+        let old = recipes.iter_mut().find(|r| r.id == es.id).unwrap();
+        old.prompt = es.prompt.replace("«@ ", "«");
+        old.needs_shelf = false;
+        old.name = "Mis ofertas".into();
+        crate::paths::write_json(
+            &paths.recipes_path(),
+            &serde_json::json!({"recipes": recipes}),
+        )
+        .unwrap();
         let loaded = list(&paths);
+        let migrated = loaded.iter().find(|r| r.id == es.id).unwrap();
+        assert_eq!(migrated.prompt, es.prompt);
+        assert!(migrated.needs_shelf);
+        assert_eq!(migrated.name, "Mis ofertas");
+        assert_eq!(
+            loaded
+                .iter()
+                .find(|r| r.id == "one-page-brief")
+                .unwrap()
+                .prompt,
+            edited
+        );
+        update(&paths, &es.id, "Plain", &es.prompt, false).unwrap();
+        assert!(
+            !list(&paths)
+                .iter()
+                .find(|r| r.id == es.id)
+                .unwrap()
+                .needs_shelf
+        );
         assert!(loaded.iter().any(|r| r.id == "document-key-terms"));
         assert!(!loaded.iter().any(|r| r.id == "contract-key-terms"));
     }

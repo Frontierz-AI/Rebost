@@ -93,6 +93,9 @@
   </keywords>
 
   <releases>
+    <release version="1.5.0" date="2026-12-12">
+      <description><p>Search inside a Shelf and jump to a page or a moment in a recording. Drop a recording into Chat to read the transcript or prepare meeting minutes with sources. Open files from your file manager and choose where Rebost should keep them.</p></description>
+    </release>
     <release version="1.4.1" date="2026-12-11">
       <description><p>Answers no longer start with the AI's reasoning in some replies from Qwen4 35B A3B, and no longer say they waited for another answer when nothing else was running.</p></description>
     </release>

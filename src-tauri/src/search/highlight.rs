@@ -1,4 +1,4 @@
-//! Where a conversation search query occurs in a message, for snippets.
+//! Text ranges for highlighted snippets in conversations and files.
 
 use std::collections::HashSet;
 use std::ops::Range;
@@ -9,6 +9,24 @@ use super::schema::STEM_LANGS;
 use super::SearchIndex;
 
 impl SearchIndex {
+    /// A complete phrase is a better playback cue than an earlier occurrence
+    /// of just one of its words. Compare the same folded tokens the index uses.
+    pub(super) fn phrase_ranges(&self, text: &str, phrase: &[String]) -> Option<Vec<Range<usize>>> {
+        let mut analyzer = self.index.tokenizers().get("rebost_exact")?;
+        let mut stream = analyzer.token_stream(text);
+        let mut window = std::collections::VecDeque::with_capacity(phrase.len());
+        while let Some(token) = stream.next() {
+            if window.len() == phrase.len() {
+                window.pop_front();
+            }
+            window.push_back((token.text.clone(), token.offset_from..token.offset_to));
+            if window.iter().map(|(word, _)| word).eq(phrase) {
+                return Some(window.into_iter().map(|(_, range)| range).collect());
+            }
+        }
+        None
+    }
+
     /// Byte ranges in `text` that match `query` the way message search does:
     /// the same folded exact tokens (case and accents ignored, stopwords
     /// skipped) and, when the message has a stem language, the same stems.
@@ -135,6 +153,20 @@ mod tests {
             .is_empty());
         // Two letters are too few to search as a prefix.
         assert!(search.highlight_ranges(text, "to", None, true).is_empty());
+    }
+
+    #[test]
+    fn a_phrase_cues_the_first_complete_match_even_across_accents() {
+        let (_dir, search) = index();
+        let text =
+            "Presupuesto anterior.\n\n## 0:14\n\nConfirmamos el PRESUPUESTO del año que viene.";
+        let words = search.exact_tokens("presupuesto del ano");
+        let matches = search.phrase_ranges(text, &words).unwrap();
+        assert_eq!(marked(text, &matches), ["PRESUPUESTO", "del", "año"]);
+        assert_eq!(
+            crate::voice::cue_before(&text[..matches[0].start]).as_deref(),
+            Some("0:14")
+        );
     }
 
     #[test]

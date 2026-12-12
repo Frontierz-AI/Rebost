@@ -2,21 +2,12 @@
 
 mod common;
 
-use common::test_app;
+use common::{link_model, test_app};
 use rebost::chat::{conversations::Conversations, images, ChatService};
 use rebost::engine::Engine;
 use rebost::settings::{InstalledModel, VisionProjector};
 use std::io::Cursor;
 use std::path::Path;
-
-fn link(source: &Path, target: &Path) {
-    #[cfg(unix)]
-    std::os::unix::fs::symlink(source, target).unwrap();
-    #[cfg(windows)]
-    if std::fs::hard_link(source, target).is_err() {
-        std::fs::copy(source, target).unwrap();
-    }
-}
 
 #[ignore = "needs REBOST_ENGINE_ARCHIVE, REBOST_VISION_MODEL and REBOST_VISION_PROJECTOR"]
 #[tokio::test(flavor = "multi_thread")]
@@ -25,11 +16,11 @@ async fn images_reach_the_model_and_survive_reopening() {
     let projector = std::env::var("REBOST_VISION_PROJECTOR").expect("vision projector path");
     let app = test_app();
     std::fs::create_dir_all(app.ctx.models_dir()).unwrap();
-    link(
+    link_model(
         Path::new(&model),
         &app.ctx.models_dir().join("vision-test.gguf"),
     );
-    link(
+    link_model(
         Path::new(&projector),
         &app.ctx.models_dir().join("vision-projector.gguf"),
     );
@@ -65,7 +56,7 @@ async fn images_reach_the_model_and_survive_reopening() {
             resolved.size,
             Some(std::fs::metadata(&projector).unwrap().len())
         );
-        link(
+        link_model(
             Path::new(&projector),
             &app.ctx
                 .models_dir()
@@ -139,11 +130,12 @@ async fn images_reach_the_model_and_survive_reopening() {
     eprintln!("direct vision probe: {:?}", direct.answer);
     assert!(direct.answer.to_lowercase().contains("red"));
     let answer = chat
-        .send_with_images(
+        .send_turn(
             &thread.id,
             "What is the main color of this image? Answer with one color word.",
             None,
             std::slice::from_ref(&image.id),
+            None,
         )
         .await
         .unwrap();
@@ -188,7 +180,7 @@ async fn images_reach_the_model_and_survive_reopening() {
             limits,
         )
         .unwrap();
-        let comparison = chat.send_with_images(&thread.id, "What are the colors of these two images, in order? Answer only with the two color names.", None, &[image.id.clone(), second.id]).await.unwrap();
+        let comparison = chat.send_turn(&thread.id, "What are the colors of these two images, in order? Answer only with the two color names.", None, &[image.id.clone(), second.id], None).await.unwrap();
         eprintln!("two image comparison: {:?}", comparison.text);
         assert_eq!(comparison.status, "done");
         assert!(
@@ -210,7 +202,7 @@ async fn images_reach_the_model_and_survive_reopening() {
     // Switching to text-only must reject the image before saving a misleading user turn.
     let before = Conversations::messages(&app.ctx.paths, &thread.id).len();
     assert!(chat
-        .send_with_images(&thread.id, "Read it", None, &[image.id])
+        .send_turn(&thread.id, "Read it", None, &[image.id], None)
         .await
         .is_err());
     assert_eq!(

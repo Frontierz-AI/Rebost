@@ -5,7 +5,6 @@ use serde_json::json;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
@@ -47,8 +46,6 @@ pub struct ImportResult {
     pub queued: u32,
     pub names: Vec<String>,
     #[serde(default)]
-    pub cancelled: bool,
-    #[serde(default)]
     pub at_limit: bool,
     #[serde(default)]
     pub skipped_long: u32,
@@ -67,9 +64,6 @@ pub struct AddLinkedResult {
 pub struct PendingImports {
     paths: Mutex<HashSet<PathBuf>>,
 }
-
-const DROP_WAIT_ATTEMPTS: u32 = 20;
-const DROP_WAIT_STEP: Duration = Duration::from_millis(25);
 
 impl PendingImports {
     pub fn new() -> Self {
@@ -99,9 +93,12 @@ impl PendingImports {
         out
     }
 
-    pub fn take_all(&self) -> Vec<PathBuf> {
-        let mut set = crate::core::mutex_lock(&self.paths);
-        set.drain().collect()
+    fn admitted(&self, paths: Vec<PathBuf>) -> Vec<PathBuf> {
+        let set = crate::core::mutex_lock(&self.paths);
+        paths
+            .into_iter()
+            .filter(|path| set.contains(&normalize_import_path(path)))
+            .collect()
     }
 }
 
@@ -115,15 +112,37 @@ fn normalize_import_path(path: &Path) -> PathBuf {
     std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
 }
 
-async fn take_dropped(pending: &PendingImports) -> Vec<PathBuf> {
-    for _ in 0..DROP_WAIT_ATTEMPTS {
-        let paths = pending.take_all();
-        if !paths.is_empty() {
-            return paths;
-        }
-        tokio::time::sleep(DROP_WAIT_STEP).await;
-    }
-    Vec::new()
+/// Inspect only OS-selected paths, before creating a conversation or copying files.
+#[tauri::command]
+pub async fn import_has_audio(
+    pending: State<'_, PendingImports>,
+    paths: Vec<PathBuf>,
+) -> CmdResult<bool> {
+    let paths = pending.admitted(paths);
+    tokio::task::spawn_blocking(move || {
+        paths.iter().any(|path| {
+            if path.is_dir() {
+                crate::shelf::scan_new_files(
+                    path,
+                    crate::shelf::DEFAULT_FILE_LIMIT,
+                    &HashSet::new(),
+                    true,
+                )
+                .files
+                .iter()
+                .any(|f| crate::voice::is_audio_file(f))
+            } else {
+                crate::voice::is_audio_file(path)
+            }
+        })
+    })
+    .await
+    .map_err(friendly)
+}
+
+#[tauri::command]
+pub fn discard_import(pending: State<'_, PendingImports>, paths: Vec<PathBuf>) {
+    pending.take_allowed(paths);
 }
 
 pub(crate) fn shelf_view(shelf: &crate::shelf::Shelf, stats: ShelfStats) -> ShelfView {
@@ -244,7 +263,7 @@ pub fn shelves_list(
 pub fn shelf_get(ctx: State<'_, Arc<Ctx>>, shelf_id: String) -> CmdResult<ShelfView> {
     require_id(&shelf_id)?;
     let library = crate::core::read_lock(&ctx.library);
-    let shelf = library.shelf(&shelf_id).ok_or("Shelf not found")?;
+    let shelf = library.shelf(&shelf_id).ok_or("errors.notAvailable")?;
     Ok(shelf_view(
         shelf,
         ctx.ingest_queue
@@ -437,7 +456,6 @@ async fn import_copied_paths(
         return Ok(ImportResult {
             queued: 0,
             names: Vec::new(),
-            cancelled: false,
             at_limit: false,
             skipped_long: 0,
         });
@@ -445,12 +463,13 @@ async fn import_copied_paths(
     let shelf = crate::core::read_lock(&ctx.library)
         .shelf(&shelf_id)
         .cloned()
-        .ok_or("Shelf not found")?;
+        .ok_or("errors.notAvailable")?;
     let remaining = crate::ingest::remaining_file_slots(ctx, &shelf_id);
     let copied = {
         let shelf = shelf.clone();
+        let voice = crate::core::read_lock(&ctx.settings).voice_ready();
         tokio::task::spawn_blocking(move || {
-            crate::shelf::import_into_shelf(&shelf, &dropped, remaining)
+            crate::shelf::import_into_shelf(&shelf, &dropped, remaining, voice)
         })
         .await
         .map_err(friendly)?
@@ -483,15 +502,12 @@ async fn import_copied_paths(
     Ok(ImportResult {
         queued,
         names,
-        cancelled: false,
         at_limit: copied.at_limit,
         skipped_long: copied.skipped_long,
     })
 }
 
 /// Import files the OS just dropped or the picker just returned.
-/// Empty `paths` consumes the latest native drop. Other paths must already
-/// be on the allowlist; the webview cannot pass an arbitrary file.
 #[tauri::command]
 pub async fn shelf_import_paths(
     ctx: State<'_, Arc<Ctx>>,
@@ -505,13 +521,9 @@ pub async fn shelf_import_paths(
         .shelf(&shelf_id)
         .is_none()
     {
-        return Err("Shelf not found".into());
+        return Err("errors.notAvailable".into());
     }
-    let dropped = if paths.is_empty() {
-        take_dropped(&pending).await
-    } else {
-        pending.take_allowed(paths.into_iter().map(PathBuf::from).collect())
-    };
+    let dropped = pending.take_allowed(paths.into_iter().map(PathBuf::from).collect());
     import_copied_paths(&ctx, &ingestor, shelf_id, dropped).await
 }
 
@@ -521,15 +533,15 @@ pub async fn shelf_import_paths(
 pub async fn pick_files(
     app: AppHandle,
     pending: State<'_, PendingImports>,
-    ctx: State<'_, Arc<Ctx>>,
     engine: State<'_, Arc<crate::engine::Engine>>,
-    images_only: Option<bool>,
+    images_only: bool,
+    documents_only: bool,
 ) -> CmdResult<Option<Vec<String>>> {
-    let vision = engine.vision_limits().is_some();
-    if images_only == Some(true) && !vision {
+    let vision = !documents_only && engine.vision_limits().is_some();
+    if images_only && !vision {
         return Err(friendly("image-unavailable"));
     }
-    let mut extensions: Vec<&str> = if images_only == Some(true) {
+    let mut extensions: Vec<&str> = if images_only {
         Vec::new()
     } else {
         crate::ingest::extract::supported_extensions()
@@ -537,7 +549,7 @@ pub async fn pick_files(
             .map(String::as_str)
             .collect()
     };
-    if images_only != Some(true) && crate::core::read_lock(&ctx.settings).voice_ready() {
+    if !images_only {
         extensions.extend(crate::voice::AUDIO_EXTENSIONS);
     }
     extensions.sort_unstable();
@@ -565,31 +577,6 @@ pub async fn pick_files(
     ))
 }
 
-/// "Add files" button — file picker variant of import.
-#[tauri::command]
-pub async fn shelf_import_dialog(
-    app: AppHandle,
-    ctx: State<'_, Arc<Ctx>>,
-    ingestor: State<'_, Ingestor>,
-    shelf_id: String,
-) -> CmdResult<ImportResult> {
-    require_id(&shelf_id)?;
-    let Some(files) = app.dialog().file().blocking_pick_files() else {
-        return Ok(ImportResult {
-            queued: 0,
-            names: Vec::new(),
-            cancelled: true,
-            at_limit: false,
-            skipped_long: 0,
-        });
-    };
-    let paths: Vec<PathBuf> = files
-        .into_iter()
-        .filter_map(|f| f.into_path().ok())
-        .collect();
-    import_copied_paths(&ctx, &ingestor, shelf_id, paths).await
-}
-
 /// List documents in a shelf, newest first.
 #[tauri::command]
 pub fn shelf_documents(ctx: State<'_, Arc<Ctx>>, shelf_id: String) -> CmdResult<Vec<DocumentMeta>> {
@@ -598,6 +585,24 @@ pub fn shelf_documents(ctx: State<'_, Arc<Ctx>>, shelf_id: String) -> CmdResult<
     let mut docs = crate::core::read_lock(&ctx.library).documents(&shelf_id);
     docs.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
     Ok(docs)
+}
+
+/// Find passages without starting or downloading a chat model.
+#[tauri::command]
+pub async fn shelf_search(
+    ctx: State<'_, Arc<Ctx>>,
+    shelf_id: String,
+    query: String,
+    documents: Option<Vec<String>>,
+) -> CmdResult<crate::search::shelf::ShelfResults> {
+    require_id(&shelf_id)?;
+    let ctx = ctx.inner().clone();
+    tokio::task::spawn_blocking(move || {
+        crate::search::shelf::lookup(&ctx, &shelf_id, &query, documents.as_deref())
+    })
+    .await
+    .map_err(friendly)?
+    .map_err(friendly)
 }
 
 /// Read the cached card for a document.
@@ -609,13 +614,12 @@ pub fn document_card(
 ) -> CmdResult<Card> {
     require_id(&shelf_id)?;
     require_id(&doc_id)?;
-    let doc_id = crate::core::read_lock(&ctx.library).current_id(&shelf_id, &doc_id);
     crate::ingest::card::read_card(&ctx.paths.card_path(&shelf_id, &doc_id)).map_err(friendly)
 }
 
 /// Read a window of extracted text for the source panel or drawer.
 #[tauri::command]
-pub fn document_text(
+pub async fn document_text(
     ctx: State<'_, Arc<Ctx>>,
     shelf_id: String,
     doc_id: String,
@@ -627,30 +631,44 @@ pub fn document_text(
 ) -> CmdResult<crate::ingest::excerpt::DocumentExcerpt> {
     require_id(&shelf_id)?;
     require_id(&doc_id)?;
-    let doc_id = crate::core::read_lock(&ctx.library).current_id(&shelf_id, &doc_id);
-    let text = std::fs::read_to_string(ctx.paths.extracted_path(&shelf_id, &doc_id))
-        .map_err(|_| "No extracted text yet.".to_string())?;
-    let doc = crate::core::read_lock(&ctx.library).document(&shelf_id, &doc_id);
-    let pages = doc.as_ref().and_then(|doc| doc.pages);
-    let version_changed = source_hash
-        .as_ref()
-        .is_some_and(|hash| doc.as_ref().is_none_or(|doc| &doc.hash != hash));
-    let start_char = if version_changed { None } else { start_char };
+    let doc = {
+        let library = crate::core::read_lock(&ctx.library);
+        if source_hash.is_some() {
+            library.cited_document(&shelf_id, &doc_id)?
+        } else {
+            library
+                .document(&shelf_id, &doc_id)
+                .ok_or("source-missing")?
+        }
+    };
+    if doc.status != crate::types::DocStatus::Ready {
+        return Err("source-missing".into());
+    }
+    let text = tokio::fs::read_to_string(ctx.paths.extracted_path(&shelf_id, &doc.id))
+        .await
+        .map_err(|_| "source-missing".to_string())?;
+    let version_changed = source_hash.is_some_and(|hash| doc.hash != hash);
+    let start_char = if version_changed && around.is_some() {
+        None
+    } else {
+        start_char
+    };
     let mut around = around.filter(|s| !s.trim().is_empty());
     if around.is_none() && start_char.is_none() {
-        around = ctx.search.passage_needle(&doc_id, page, section.as_deref());
+        around = ctx.search.passage_needle(&doc.id, page, section.as_deref());
     }
     let mut excerpt = crate::ingest::excerpt::from_text(
         &text,
         start_char,
         &crate::ingest::excerpt::LocateHint {
             page,
-            pages,
+            pages: doc.pages,
             section,
             around,
         },
     );
     excerpt.version_changed = version_changed;
+    excerpt.path = Some(doc.path);
     Ok(excerpt)
 }
 
@@ -666,7 +684,7 @@ pub async fn document_reprocess(
     require_id(&doc_id)?;
     let doc = crate::core::read_lock(&ctx.library)
         .document(&shelf_id, &doc_id)
-        .ok_or("File not found")?;
+        .ok_or("errors.notAvailable")?;
     ingestor
         .enqueue(Job::Process(ProcessJob {
             shelf_id: doc.shelf_id,
@@ -715,7 +733,7 @@ pub async fn shelf_retry_failed(
 
 pub(crate) fn ensure_shelf_path(ctx: &Ctx, path: &str) -> CmdResult<()> {
     if !crate::core::read_lock(&ctx.library).allows_open_path(std::path::Path::new(path)) {
-        return Err("That file is not in a Shelf Rebost knows.".into());
+        return Err("errors.notInShelf".into());
     }
     Ok(())
 }
@@ -745,7 +763,7 @@ fn resolve_linked_source_id(source_id: Option<String>, path: Option<String>) -> 
     if let Some(path) = path.filter(|path| !path.is_empty()) {
         return Ok(crate::ids::source_id(&path));
     }
-    Err(rust_i18n::t!("errors.folderNotFound").into())
+    Err("errors.folderNotFound".into())
 }
 
 #[cfg(test)]
@@ -776,7 +794,7 @@ mod tests {
         assert_eq!(ensure_shelf_path(&ctx, &inside.to_string_lossy()), Ok(()));
         assert_eq!(
             ensure_shelf_path(&ctx, "/tmp/not-in-a-shelf.md"),
-            Err("That file is not in a Shelf Rebost knows.".into())
+            Err("errors.notInShelf".into())
         );
     }
 
@@ -857,7 +875,7 @@ mod tests {
         pending.admit(std::iter::once(allowed.clone()));
         let got = pending.take_allowed(vec![other.clone(), allowed.clone()]);
         assert_eq!(got, vec![allowed.clone()]);
-        assert!(pending.take_all().is_empty());
+        assert!(pending.take_allowed(vec![allowed]).is_empty());
     }
 
     #[test]
@@ -870,8 +888,8 @@ mod tests {
         std::fs::write(&other, "b").unwrap();
         pending.admit(std::iter::once(allowed.clone()));
         assert!(pending.take_allowed(vec![other]).is_empty());
-        let remaining = pending.take_all();
-        assert_eq!(remaining, vec![normalize_import_path(&allowed)]);
+        let remaining = pending.take_allowed(vec![allowed.clone()]);
+        assert_eq!(remaining, vec![allowed]);
     }
 
     #[test]

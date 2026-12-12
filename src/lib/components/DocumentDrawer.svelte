@@ -1,6 +1,7 @@
 <script lang="ts">
   import {
     api,
+    userFacingError,
     formatBytes,
     formatWhen,
     piiEmptyHint,
@@ -10,6 +11,8 @@
     type DocumentTextWindow,
   } from "$lib/api";
   import { t } from "$lib/i18n.svelte";
+  import RecordingActions from "./RecordingActions.svelte";
+  import { isRecording } from "$lib/recording";
   import CopyActions from "$lib/components/CopyActions.svelte";
   import Markdown from "$lib/components/Markdown.svelte";
   import { formatCardSummary } from "$lib/markdown";
@@ -33,7 +36,7 @@
   function statusLabel(document: DocumentMeta): string {
     if (document.status === "ready") return t("documents.ready");
     if (document.status === "reading") return t("documents.reading");
-    return document.error ?? t("documents.couldntRead");
+    return document.error ? userFacingError(document.error) : t("documents.couldntRead");
   }
 
   let excerpt = $state<DocumentTextWindow | null>(null);
@@ -275,7 +278,9 @@
           <FolderOpen size={13} class="shrink-0" aria-hidden="true" />
           {t("documents.showInFolder")}
         </button>
-        {#if doc.status === "ready" && extractedText === null}
+        {#if doc.status === "ready" && isRecording(doc.path)}
+          <RecordingActions {doc} />
+        {:else if doc.status === "ready" && extractedText === null}
           <button
             type="button"
             class="btn-outline shrink-0 !text-[12px] whitespace-nowrap"

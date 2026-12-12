@@ -22,6 +22,42 @@
     ]
   },
   "bundle": {
+    "fileAssociations": [
+      {
+        "name": "Documents and recordings",
+        "role": "Viewer",
+        "rank": "Alternate",
+        "ext": ["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "md", "markdown", "txt", "rtf", "csv", "tsv", "eml", "msg", "epub", "html", "htm", "xhtml", "mp3", "m4a", "aac", "wav", "flac", "ogg", "oga"],
+        "contentTypes": [
+          "com.adobe.pdf",
+          "com.microsoft.word.doc",
+          "org.openxmlformats.wordprocessingml.document",
+          "com.microsoft.excel.xls",
+          "org.openxmlformats.spreadsheetml.sheet",
+          "com.microsoft.powerpoint.ppt",
+          "org.openxmlformats.presentationml.presentation",
+          "org.oasis-open.opendocument.text",
+          "org.oasis-open.opendocument.spreadsheet",
+          "org.oasis-open.opendocument.presentation",
+          "net.daringfireball.markdown",
+          "public.plain-text",
+          "public.rtf",
+          "public.comma-separated-values-text",
+          "public.tab-separated-values-text",
+          "public.email-message",
+          "com.microsoft.outlook.msg",
+          "org.idpf.epub-container",
+          "public.html",
+          "public.xhtml",
+          "public.mp3",
+          "public.mpeg-4-audio",
+          "public.aac-audio",
+          "com.microsoft.waveform-audio",
+          "org.xiph.flac",
+          "org.xiph.ogg-audio"
+        ]
+      }
+    ],
     "targets": ["dmg"]
   }
 }

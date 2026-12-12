@@ -104,7 +104,20 @@ export interface SourcePassage {
   writtenByRebost?: boolean;
 }
 
+export interface ShelfHit {
+  source: SourcePassage;
+  snippet: SnippetSegment[];
+}
+
+export interface FileSelection {
+  shelfId: string;
+  query?: string;
+  minutes?: boolean;
+  files: { id: string; hash: string; name: string }[];
+}
+
 export interface DocumentTextWindow {
+  path?: string;
   versionChanged?: boolean;
   text: string;
   startChar: number;
@@ -164,6 +177,7 @@ export interface SavedDocument {
 }
 
 export interface StoredMessage {
+  selection?: FileSelection;
   images?: ChatImage[];
   id: string;
   role: "user" | "assistant";
@@ -364,7 +378,6 @@ export interface ModelsMoveEvent {
 export interface ImportResult {
   queued: number;
   names: string[];
-  cancelled: boolean;
   atLimit: boolean;
   skippedLong?: number;
 }
@@ -380,7 +393,7 @@ export interface Recipe {
   name: string;
   prompt: string;
   builtin: boolean;
-  needsShelf?: boolean;
+  needsShelf: boolean;
 }
 
 export type ExternalLink = "repository" | "releases";
@@ -479,154 +492,17 @@ export function invokeError(error: unknown): string {
   return String(error);
 }
 
-const USER_ERROR_FALLBACK = () => t("errors.fallback");
-
-const BANNED_ERROR_TERMS = [
-  "gguf",
-  "llama",
-  "sha-256",
-  "sha256",
-  "vulkan",
-  "tantivy",
-  "ocr",
-  "tessdata",
-  "loopback",
-  "llama-server",
-  "aarch64",
-  "x86_64",
-  "tok/s",
-  "checksum",
-] as const;
-
-/** Two-beat toast copy. Pins stay behind Diagnostics. */
+/** Only catalog keys cross the command boundary. Unknown details stay out of toasts. */
 export function userFacingError(error: unknown): string {
-  const trimmed = invokeError(error).trim();
-  if (!trimmed) return USER_ERROR_FALLBACK();
-  const imageErrors = [
-    "startFailed",
-    "unavailable",
-    "tooLarge",
-    "format",
-    "tooMany",
-    "limitsChanged",
-    "missing",
-    "storageFull",
-    "invalid",
-  ];
-  for (const key of imageErrors) if (trimmed === t(`images.${key}`)) return trimmed;
-  const imageCodes: Record<string, string> = {
-    "image-start-failed": "startFailed",
-    "image-unavailable": "unavailable",
-    "image-too-large": "tooLarge",
-    "image-format": "format",
-    "image-count": "tooMany",
-    "image-limits-changed": "limitsChanged",
-    "image-missing": "missing",
-    "image-storage-full": "storageFull",
-    "image-invalid": "invalid",
-  };
-  if (imageCodes[trimmed]) return t(`images.${imageCodes[trimmed]}`);
-  if (["errors.promptTooLong", "errors.attachmentsFailed"].some((key) => trimmed === t(key)))
-    return trimmed;
-  const lower = trimmed.toLowerCase();
-
-  if (lower.includes("invalid id")) return t("errors.invalidId");
-  if (lower.includes("models-folder-missing")) return t("errors.modelsFolderMissing");
-  if (lower.includes("not in a shelf") || lower.includes("not allowed")) {
-    return t("errors.notInShelf");
+  const code = invokeError(error);
+  if (code.startsWith("errors.shelfExists:")) {
+    return t("errors.shelfExists", { name: code.slice("errors.shelfExists:".length) });
   }
-  if (
-    lower.includes("shelf not found") ||
-    lower.includes("file not found") ||
-    lower.includes("thread not found") ||
-    lower.includes("recipe not found")
-  ) {
-    return t("errors.notAvailable");
+  if (code === "explore.couldntReach" || /^(errors|images|voice|documents)\.\w+$/.test(code)) {
+    const message = t(code);
+    if (message !== code) return message;
   }
-  if (lower.includes("model file missing")) return t("errors.aiMissing");
-  if (lower.includes("no ai model") || lower.includes("no model installed")) {
-    return t("errors.needsAi");
-  }
-  if (lower.includes("switch-failed")) {
-    return t("errors.switchFailed");
-  }
-  if (lower.includes("warmup-failed")) {
-    return t("errors.warmupFailed");
-  }
-  if (lower.includes("incompatible-format")) {
-    return t("errors.incompatible");
-  }
-  if (
-    lower.includes("llama-server") ||
-    lower.includes("health timeout") ||
-    lower.includes("no free port") ||
-    lower.includes("engine archive") ||
-    lower.includes("engine binary")
-  ) {
-    return t("errors.notReady");
-  }
-  if (
-    lower.includes("verification failed") ||
-    lower.includes("sha-256") ||
-    lower.includes("sha256") ||
-    lower.includes("checksum")
-  ) {
-    return t("errors.verifyFailed");
-  }
-  if (
-    lower.includes("generation failed") ||
-    lower.includes("generation stalled") ||
-    lower.includes("empty generation") ||
-    lower.includes("chat stream")
-  ) {
-    return t("errors.generationFailed");
-  }
-  if (lower.includes("stalled")) {
-    return t("errors.downloadStalled");
-  }
-  if (lower.includes("rate-limited") || lower.includes("rate limited")) {
-    return t("errors.rateLimited");
-  }
-  if (
-    lower.includes("download failed") ||
-    lower.includes("incomplete range") ||
-    lower.includes("range wrote") ||
-    lower.includes("server ignored range")
-  ) {
-    return t("errors.downloadFailed");
-  }
-  if (
-    lower.includes(".gguf") ||
-    lower.includes("gguf") ||
-    lower.includes("invalid model") ||
-    lower.includes("unsupported model") ||
-    lower.includes("no usable model") ||
-    lower.includes("no model layer")
-  ) {
-    return t("errors.aiUnavailable");
-  }
-  if (lower.includes("couldn't read any text")) {
-    return t("errors.noText");
-  }
-  if (lower.includes("audio format isn't supported")) {
-    return t("voice.unsupportedAudio");
-  }
-  if (lower.includes("unsupported format")) {
-    return t("errors.unsupportedType");
-  }
-  if (lower.includes("invalid file name")) {
-    return t("errors.badFileName");
-  }
-
-  if (alreadyQuietError(trimmed, lower)) return trimmed;
-  return USER_ERROR_FALLBACK();
-}
-
-function alreadyQuietError(text: string, lower: string): boolean {
-  if ([...text].length > 180) return false;
-  if (BANNED_ERROR_TERMS.some((pin) => lower.includes(pin))) return false;
-  if (lower.includes("::") || lower.includes(".rs") || lower.includes("anyhow")) return false;
-  return text.endsWith(".") || text.endsWith("?");
+  return t("errors.fallback");
 }
 
 // Commands
@@ -650,10 +526,21 @@ export const api = {
     if (source.path) payload.path = source.path;
     return invoke<void>("shelf_remove_source", payload);
   },
+  quickLook: (shelfId: string, ids: string[], index: number) =>
+    invoke<string>("quick_look", { shelfId, ids, index }),
+  openFilesPending: () => invoke<string[]>("open_files_pending"),
+  openFilesResolve: (paths: string[], accept: boolean) =>
+    invoke<string[]>("open_files_resolve", { paths, accept }),
   shelfImportPaths: (shelfId: string, paths: string[]) =>
     invoke<ImportResult>("shelf_import_paths", { shelfId, paths }),
-  shelfImportDialog: (shelfId: string) => invoke<ImportResult>("shelf_import_dialog", { shelfId }),
-  pickFiles: (imagesOnly = false) => invoke<string[] | null>("pick_files", { imagesOnly }),
+  pickFiles: (imagesOnly = false, documentsOnly = false) =>
+    invoke<string[] | null>("pick_files", { imagesOnly, documentsOnly }),
+  importHasAudio: (paths: string[]) => invoke<boolean>("import_has_audio", { paths }),
+  discardImport: (paths: string[]) => invoke<void>("discard_import", { paths }),
+  recordingClip: (shelfId: string, docId: string, hash: string, atMs: number) =>
+    invoke<ArrayBuffer>("recording_clip", { shelfId, docId, hash, atMs }),
+  shelfSearch: (shelfId: string, query: string, documents: string[] | null) =>
+    invoke<{ hits: ShelfHit[]; more: boolean }>("shelf_search", { shelfId, query, documents }),
   shelfDocuments: (shelfId: string) => invoke<DocumentMeta[]>("shelf_documents", { shelfId }),
   documentCard: (shelfId: string, docId: string) =>
     invoke<Card>("document_card", { shelfId, docId }),
@@ -697,8 +584,14 @@ export const api = {
   threadEnsureUploadShelf: (threadId: string) =>
     invoke<ShelfView>("thread_ensure_upload_shelf", { threadId }),
   threadDelete: (threadId: string) => invoke<void>("thread_delete", { threadId }),
-  chatSend: (threadId: string, text: string, shelfId?: string | null, imageIds: string[] = []) =>
-    invoke<void>("chat_send", { threadId, text, shelfId, imageIds }),
+  chatSend: (
+    threadId: string,
+    text: string,
+    shelfId?: string | null,
+    imageIds: string[] = [],
+    selection?: FileSelection,
+  ) =>
+    invoke<void>("chat_send", { threadId, text, shelfId, imageIds, selection: selection ?? null }),
   chatImageAdd: (threadId: string, name: string, input: { data?: string; path?: string }) =>
     invoke<ChatImage>("chat_image_add", { threadId, name, ...input }),
   chatImageRead: (threadId: string, imageId: string, thumbnail = true) =>
@@ -778,9 +671,10 @@ export const api = {
   showUpdateWindow: () => invoke<void>("show_update_window"),
 
   recipesList: () => invoke<Recipe[]>("recipes_list"),
-  recipeCreate: (name: string, prompt: string) => invoke<Recipe>("recipe_create", { name, prompt }),
-  recipeUpdate: (id: string, name: string, prompt: string) =>
-    invoke<Recipe>("recipe_update", { id, name, prompt }),
+  recipeCreate: (name: string, prompt: string, needsShelf: boolean) =>
+    invoke<Recipe>("recipe_create", { name, prompt, needsShelf }),
+  recipeUpdate: (id: string, name: string, prompt: string, needsShelf: boolean) =>
+    invoke<Recipe>("recipe_update", { id, name, prompt, needsShelf }),
   recipeDelete: (id: string) => invoke<void>("recipe_delete", { id }),
   recipesRestoreDefaults: () => invoke<Recipe[]>("recipes_restore_defaults"),
   recipeResetDefault: (id: string) => invoke<Recipe>("recipe_reset_default", { id }),
@@ -872,6 +766,7 @@ export type Approval = { id: string; threadId: string } & (
 export type ApprovalEvent = Approval | { id: string; threadId: string; resolved: true };
 
 export const events = {
+  openFiles: (h: () => void) => onEvent("rebost://open-files", h),
   approval: (h: (event: ApprovalEvent) => void) => onEvent("rebost://approval", h),
   engine: (h: (s: EngineStatus) => void) => onEvent("rebost://engine", h),
   download: (h: (d: DownloadEvent) => void) => onEvent("rebost://download", h),
@@ -945,24 +840,7 @@ export function downloadHeadline(download: DownloadEvent): string {
 /** Toast for a failed model or engine download. Null when the user cancelled. */
 export function downloadErrorMessage(error: string): string | null {
   if (error === "cancelled") return null;
-  switch (error) {
-    case "verification failed":
-      return t("errors.verifyFailed");
-    case "stalled":
-      return t("errors.downloadStalled");
-    case "switch-failed":
-      return t("errors.switchFailed");
-    case "warmup-failed":
-      return t("errors.warmupFailed");
-    case "incompatible-format":
-      return t("errors.incompatible");
-    case "models-folder-missing":
-      return t("errors.modelsFolderMissing");
-    case "models-folder-full":
-      return t("errors.modelsFolderFull");
-    default:
-      return t("errors.downloadFailed");
-  }
+  return userFacingError(error);
 }
 
 const MONTH_KEYS = [

@@ -158,11 +158,13 @@ Never put a personal mobile on the door."
         &ctx.paths,
         "Harbor hours",
         "What hours do we keep, and which file should I trust if two notes disagree?",
+        true,
     )?;
     rebost::recipes::create(
         &ctx.paths,
         "Door number",
         "What number goes on the door? Quote the FAQ and Decisions.",
+        true,
     )?;
 
     let staging = data_dir.join("seed-staging");
@@ -210,7 +212,8 @@ async fn import_shelf(ctx: &Arc<Ctx>, name: &str, files: &[PathBuf]) -> anyhow::
         library.create_shelf(&ctx.paths, name, &shelf_root)?
     };
     let copied =
-        rebost::shelf::import_into_shelf(&shelf, files, rebost::shelf::DEFAULT_FILE_LIMIT)?.files;
+        rebost::shelf::import_into_shelf(&shelf, files, rebost::shelf::DEFAULT_FILE_LIMIT, false)?
+            .files;
     for file in copied {
         let rel = file
             .strip_prefix(&shelf.managed_path)
@@ -280,6 +283,7 @@ fn new_thread(ctx: &Ctx, shelf_id: Option<&str>, title: &str) -> anyhow::Result<
 fn user(ctx: &Ctx, thread_id: &str, shelf_id: Option<&str>, text: &str) -> anyhow::Result<()> {
     let ts = now();
     let message = StoredMessage {
+        selection: None,
         images: Vec::new(),
         saved: None,
         moved: None,
@@ -310,6 +314,7 @@ fn assistant(
 ) -> anyhow::Result<()> {
     let ts = now();
     let message = StoredMessage {
+        selection: None,
         images: Vec::new(),
         saved: None,
         moved: None,

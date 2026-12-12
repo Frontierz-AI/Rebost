@@ -18,8 +18,9 @@ pub fn recipe_create(
     ctx: State<'_, Arc<Ctx>>,
     name: String,
     prompt: String,
+    needs_shelf: bool,
 ) -> CmdResult<crate::recipes::Recipe> {
-    crate::recipes::create(&ctx.paths, &name, &prompt).map_err(friendly)
+    crate::recipes::create(&ctx.paths, &name, &prompt, needs_shelf).map_err(friendly)
 }
 
 /// Update a recipe's name and prompt.
@@ -29,9 +30,10 @@ pub fn recipe_update(
     id: String,
     name: String,
     prompt: String,
+    needs_shelf: bool,
 ) -> CmdResult<crate::recipes::Recipe> {
     require_id(&id)?;
-    crate::recipes::update(&ctx.paths, &id, &name, &prompt).map_err(friendly)
+    crate::recipes::update(&ctx.paths, &id, &name, &prompt, needs_shelf).map_err(friendly)
 }
 
 /// Delete a recipe by id.

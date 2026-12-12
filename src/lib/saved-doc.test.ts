@@ -1,3 +1,4 @@
+import { t } from "./i18n.svelte";
 import { describe, expect, it } from "vitest";
 import type { SavedDocument, StoredMessage } from "./api";
 import { canSaveToShelf, savedNotice, SAVE_FORMATS, SHELF_FULL, withSaved } from "./saved-doc";
@@ -62,7 +63,10 @@ describe("savedNotice", () => {
     );
     const other = savedNotice({ ...saved, status: "failed", error: "Disk is full." });
     expect(other?.key).toBe("chat.saveFailedNamed");
-    expect(other?.params.reason).toBe("Disk is full.");
+    expect(other?.params.reason).toBe(t("errors.fallback"));
+    expect(
+      savedNotice({ ...saved, status: "failed", error: "errors.saveEmpty" })?.params.reason,
+    ).toBe(t("errors.saveEmpty"));
     expect(other?.canUndo).toBe(false);
   });
 

@@ -236,7 +236,6 @@
     "startTitle": "Start a conversation",
     "startBody": "Ask a question. Choose a Shelf when the answer should come from your files.",
     "chooseShelfForRecipes": "Choose a Shelf to see Recipes that use your files.",
-    "needsAi": "To start using Rebost you need to download an AI.",
     "messageLabel": "Message Rebost",
     "placeholderReady": "Message Rebost…",
     "placeholderNeedsAi": "Install an AI first…",
@@ -381,8 +380,6 @@
     "emptyRegion": "Empty Shelf",
     "dropToFill": "Drop files to add them to this Shelf",
     "dropTypes": "PDFs, Office documents, spreadsheets, presentations, email, and web pages. Rebost reads them on this computer.",
-    "filterByName": "Filter by file name",
-    "filterByNamePlaceholder": "Filter by name",
     "filterBySource": "Filter by source",
     "filterByType": "Filter by type",
     "allSources": "All sources",
@@ -433,7 +430,10 @@
     "removeSynced": "Remove synced folder from this Shelf",
     "removeSyncedHint": "Remove from this Shelf (files stay on disk)",
     "moreSynced": "More synced folders",
-    "showAllRows": "Show all rows for reading or keyboard navigation"
+    "showAllRows": "Show all rows for reading or keyboard navigation",
+    "addedOne": "Added 1 file.",
+    "addedMany": "Added %{count} files.",
+    "options": "Shelf options"
   },
   "documents": {
     "ready": "Ready to use",
@@ -465,7 +465,11 @@
     "citedPassage": "Passage used for this answer",
     "sourceChanged": "This file has changed since the answer was written. The saved passage above comes from the version used for that answer.",
     "currentContext": "Surrounding text in the current file",
-    "sourceUnverified": "The saved passage could not be located in the current file."
+    "sourceUnverified": "The saved passage could not be located in the current file.",
+    "ambiguous": "Several files match this citation. The saved passage is shown above.",
+    "timedOut": "Reading took too long. Try again.",
+    "readFailed": "Check that the file opens and try again.",
+    "quickLook": "Press Space for Quick Look"
   },
   "recipes": {
     "title": "Recipes",
@@ -489,7 +493,9 @@
     "restore": "Restore missing default Recipes",
     "deleteConfirm": "Delete the “%{name}” Recipe?",
     "resetAction": "Reset this Recipe",
-    "resetConfirm": "Reset this Recipe to its original name and prompt?"
+    "resetConfirm": "Reset this Recipe to its original name and prompt?",
+    "needsShelf": "Use a Shelf",
+    "insertFile": "Insert file field"
   },
   "defaults": {
     "recipes": {
@@ -499,15 +505,15 @@
       },
       "one-page-brief": {
         "name": "One-page brief",
-        "prompt": "Give me a one-page brief of «document name» from this Shelf: what it is, the key points, exact dates and amounts, and any risks or open questions."
+        "prompt": "Give me a one-page brief of «@ document name» from this Shelf: what it is, the key points, exact dates and amounts, and any risks or open questions."
       },
       "compare-documents": {
         "name": "Compare two documents",
-        "prompt": "Compare «document A» and «document B» from this Shelf. Start with a two-sentence verdict, then list the differences that matter (payment, dates, obligations, prices, termination) and finish with what we should double-check."
+        "prompt": "Compare «@ document A» and «@ document B» from this Shelf. Start with a two-sentence verdict, then list the differences that matter (payment, dates, obligations, prices, termination) and finish with what we should double-check."
       },
       "document-key-terms": {
         "name": "Document key terms",
-        "prompt": "List the key terms of «document name» from this Shelf as a table: term, what it says, the exact date or amount, and where it says so."
+        "prompt": "List the key terms of «@ document name» from this Shelf as a table: term, what it says, the exact date or amount, and where it says so."
       },
       "minutes-actions": {
         "name": "Minutes → action list",
@@ -686,7 +692,8 @@
     "saveEmpty": "There is no text to save.",
     "saveFailed": "Rebost couldn't write the file to the Shelf folder.",
     "saveUndoFailed": "That document can't be removed from here.",
-    "saveUndoChanged": "The file changed after Rebost saved it, so it was kept. Remove it from Shelves instead."
+    "saveUndoChanged": "The file changed after Rebost saved it, so it was kept. Remove it from Shelves instead.",
+    "selectionChanged": "The selection has changed. Open the files again to check the latest version."
   },
   "pii": {
     "heading": "Personal information",
@@ -772,7 +779,10 @@
     "addedMany": "Added %{count} files to this conversation.",
     "unsupported": "Those files aren't a supported type.",
     "capFull": "This conversation already has %{limit} attached files. Remove some to add more.",
-    "capRest": "A conversation holds up to %{limit} attached files; the rest were left unread."
+    "capRest": "A conversation holds up to %{limit} attached files; the rest were left unread.",
+    "pathTooLong": "Some paths were too long to copy (%{count}). Add the folder or shorten the names.",
+    "openTitle": "Open with Rebost",
+    "destination": "Where should Rebost keep a copy?"
   },
   "images": {
     "pasted": "Pasted image",
@@ -819,6 +829,20 @@
           "lead": "Tidy a Shelf.",
           "body": "Ask Rebost to sort or rename the files in a Shelf. It shows every change first, and you can undo it."
         }
+      },
+      "v1_5": {
+        "find": {
+          "lead": "Where does it say that?",
+          "body": "Search a Shelf to see matching passages. Open the source or ask about the results in Chat."
+        },
+        "meeting": {
+          "lead": "From recording to meeting notes.",
+          "body": "Drag a recording into Chat. Read the transcript, listen to a moment or ask Rebost to draft the minutes."
+        },
+        "open": {
+          "lead": "Open with Rebost.",
+          "body": "Choose Rebost from a file’s Open With menu. Choose a new conversation or a Shelf before a copy is made."
+        }
       }
     }
   },
@@ -854,5 +878,29 @@
     "unsupportedAudio": "This audio format isn't supported. Use MP3, M4A, WAV, FLAC or OGG.",
     "failed": "Rebost couldn't turn speech into text. Try again.",
     "off": "Voice is off. Turn it on in Settings."
+  },
+  "lookup": {
+    "placeholder": "Search names and contents",
+    "inFiles": "Inside files",
+    "empty": "No matches in the text read so far.",
+    "ask": "Ask about these results",
+    "resultsFor": "Results for “%{query}”",
+    "remove": "Remove selection",
+    "prompt": "What do these passages say about “%{query}”?",
+    "askFile": "Ask about this file",
+    "more": "There are more matches. Add a word or use a filter to narrow the results.",
+    "hint": "Write or edit your question. Rebost will use this selection to answer."
+  },
+  "recording": {
+    "title": "Transcribe this audio",
+    "privacy": "Rebost keeps a copy of the file and transcribes it on this computer without using the microphone.",
+    "download": "Turning on Voice requires a one-time download of %{size}.",
+    "read": "View transcript",
+    "minutes": "Draft minutes",
+    "listen": "Listen here",
+    "prompt": "Draft minutes for “%{name}” in just three sections. Include explicit decisions, tasks with the owners and deadlines mentioned, and open questions. Omit greetings and farewells.",
+    "ready": "Your transcript is ready",
+    "hint": "Check the draft request, then press Send to get the minutes.",
+    "transcribing": "Transcribing your recording…"
   }
 }

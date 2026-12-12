@@ -1,7 +1,6 @@
 //! A window of extracted text for the source panel and document drawer.
 //!
-//! Conversation logs keep citation ids, not passage bodies. Opening S1 must
-//! not load or render a whole long file.
+//! An answer keeps the original quote. Its context comes from the current file.
 
 use serde::{Deserialize, Serialize};
 
@@ -17,6 +16,8 @@ pub(crate) const OPEN_WINDOW_NEXT: &str = "continued";
 pub struct DocumentExcerpt {
     #[serde(default)]
     pub version_changed: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
     pub text: String,
     pub start_char: u32,
     pub end_char: u32,
@@ -56,6 +57,7 @@ fn window(text: &str, start_char: usize, max_chars: usize) -> DocumentExcerpt {
     let end = start.saturating_add(taken.chars().count());
     DocumentExcerpt {
         version_changed: false,
+        path: None,
         text: taken,
         start_char: start as u32,
         end_char: end as u32,

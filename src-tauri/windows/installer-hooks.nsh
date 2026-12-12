@@ -28,6 +28,42 @@
 !macro NSIS_HOOK_POSTINSTALL
   SetOutPath "$INSTDIR"
   File /nonfatal "${REBOST_VCRT_DIR}\*.dll"
+
+  ; The installer defines MAINBINARYNAME after including the hook file.
+  !define REBOST_OPEN_WITH "Software\Classes\Applications\${MAINBINARYNAME}.exe"
+  WriteRegStr SHCTX "${REBOST_OPEN_WITH}" "FriendlyAppName" "Rebost"
+  WriteRegStr SHCTX "${REBOST_OPEN_WITH}\shell\open\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" "%1"'
+  WriteRegStr SHCTX "${REBOST_OPEN_WITH}\SupportedTypes" ".pdf" ""
+  WriteRegStr SHCTX "${REBOST_OPEN_WITH}\SupportedTypes" ".doc" ""
+  WriteRegStr SHCTX "${REBOST_OPEN_WITH}\SupportedTypes" ".docx" ""
+  WriteRegStr SHCTX "${REBOST_OPEN_WITH}\SupportedTypes" ".xls" ""
+  WriteRegStr SHCTX "${REBOST_OPEN_WITH}\SupportedTypes" ".xlsx" ""
+  WriteRegStr SHCTX "${REBOST_OPEN_WITH}\SupportedTypes" ".ppt" ""
+  WriteRegStr SHCTX "${REBOST_OPEN_WITH}\SupportedTypes" ".pptx" ""
+  WriteRegStr SHCTX "${REBOST_OPEN_WITH}\SupportedTypes" ".odt" ""
+  WriteRegStr SHCTX "${REBOST_OPEN_WITH}\SupportedTypes" ".ods" ""
+  WriteRegStr SHCTX "${REBOST_OPEN_WITH}\SupportedTypes" ".odp" ""
+  WriteRegStr SHCTX "${REBOST_OPEN_WITH}\SupportedTypes" ".md" ""
+  WriteRegStr SHCTX "${REBOST_OPEN_WITH}\SupportedTypes" ".markdown" ""
+  WriteRegStr SHCTX "${REBOST_OPEN_WITH}\SupportedTypes" ".txt" ""
+  WriteRegStr SHCTX "${REBOST_OPEN_WITH}\SupportedTypes" ".rtf" ""
+  WriteRegStr SHCTX "${REBOST_OPEN_WITH}\SupportedTypes" ".csv" ""
+  WriteRegStr SHCTX "${REBOST_OPEN_WITH}\SupportedTypes" ".tsv" ""
+  WriteRegStr SHCTX "${REBOST_OPEN_WITH}\SupportedTypes" ".eml" ""
+  WriteRegStr SHCTX "${REBOST_OPEN_WITH}\SupportedTypes" ".msg" ""
+  WriteRegStr SHCTX "${REBOST_OPEN_WITH}\SupportedTypes" ".epub" ""
+  WriteRegStr SHCTX "${REBOST_OPEN_WITH}\SupportedTypes" ".html" ""
+  WriteRegStr SHCTX "${REBOST_OPEN_WITH}\SupportedTypes" ".htm" ""
+  WriteRegStr SHCTX "${REBOST_OPEN_WITH}\SupportedTypes" ".xhtml" ""
+  WriteRegStr SHCTX "${REBOST_OPEN_WITH}\SupportedTypes" ".mp3" ""
+  WriteRegStr SHCTX "${REBOST_OPEN_WITH}\SupportedTypes" ".m4a" ""
+  WriteRegStr SHCTX "${REBOST_OPEN_WITH}\SupportedTypes" ".aac" ""
+  WriteRegStr SHCTX "${REBOST_OPEN_WITH}\SupportedTypes" ".wav" ""
+  WriteRegStr SHCTX "${REBOST_OPEN_WITH}\SupportedTypes" ".flac" ""
+  WriteRegStr SHCTX "${REBOST_OPEN_WITH}\SupportedTypes" ".ogg" ""
+  WriteRegStr SHCTX "${REBOST_OPEN_WITH}\SupportedTypes" ".oga" ""
+  !undef REBOST_OPEN_WITH
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
@@ -39,6 +75,8 @@
   ; reinstall or update writes to the same paths before then. A DLL still
   ; held by a closing llama-server just stays, and the next install
   ; overwrites it.
+  DeleteRegKey SHCTX "Software\Classes\Applications\${MAINBINARYNAME}.exe"
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
   Delete "$INSTDIR\msvcp140*.dll"
   Delete "$INSTDIR\vcruntime140*.dll"
   Delete "$INSTDIR\concrt140.dll"

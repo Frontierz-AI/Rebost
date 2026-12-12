@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { importFeedback, shelfCapMessage, waitingMessage } from "./shelf-cap";
+import { importFeedback, shelfCapMessage } from "./shelf-cap";
 
 describe("shelfCapMessage", () => {
   it("explains a full Shelf and points to the setting", () => {
@@ -49,12 +49,5 @@ describe("importFeedback", () => {
     expect(importFeedback(0, false, 1)).not.toContain("supported type");
     expect(importFeedback(2, false, 3)).toContain("2 files");
     expect(importFeedback(2, false, 3)).toContain("too long");
-  });
-});
-
-describe("waitingMessage", () => {
-  it("names one file and many files", () => {
-    expect(waitingMessage(1)).toBe("1 file waiting");
-    expect(waitingMessage(1488)).toBe("1,488 files waiting");
   });
 });

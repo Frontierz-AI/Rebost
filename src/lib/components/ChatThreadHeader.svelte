@@ -59,7 +59,9 @@
     aria-label={t("chat.details")}
   >
     <div class="pointer-events-none min-w-0 flex-1">
-      <p class="truncate text-[13px] leading-5 font-semibold text-ink">{thread.title}</p>
+      <p class="truncate text-[13px] leading-5 font-semibold text-ink">
+        {thread.title || t("chat.newConversation")}
+      </p>
       {@render details("text-[11px] leading-4 text-ink-faint")}
     </div>
     {#if canDownload}

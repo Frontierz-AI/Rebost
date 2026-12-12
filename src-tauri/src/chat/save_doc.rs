@@ -577,7 +577,7 @@ pub(crate) fn save_answer(
     let label = file_label(&stem, format);
     let Some(shelf) = writable_shelf(ctx, shelf_id) else {
         return (
-            SavedDocument::failed(label, format, rust_i18n::t!("errors.saveNeedsShelf")),
+            SavedDocument::failed(label, format, "errors.saveNeedsShelf"),
             None,
         );
     };
@@ -587,7 +587,7 @@ pub(crate) fn save_answer(
     let text = document_text(answer, sources);
     if text.trim().is_empty() {
         return (
-            SavedDocument::failed(label, format, rust_i18n::t!("errors.saveEmpty")),
+            SavedDocument::failed(label, format, "errors.saveEmpty"),
             None,
         );
     }
@@ -596,7 +596,7 @@ pub(crate) fn save_answer(
         Err(error) => {
             log::warn!("saving a document to {shelf_id}: {error:#}");
             (
-                SavedDocument::failed(label, format, rust_i18n::t!("errors.saveFailed")),
+                SavedDocument::failed(label, format, "errors.saveFailed"),
                 None,
             )
         }
@@ -733,7 +733,7 @@ pub(crate) fn undo(ctx: &std::sync::Arc<Ctx>, saved: &SavedDocument) -> Result<(
         saved.document_id.as_deref(),
         saved.path.as_deref(),
     ) else {
-        return Err(anyhow!("{}", rust_i18n::t!("errors.saveUndoFailed")));
+        return Err(anyhow!("errors.saveUndoFailed"));
     };
     let path = PathBuf::from(path);
     let root = crate::core::read_lock(&ctx.library)
@@ -749,12 +749,12 @@ pub(crate) fn undo(ctx: &std::sync::Arc<Ctx>, saved: &SavedDocument) -> Result<(
         })
     });
     if !inside {
-        return Err(anyhow!("{}", rust_i18n::t!("errors.saveUndoFailed")));
+        return Err(anyhow!("errors.saveUndoFailed"));
     }
     if path.exists() {
         let current = crate::ids::content_hash_file(&path).ok();
         if saved.hash.is_some() && current != saved.hash {
-            return Err(anyhow!("{}", rust_i18n::t!("errors.saveUndoChanged")));
+            return Err(anyhow!("errors.saveUndoChanged"));
         }
         std::fs::remove_file(crate::shelf::with_long_path(&path))?;
     }
