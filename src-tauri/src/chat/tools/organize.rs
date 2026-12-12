@@ -604,28 +604,31 @@ mod tests {
         write_lock(&ctx.library)
             .add_linked_folder(shelf_id, &root)
             .unwrap();
-        let source_id = crate::ids::source_id(&root.to_string_lossy());
         for rel in files {
             let path = root.join(rel);
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-            std::fs::write(&path, format!("text of {rel}")).unwrap();
-            crate::ingest::process_file(
-                ctx,
-                &crate::ingest::ProcessJob {
-                    shelf_id: shelf_id.to_string(),
-                    source_id: source_id.clone(),
-                    source_type: SourceType::Linked,
-                    source_label: "Folder".into(),
-                    abs_path: path,
-                    rel_path: rel.to_string(),
-                    force: false,
-                    epoch: 0,
-                },
-            )
-            .await
-            .unwrap();
+            write_and_index(ctx, shelf_id, &root, &path, &format!("text of {rel}")).await;
         }
         root
+    }
+
+    async fn write_and_index(ctx: &Arc<Ctx>, shelf_id: &str, root: &Path, path: &Path, text: &str) {
+        std::fs::write(path, text).unwrap();
+        crate::ingest::process_file(
+            ctx,
+            &crate::ingest::ProcessJob {
+                shelf_id: shelf_id.into(),
+                source_id: crate::ids::source_id(&root.to_string_lossy()),
+                source_type: SourceType::Linked,
+                source_label: "Folder".into(),
+                abs_path: path.to_path_buf(),
+                rel_path: rel_under(root, path),
+                force: false,
+                epoch: 0,
+            },
+        )
+        .await
+        .unwrap();
     }
 
     fn moves(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
@@ -737,35 +740,24 @@ mod tests {
             .unwrap();
         let (batch, _) = run(&f, &[("a.md", "Topics/a.md")]);
         assert_eq!(batch.moves.len(), 1);
-        for rel in ["Topics/a.md", "a.md"] {
-            let path = f.root.join(rel);
-            std::fs::write(&path, "a new clause in this document").unwrap();
-            crate::ingest::process_file(
-                &f.ctx,
-                &crate::ingest::ProcessJob {
-                    shelf_id: f.shelf_id.clone(),
-                    source_id: old.source_id.clone(),
-                    source_type: old.source_type,
-                    source_label: old.source_label.clone(),
-                    abs_path: path.clone(),
-                    rel_path: rel.into(),
-                    force: true,
-                    epoch: 0,
-                },
-            )
-            .await
-            .unwrap();
-            let reloaded = crate::shelf::Library::load(&f.ctx.paths).unwrap();
-            let current = reloaded.cited_document(&f.shelf_id, &old.id);
-            if rel == "a.md" {
-                assert_eq!(current.unwrap_err(), "source-ambiguous");
-            } else {
-                let current = current.unwrap();
-                assert_eq!(Path::new(&current.path), path);
-                assert_ne!(current.hash, old.hash);
-                assert_eq!(current.status, DocStatus::Ready);
-            }
-        }
+        let moved = f.root.join("Topics").join("a.md");
+        write_and_index(&f.ctx, &f.shelf_id, &f.root, &moved, "an edited clause").await;
+        let reloaded = crate::shelf::Library::load(&f.ctx.paths).unwrap();
+        assert_eq!(reloaded.document_count(&f.shelf_id), 1);
+        let current = reloaded.cited_document(&f.shelf_id, &old.id).unwrap();
+        assert_eq!(Path::new(&current.path), moved);
+        assert_ne!(current.hash, old.hash);
+        assert_eq!(current.hash, crate::ids::content_hash_file(&moved).unwrap());
+        assert_eq!(current.status, DocStatus::Ready);
+
+        let reused = Path::new(&old.path);
+        write_and_index(&f.ctx, &f.shelf_id, &f.root, reused, "another document").await;
+        let reloaded = crate::shelf::Library::load(&f.ctx.paths).unwrap();
+        assert_eq!(reloaded.document_count(&f.shelf_id), 2);
+        assert_eq!(
+            reloaded.cited_document(&f.shelf_id, &old.id).unwrap_err(),
+            "source-ambiguous"
+        );
     }
 
     #[tokio::test(flavor = "multi_thread")]
