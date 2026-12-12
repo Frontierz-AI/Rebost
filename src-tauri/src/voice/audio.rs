@@ -9,9 +9,10 @@ use std::path::Path;
 use symphonia::core::codecs::audio::{AudioDecoder, AudioDecoderOptions};
 use symphonia::core::errors::Error as SymphoniaError;
 use symphonia::core::formats::probe::Hint;
-use symphonia::core::formats::{FormatOptions, FormatReader, TrackType};
+use symphonia::core::formats::{FormatOptions, FormatReader, SeekMode, SeekTo, TrackType};
 use symphonia::core::io::{MediaSourceStream, MediaSourceStreamOptions};
 use symphonia::core::meta::MetadataOptions;
+use symphonia::core::units::{Time, TimeBase};
 
 pub const SAMPLE_RATE: u32 = 16_000;
 
@@ -88,6 +89,7 @@ pub struct AudioReader {
     format: Box<dyn FormatReader>,
     decoder: Box<dyn AudioDecoder>,
     track: u32,
+    time_base: Option<TimeBase>,
     resampler: Option<Resampler>,
     interleaved: Vec<f32>,
     mono: Vec<f32>,
@@ -124,6 +126,7 @@ impl AudioReader {
             (Some(frames), Some(rate)) if rate > 0 => Some(frames as f64 / f64::from(rate)),
             _ => None,
         };
+        let time_base = track.time_base;
         let track = track.id;
         let decoder = symphonia::default::get_codecs()
             .make_audio_decoder(&params, &AudioDecoderOptions::default())
@@ -132,6 +135,7 @@ impl AudioReader {
             format,
             decoder,
             track,
+            time_base,
             resampler: None,
             interleaved: Vec::new(),
             mono: Vec::new(),
@@ -173,6 +177,77 @@ impl AudioReader {
     }
 }
 
+/// A short local preview, starting three seconds before the quoted cue.
+/// Keep the original file and its path out of the webview's media loader.
+pub fn clip_wav(path: &Path, at_ms: u64) -> Result<Vec<u8>> {
+    let mut reader = AudioReader::open(path)?;
+    anyhow::ensure!(
+        at_ms <= i64::MAX as u64 / 1_000_000,
+        "invalid audio position"
+    );
+    let start = at_ms.saturating_sub(3000);
+    let mut skip = start as f64 / 1000.;
+    if skip > 0. {
+        if let Some(base) = reader.time_base {
+            match reader.format.seek(
+                SeekMode::Accurate,
+                SeekTo::Time {
+                    time: Time::from_millis_u64(start),
+                    track_id: Some(reader.track),
+                },
+            ) {
+                Ok(position) => {
+                    reader.decoder.reset();
+                    let actual = base
+                        .calc_time(position.actual_ts)
+                        .ok_or_else(|| anyhow!("unknown audio position"))?;
+                    skip -= actual.as_secs_f64();
+                }
+                // Some containers can only be decoded from the beginning.
+                Err(SymphoniaError::SeekError(_)) | Err(SymphoniaError::Unsupported(_)) => {
+                    reader = AudioReader::open(path)?
+                }
+                Err(err) => return Err(err.into()),
+            }
+        }
+    }
+    let mut skip = (skip * f64::from(SAMPLE_RATE)).round() as usize;
+    let max = SAMPLE_RATE as usize * 24 * 2;
+    let mut data = Vec::with_capacity(max);
+    let mut samples = Vec::new();
+    while data.len() < max && reader.next_samples(&mut samples)? {
+        let from = skip.min(samples.len());
+        skip -= from;
+        for value in samples[from..].iter().take((max - data.len()) / 2) {
+            data.extend_from_slice(
+                &((value.clamp(-1., 1.) * i16::MAX as f32) as i16).to_le_bytes(),
+            );
+        }
+        samples.clear();
+    }
+    anyhow::ensure!(!data.is_empty(), "audio position beyond end");
+    Ok(wav_pcm16(SAMPLE_RATE, 1, &data))
+}
+
+fn wav_pcm16(rate: u32, channels: u16, data: &[u8]) -> Vec<u8> {
+    let block = channels as u32 * 2;
+    let mut wav = Vec::with_capacity(44 + data.len());
+    wav.extend_from_slice(b"RIFF");
+    wav.extend_from_slice(&(36 + data.len() as u32).to_le_bytes());
+    wav.extend_from_slice(b"WAVEfmt ");
+    wav.extend_from_slice(&16u32.to_le_bytes());
+    wav.extend_from_slice(&1u16.to_le_bytes());
+    wav.extend_from_slice(&channels.to_le_bytes());
+    wav.extend_from_slice(&rate.to_le_bytes());
+    wav.extend_from_slice(&(rate * block).to_le_bytes());
+    wav.extend_from_slice(&(block as u16).to_le_bytes());
+    wav.extend_from_slice(&16u16.to_le_bytes());
+    wav.extend_from_slice(b"data");
+    wav.extend_from_slice(&(data.len() as u32).to_le_bytes());
+    wav.extend_from_slice(data);
+    wav
+}
+
 fn unsupported(error: SymphoniaError) -> anyhow::Error {
     match error {
         SymphoniaError::Unsupported(_) => anyhow!(UnsupportedAudio),
@@ -196,22 +271,22 @@ pub(crate) mod tests {
                 data.extend_from_slice(&value.to_le_bytes());
             }
         }
-        let block = channels as u32 * 2;
-        let mut wav = Vec::new();
-        wav.extend_from_slice(b"RIFF");
-        wav.extend_from_slice(&(36 + data.len() as u32).to_le_bytes());
-        wav.extend_from_slice(b"WAVEfmt ");
-        wav.extend_from_slice(&16u32.to_le_bytes());
-        wav.extend_from_slice(&1u16.to_le_bytes());
-        wav.extend_from_slice(&channels.to_le_bytes());
-        wav.extend_from_slice(&rate.to_le_bytes());
-        wav.extend_from_slice(&(rate * block).to_le_bytes());
-        wav.extend_from_slice(&(block as u16).to_le_bytes());
-        wav.extend_from_slice(&16u16.to_le_bytes());
-        wav.extend_from_slice(b"data");
-        wav.extend_from_slice(&(data.len() as u32).to_le_bytes());
-        wav.extend_from_slice(&data);
-        std::fs::write(path, wav).unwrap();
+        std::fs::write(path, wav_pcm16(rate, channels, &data)).unwrap();
+    }
+
+    #[test]
+    fn clips_are_seekable_mono_wav_bounded_by_duration_and_end_of_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let original = dir.path().join("meeting.wav");
+        write_wav(&original, 44_100, 2, 29.);
+        let clip = dir.path().join("clip.wav");
+        for (at, expected) in [(0, 24.), (28_000, 4.)] {
+            std::fs::write(&clip, clip_wav(&original, at).unwrap()).unwrap();
+            let (samples, duration) = decode_all(&clip);
+            assert!((duration.unwrap() - expected).abs() < 0.01);
+            assert!((samples.len() as f64 / 16_000. - expected).abs() < 0.01);
+        }
+        assert!(clip_wav(&original, u64::MAX).is_err());
     }
 
     fn decode_all(path: &Path) -> (Vec<f32>, Option<f64>) {

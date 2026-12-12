@@ -177,7 +177,7 @@ pub fn settings_whats_new_seen(ctx: State<'_, Arc<Ctx>>) -> CmdResult<()> {
 
 pub(crate) fn require_reset_confirmation(confirmation: &str) -> CmdResult<()> {
     if confirmation.trim() != crate::reset::CONFIRMATION {
-        return Err(rust_i18n::t!("errors.typeDelete").into());
+        return Err("errors.typeDelete".into());
     }
     Ok(())
 }
@@ -283,7 +283,7 @@ pub fn diagnostics(
 pub(crate) fn require_engine_log(paths: &Paths) -> CmdResult<std::path::PathBuf> {
     let log_path = paths.engine_log_path();
     if !log_path.is_file() {
-        return Err(rust_i18n::t!("errors.engineLogMissing").into());
+        return Err("errors.engineLogMissing".into());
     }
     Ok(log_path)
 }
@@ -305,11 +305,11 @@ mod tests {
         assert_eq!(require_reset_confirmation("  DELETE  "), Ok(()));
         assert_eq!(
             require_reset_confirmation("delete"),
-            Err("Type DELETE to confirm.".into())
+            Err("errors.typeDelete".into())
         );
         assert_eq!(
             require_reset_confirmation(""),
-            Err("Type DELETE to confirm.".into())
+            Err("errors.typeDelete".into())
         );
     }
 
@@ -320,7 +320,7 @@ mod tests {
         paths.ensure().unwrap();
         assert_eq!(
             require_engine_log(&paths),
-            Err("The engine log isn't on this computer yet.".into())
+            Err("errors.engineLogMissing".into())
         );
         std::fs::write(paths.engine_log_path(), "ok").unwrap();
         assert_eq!(require_engine_log(&paths).unwrap(), paths.engine_log_path());

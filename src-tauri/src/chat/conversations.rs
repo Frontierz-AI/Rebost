@@ -52,6 +52,9 @@ pub const ACTIVITY_MAX_STEPS: usize = 24;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StoredMessage {
+    /// Retry the same file versions and search scope, even after reopening Chat.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selection: Option<super::FileSelection>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub images: Vec<super::images::ChatImage>,
     pub id: String,
@@ -233,7 +236,7 @@ impl Conversations {
         let _write = crate::core::mutex_lock(&transaction);
         let now = crate::timestamps::now_string();
         let mut file = read_threads(paths);
-        assign_missing_avatars(&mut file.threads);
+        migrate_threads(&mut file.threads);
         let used: HashSet<String> = file
             .threads
             .iter()
@@ -242,7 +245,7 @@ impl Conversations {
         let id = crate::ids::thread_id();
         let meta = ThreadMeta {
             id: id.clone(),
-            title: "New conversation".to_string(),
+            title: String::new(),
             shelf_id,
             upload_shelf_id: None,
             created_at: now.clone(),
@@ -305,8 +308,7 @@ impl Conversations {
         Ok(())
     }
 
-    /// Append a message and refresh thread metadata. An untitled thread
-    /// ("New conversation") takes its title from the first user message.
+    /// An untitled thread takes its title from the first user message.
     pub fn append(paths: &Paths, thread_id: &str, message: &StoredMessage) -> Result<()> {
         let transaction = crate::paths::metadata_lock(&paths.threads_index());
         let _write = crate::core::mutex_lock(&transaction);
@@ -341,10 +343,7 @@ impl Conversations {
         if let Some(thread) = threads.threads.iter_mut().find(|t| t.id == thread_id) {
             thread.updated_at = crate::timestamps::now_string();
             thread.message_count += 1;
-            if thread.message_count == 1
-                && thread.title == "New conversation"
-                && message.role == "user"
-            {
+            if thread.message_count == 1 && thread.title.is_empty() && message.role == "user" {
                 thread.title = title_from(&message.text);
             }
             if message.shelf_id.is_some() {
@@ -587,11 +586,7 @@ fn title_from(text: &str) -> String {
         }
         title.push('…');
     }
-    if title.is_empty() {
-        "New conversation".to_string()
-    } else {
-        title
-    }
+    title
 }
 
 fn read_threads(paths: &Paths) -> ThreadsFile {
@@ -600,15 +595,15 @@ fn read_threads(paths: &Paths) -> ThreadsFile {
 
 fn load_threads(paths: &Paths) -> ThreadsFile {
     let mut file = read_threads(paths);
-    if assign_missing_avatars(&mut file.threads) {
+    if migrate_threads(&mut file.threads) {
         if let Err(error) = write_threads(paths, &file) {
-            log::error!("saving conversation faces: {error:#}");
+            log::error!("saving conversation metadata: {error:#}");
         }
     }
     file
 }
 
-fn assign_missing_avatars(threads: &mut [ThreadMeta]) -> bool {
+fn migrate_threads(threads: &mut [ThreadMeta]) -> bool {
     let mut used: HashSet<String> = threads
         .iter()
         .filter(|thread| super::avatars::name_for(&thread.avatar_id).is_some())
@@ -616,6 +611,10 @@ fn assign_missing_avatars(threads: &mut [ThreadMeta]) -> bool {
         .collect();
     let mut changed = false;
     for thread in threads.iter_mut() {
+        if thread.message_count == 0 && thread.title == "New conversation" {
+            thread.title.clear();
+            changed = true;
+        }
         if super::avatars::name_for(&thread.avatar_id).is_some() {
             continue;
         }
@@ -644,6 +643,33 @@ mod tests {
     use super::*;
 
     #[test]
+    fn only_empty_threads_migrate_the_legacy_default_title() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = Paths::new(dir.path());
+        paths.ensure().unwrap();
+        let empty = Conversations::create(&paths, None).unwrap();
+        assert_eq!(empty.title, "");
+        let personal = Conversations::create(&paths, None).unwrap();
+        Conversations::rename(&paths, &personal.id, "Presupuesto").unwrap();
+        let mut stored = read_threads(&paths);
+        stored
+            .threads
+            .iter_mut()
+            .find(|t| t.id == empty.id)
+            .unwrap()
+            .title = "New conversation".into();
+        write_threads(&paths, &stored).unwrap();
+        assert!(Conversations::get(&paths, &empty.id)
+            .unwrap()
+            .title
+            .is_empty());
+        assert_eq!(
+            Conversations::get(&paths, &personal.id).unwrap().title,
+            "Presupuesto"
+        );
+    }
+
+    #[test]
     fn concurrent_creates_preserve_every_thread() {
         let dir = tempfile::tempdir().unwrap();
         let paths = Paths::new(dir.path().join("data"));
@@ -666,6 +692,7 @@ mod tests {
 
         let thread = Conversations::create(&paths, None).unwrap();
         let message = StoredMessage {
+            selection: None,
             images: Vec::new(),
             saved: None,
             moved: None,
@@ -696,6 +723,7 @@ mod tests {
 
     fn user_line(text: &str) -> StoredMessage {
         StoredMessage {
+            selection: None,
             saved: None,
             moved: None,
             images: Vec::new(),
@@ -816,6 +844,7 @@ mod tests {
         let thread = Conversations::create(&paths, None).unwrap();
         Conversations::rename(&paths, &thread.id, "  Weekly notes  ").unwrap();
         let message = StoredMessage {
+            selection: None,
             images: Vec::new(),
             saved: None,
             moved: None,
@@ -841,6 +870,7 @@ mod tests {
 
         let thread = Conversations::create(&paths, None).unwrap();
         let first = StoredMessage {
+            selection: None,
             images: Vec::new(),
             saved: None,
             moved: None,
@@ -857,6 +887,7 @@ mod tests {
         Conversations::append(&paths, &thread.id, &first).unwrap();
         Conversations::rename(&paths, &thread.id, "New conversation").unwrap();
         let second = StoredMessage {
+            selection: None,
             images: Vec::new(),
             saved: None,
             moved: None,
@@ -879,6 +910,7 @@ mod tests {
         let md = thread_markdown(
             "Lease notes",
             &[StoredMessage {
+                selection: None,
                 images: Vec::new(),
                 saved: None,
                 moved: None,
@@ -920,6 +952,7 @@ mod tests {
 
     fn stored(id: &str, text: &str) -> StoredMessage {
         StoredMessage {
+            selection: None,
             saved: None,
             moved: None,
             images: Vec::new(),

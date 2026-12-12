@@ -88,7 +88,7 @@ pub async fn thread_export(
     thread_id: String,
 ) -> CmdResult<bool> {
     require_id(&thread_id)?;
-    let meta = Conversations::get(&ctx.paths, &thread_id).ok_or("thread not found")?;
+    let meta = Conversations::get(&ctx.paths, &thread_id).ok_or("errors.notAvailable")?;
     let messages = Conversations::messages(&ctx.paths, &thread_id);
     let markdown = crate::chat::conversations::thread_markdown(&meta.title, &messages);
     let file_name = format!(
@@ -114,7 +114,7 @@ pub async fn thread_export(
         &ctx.paths,
         &thread_id,
         &images,
-        path.parent().ok_or("invalid export path")?,
+        path.parent().ok_or("errors.badFileName")?,
     )
     .map_err(friendly)?;
     std::fs::write(&path, markdown).map_err(friendly)?;
@@ -130,7 +130,7 @@ pub async fn thread_ensure_upload_shelf(
 ) -> CmdResult<ShelfView> {
     require_id(&thread_id)?;
     if Conversations::get(&ctx.paths, &thread_id).is_none() {
-        return Err("That item is no longer available.".into());
+        return Err("errors.notAvailable".into());
     }
     let shelf = {
         let mut library = crate::core::write_lock(&ctx.library);
@@ -166,6 +166,7 @@ pub fn chat_send(
     text: String,
     shelf_id: Option<String>,
     image_ids: Option<Vec<String>>,
+    selection: Option<crate::chat::FileSelection>,
 ) -> CmdResult<()> {
     require_id(&thread_id)?;
     require_optional_id(shelf_id.as_deref())?;
@@ -176,16 +177,16 @@ pub fn chat_send(
     if (text.trim().is_empty() && image_ids.is_empty())
         || text.chars().count() > crate::limits::PROMPT_MAX_CHARS
     {
-        return Err(rust_i18n::t!("errors.promptTooLong").to_string());
+        return Err("errors.promptTooLong".to_string());
     }
     let chat = chat.inner().clone();
     tauri::async_runtime::spawn(async move {
         if let Err(error) = chat
-            .send_with_images(&thread_id, &text, shelf_id, &image_ids)
+            .send_turn(&thread_id, &text, shelf_id, &image_ids, selection.as_ref())
             .await
         {
             log::error!("chat send failed: {error:#}");
-            chat.notify_send_failed(&thread_id, &super::map_user_error(&error.to_string()));
+            chat.notify_send_failed(&thread_id, crate::errors::code(&error.to_string()));
         }
     });
     Ok(())
@@ -203,18 +204,18 @@ pub async fn chat_save_message(
 ) -> CmdResult<SavedDocument> {
     require_id(&thread_id)?;
     require_id(&message_id)?;
-    let thread = Conversations::get(&ctx.paths, &thread_id).ok_or("thread not found")?;
+    let thread = Conversations::get(&ctx.paths, &thread_id).ok_or("errors.notAvailable")?;
     let shelf_id = thread
         .shelf_id
         .clone()
         .filter(|id| save_doc::writable_shelf(&ctx, id).is_some())
-        .ok_or_else(|| rust_i18n::t!("errors.saveNeedsShelf").to_string())?;
+        .ok_or_else(|| "errors.saveNeedsShelf".to_string())?;
     let message = Conversations::messages(&ctx.paths, &thread_id)
         .into_iter()
         .find(|m| m.id == message_id && m.role == "assistant")
-        .ok_or("That item is no longer available.")?;
+        .ok_or("errors.notAvailable")?;
     if message.text.trim().is_empty() {
-        return Err(rust_i18n::t!("errors.saveEmpty").to_string());
+        return Err("errors.saveEmpty".to_string());
     }
     let format = format
         .as_deref()
@@ -260,11 +261,11 @@ pub async fn chat_undo_save(
     let message = Conversations::messages(&ctx.paths, &thread_id)
         .into_iter()
         .find(|m| m.id == message_id)
-        .ok_or("That item is no longer available.")?;
+        .ok_or("errors.notAvailable")?;
     let mut saved = message
         .saved
         .filter(|saved| saved.status == SaveStatus::Saved)
-        .ok_or_else(|| rust_i18n::t!("errors.saveUndoFailed").to_string())?;
+        .ok_or_else(|| "errors.saveUndoFailed".to_string())?;
     {
         let ctx = ctx.inner().clone();
         let saved = saved.clone();
@@ -311,7 +312,7 @@ pub async fn chat_undo_moves(
         .find(|m| m.id == message_id)
         .and_then(|m| m.moved)
         .filter(|batch| !batch.undone)
-        .ok_or("That item is no longer available.")?;
+        .ok_or("errors.notAvailable")?;
     let batch = {
         let ctx = ctx.inner().clone();
         tokio::task::spawn_blocking(move || {

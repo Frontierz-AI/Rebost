@@ -4,7 +4,7 @@ export function focusTrap(node: HTMLElement) {
   function focusable(): HTMLElement[] {
     return [
       ...node.querySelectorAll<HTMLElement>(
-        'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])',
+        'a[href], button:not([disabled]), audio[controls], textarea, input, select, [tabindex]:not([tabindex="-1"])',
       ),
     ].filter((el) => {
       if (el.hasAttribute("disabled") || el.getClientRects().length === 0) return false;

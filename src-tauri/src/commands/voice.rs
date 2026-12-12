@@ -9,6 +9,37 @@ use crate::core::{mutex_lock, read_lock, Ctx};
 use crate::engine::Engine;
 use crate::ingest::Ingestor;
 
+/// Only the same recording that supplied the transcript can be previewed.
+#[tauri::command]
+pub async fn recording_clip(
+    ctx: State<'_, Arc<Ctx>>,
+    shelf_id: String,
+    doc_id: String,
+    hash: String,
+    at_ms: u64,
+) -> CmdResult<tauri::ipc::Response> {
+    super::require_id(&shelf_id)?;
+    super::require_id(&doc_id)?;
+    let ctx = ctx.inner().clone();
+    tokio::task::spawn_blocking(move || {
+        let doc = read_lock(&ctx.library).cited_document(&shelf_id, &doc_id)?;
+        let path = std::path::Path::new(&doc.path);
+        if doc.status != crate::types::DocStatus::Ready
+            || !crate::voice::is_audio_file(path)
+            || doc.hash != hash
+            || !crate::ingest::unchanged_file(&doc)
+        {
+            return Err("errors.selectionChanged".to_string());
+        }
+        super::ensure_shelf_path(&ctx, &doc.path)?;
+        crate::voice::audio::clip_wav(path, at_ms)
+            .map(tauri::ipc::Response::new)
+            .map_err(friendly)
+    })
+    .await
+    .map_err(friendly)?
+}
+
 /// Turn voice on, downloading the model the first time. Audio already on
 /// a Shelf is read afterwards.
 #[tauri::command]

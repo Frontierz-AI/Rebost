@@ -22,7 +22,7 @@ The first launch offers an AI sized for the machine's memory and downloads it. T
 
 ## Download
 
-The current release is **1.4.1**. Installers are published on [GitHub Releases](https://github.com/Frontierz-AI/Rebost/releases), including one Windows installer for Intel, AMD and ARM64 PCs, and the project site is [rebost.ai](https://rebost.ai/).
+The current release is **1.5.0**. Installers are published on [GitHub Releases](https://github.com/Frontierz-AI/Rebost/releases), including one Windows installer for Intel, AMD and ARM64 PCs, and the project site is [rebost.ai](https://rebost.ai/).
 
 | Machine                               | Installer                                  |
 | ------------------------------------- | ------------------------------------------ |
@@ -67,6 +67,8 @@ Once installed, Rebost checks GitHub for a newer release and shows it in the sid
 
 Chat is the main window. The installed AI answers each question there without the question leaving the machine. A file can be attached to a single conversation, either through the composer or by dropping it onto Chat; attachments belong to that conversation and do not become a Shelf. When the installed AI and computer support images, an image button also appears: attach or paste a PNG/JPEG, preview it, and ask about it locally. Rebost prepares images to fit the computer and keeps them with the conversation. Picking a Shelf in the composer instead points the question at a whole folder. Answers that used a file carry a citation. Opening the citation shows the passage used for that answer and the source file. The search field above the conversation list finds earlier conversations by title or by what was said in them, without leaving the computer. With a Shelf selected, Chat can also write a document there: ask for a report, letter or summary, or use Save to Shelf under any answer, and Rebost saves it as a Word, Markdown or text file in that Shelf's folder. Chat can also tidy a Shelf's folder: ask it to sort or rename the files, and it shows every move for approval first. Nothing is deleted, files stay inside that folder, and Undo puts them back.
 
+Drop a recording into Chat or use Add files. If Voice is off, Rebost offers to turn it on before copying the file. The first download is 465 MB. Working with a file needs no microphone access. Open the transcript to listen at a time mark, or choose Draft minutes. Review the question and press Send. Check the draft against the recording using the time links.
+
 With voice on, the microphone button in the composer (⌘⇧D on a Mac, Ctrl+Shift+D on Windows and Linux) writes what is said into the message instead of typing it. Speech is turned into text on the computer by whisper.cpp with a 465 MB model downloaded once, the recording is not kept, and nothing is sent until Send is pressed.
 
 <p align="center">
@@ -77,7 +79,11 @@ With voice on, the microphone button in the composer (⌘⇧D on a Mac, Ctrl+Shi
 
 A Shelf is how a folder becomes available to Chat. Creating a Shelf and linking a folder, or dropping files into it, is what lets Rebost read those documents and search them later. Linking does not move or copy the folder, and renaming a Shelf inside Rebost leaves the folder on disk untouched. How thoroughly Chat searches is configured per Shelf.
 
-A Shelf reads PDFs, Word, Excel, and PowerPoint files, their OpenDocument equivalents, email (`.eml`, `.msg`), EPUB, Markdown, plain text, RTF, CSV, and saved web pages (`.html`, `.htm`). A web page is read as its main text, without menus, cookie banners, or scripts, and the folder of images and scripts a browser saves beside it is ignored. With voice on, recordings and voice notes (MP3, M4A, WAV, FLAC, OGG) are transcribed after the documents, and answers cite the minute they drew on. Other files in a linked folder are skipped quietly.
+Search a Shelf to find both file names and matching passages. Open a result to see its source, or choose Ask about these results to write a question in Chat. Search works offline without a chat AI. Chat and meeting minutes use an installed AI.
+
+Choose Rebost from a file’s Open With menu to copy it to a new conversation or an existing Shelf. A menu on each Shelf file offers Open, Show in folder and Ask about this file. On a Mac, press Space to preview an original and use the arrow keys to browse. Return opens its details in Rebost. On Windows, the taskbar shows progress during downloads and imports.
+
+A Shelf reads PDFs, Word, Excel, and PowerPoint files, their OpenDocument equivalents, email (`.eml`, `.msg`), EPUB, Markdown, plain text, RTF, CSV, and saved web pages (`.html`, `.htm`). A web page is read as its main text, without menus, cookie banners, or scripts, and the folder of images and scripts a browser saves beside it is ignored. With voice on, recordings and voice notes (MP3, M4A, WAV, FLAC, OGG) are transcribed after the documents, and answers can cite a time in the recording. Other files in a linked folder are skipped quietly.
 
 <p align="center">
   <img src="docs/assets/shelves.webp" alt="Rebost Shelves: a Shelf created from a folder on disk." width="880" />

@@ -58,9 +58,11 @@ pub async fn ingest_file(
         .cloned()
         .expect("shelf");
     let rel = path
-        .file_name()
-        .map(|n| n.to_string_lossy().to_string())
-        .unwrap();
+        .strip_prefix(&shelf.managed_path)
+        .map(|p| p.as_os_str())
+        .unwrap_or_else(|_| path.file_name().unwrap())
+        .to_string_lossy()
+        .to_string();
     let job = rebost::ingest::ProcessJob {
         shelf_id: shelf_id.to_string(),
         source_id: rebost::shelf::Shelf::IMPORTED_SOURCE.to_string(),
@@ -79,7 +81,6 @@ pub async fn ingest_file(
         rebost::shelf::Shelf::IMPORTED_SOURCE,
         &job.rel_path,
     );
-    let _ = shelf;
     app.ctx
         .library
         .read()
@@ -260,4 +261,13 @@ pub fn fixture_scanned_pdf(dir: &Path) -> PathBuf {
     let path = dir.join("Scanned note.pdf");
     std::fs::write(&path, include_bytes!("../fixtures/scanned-rebost.pdf")).unwrap();
     path
+}
+
+pub fn link_model(source: &Path, target: &Path) {
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(source, target).unwrap();
+    #[cfg(windows)]
+    if std::fs::hard_link(source, target).is_err() {
+        std::fs::copy(source, target).unwrap();
+    }
 }

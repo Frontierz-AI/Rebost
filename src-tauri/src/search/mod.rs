@@ -6,6 +6,8 @@ mod highlight;
 mod query;
 pub(crate) mod restore;
 pub(crate) mod schema;
+pub mod shelf;
+pub mod snippet;
 pub(crate) mod stems;
 
 use anyhow::{Context, Result};

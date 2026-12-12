@@ -60,7 +60,9 @@
       <ConversationFace avatarId={row.thread.avatarId} />
     </span>
     <span class="min-w-0 flex-1">
-      <span class="block truncate text-[12.5px] font-medium text-ink">{row.thread.title}</span>
+      <span class="block truncate text-[12.5px] font-medium text-ink">
+        {row.thread.title || t("chat.newConversation")}
+      </span>
       {#if row.thread.shelfId}
         {@const subtitle = threadShelfSubtitle(row.thread, shelves)}
         {#if subtitle}<span class="block truncate text-[11px] text-ink-faint">{subtitle}</span>{/if}

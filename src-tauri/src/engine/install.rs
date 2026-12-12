@@ -520,7 +520,7 @@ impl Engine {
             }
         }
         crate::core::mutex_lock(&self.downloads).remove(&ticket.id);
-        self.ctx.events.emit("rebost://download", json!({ "kind": ticket.kind, "id": ticket.id, "name": ticket.name, "done": true, "error": result.as_ref().err().map(|error| error.to_string()) }));
+        self.ctx.events.emit("rebost://download", json!({ "kind": ticket.kind, "id": ticket.id, "name": ticket.name, "done": true, "error": result.as_ref().err().map(|error| crate::errors::download(&error.to_string()).to_owned()) }));
         result
     }
 

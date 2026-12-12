@@ -8,7 +8,7 @@ use std::sync::OnceLock;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use super::{parse::string_field, ToolCtx, ToolOutcome};
+use super::{open::FileNames, parse::string_field, ToolCtx, ToolOutcome};
 use crate::core::{read_lock, Ctx};
 use crate::shelf::with_long_path;
 use crate::types::{DocStatus, DocumentMeta, SourceType};
@@ -159,8 +159,18 @@ pub(crate) fn organizable(ctx: &Ctx, shelf_id: &str) -> Vec<DocumentMeta> {
 /// The folder list and the rule for `organize_files`, for the system prompt.
 pub(crate) fn organize_prompt(ctx: &Ctx, shelf_id: &str) -> String {
     let docs = organizable(ctx, shelf_id);
-    let mut paths: Vec<String> = docs.iter().map(|d| listed(&docs, d)).collect();
-    paths.sort_by_key(|p| p.to_lowercase());
+    let names = file_names(&docs);
+    let mut paths: Vec<String> = docs
+        .iter()
+        .map(|d| {
+            shown(if names.unique(&d.rel_path).is_some() {
+                &d.rel_path
+            } else {
+                &d.path
+            })
+        })
+        .collect();
+    paths.sort_by_cached_key(|p| p.to_lowercase());
     let unlisted = paths.len().saturating_sub(MAX_MOVES);
     paths.truncate(MAX_MOVES);
     let mut prompt = format!(
@@ -294,14 +304,18 @@ struct Planned {
 fn plan(ctx: &Ctx, shelf_id: &str, requested: &[(String, String)]) -> (Vec<Planned>, Vec<String>) {
     let docs = organizable(ctx, shelf_id);
     let roots = linked_roots(ctx, shelf_id);
+    let names = file_names(&docs);
     let mut planned: Vec<Planned> = Vec::new();
     let mut notes = Vec::new();
     for (file, to) in requested {
-        let found = find(&docs, file).and_then(|doc| {
-            let from = PathBuf::from(&doc.path);
-            let root = roots.iter().find(|root| contained(root, &from))?;
-            Some((from, root))
-        });
+        let found = names
+            .unique(file.trim().trim_start_matches("./"))
+            .and_then(|index| {
+                let doc = &docs[index];
+                let from = PathBuf::from(&doc.path);
+                let root = roots.iter().find(|root| contained(root, &from))?;
+                Some((from, root))
+            });
         let Some((from, root)) = found else {
             notes.push(format!(
                 "\"{file}\" is not a single file in this Shelf's folder. Use a path from the folder list."
@@ -331,36 +345,12 @@ fn plan(ctx: &Ctx, shelf_id: &str, requested: &[(String, String)]) -> (Vec<Plann
     (planned, notes)
 }
 
-/// How the folder list names a document: its path inside its linked folder,
-/// or its full path when another linked folder has a file at the same one.
-fn listed(docs: &[DocumentMeta], doc: &DocumentMeta) -> String {
-    let shared = docs
-        .iter()
-        .filter(|d| d.rel_path.eq_ignore_ascii_case(&doc.rel_path))
-        .count()
-        > 1;
-    shown(if shared { &doc.path } else { &doc.rel_path })
-}
-
-/// The document a model names as the folder list or a move report does, or
-/// by its file name when that name is unique.
-fn find<'a>(docs: &'a [DocumentMeta], file: &str) -> Option<&'a DocumentMeta> {
-    let wanted = file.trim().trim_start_matches("./").to_lowercase();
-    let only = |matches: Vec<&'a DocumentMeta>| (matches.len() == 1).then(|| matches[0]);
-    only(
-        docs.iter()
-            .filter(|d| {
-                listed(docs, d).to_lowercase() == wanted || shown(&d.path).to_lowercase() == wanted
-            })
-            .collect(),
-    )
-    .or_else(|| {
-        only(
-            docs.iter()
-                .filter(|d| d.file_name.to_lowercase() == wanted)
-                .collect(),
-        )
-    })
+fn file_names(docs: &[DocumentMeta]) -> FileNames {
+    let mut names = FileNames::default();
+    for (index, doc) in docs.iter().enumerate() {
+        names.insert(index, [&doc.file_name, &doc.rel_path, &doc.path]);
+    }
+    names
 }
 
 /// Where `to` (relative to `root`) puts the file at `from`. A path ending in
@@ -739,6 +729,46 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
+    async fn citation_follows_a_move_and_edit_across_restart_but_refuses_a_reused_path() {
+        let f = fixture(&["a.md"]).await;
+        let old = read_lock(&f.ctx.library)
+            .documents(&f.shelf_id)
+            .pop()
+            .unwrap();
+        let (batch, _) = run(&f, &[("a.md", "Topics/a.md")]);
+        assert_eq!(batch.moves.len(), 1);
+        for rel in ["Topics/a.md", "a.md"] {
+            let path = f.root.join(rel);
+            std::fs::write(&path, "a new clause in this document").unwrap();
+            crate::ingest::process_file(
+                &f.ctx,
+                &crate::ingest::ProcessJob {
+                    shelf_id: f.shelf_id.clone(),
+                    source_id: old.source_id.clone(),
+                    source_type: old.source_type,
+                    source_label: old.source_label.clone(),
+                    abs_path: path.clone(),
+                    rel_path: rel.into(),
+                    force: true,
+                    epoch: 0,
+                },
+            )
+            .await
+            .unwrap();
+            let reloaded = crate::shelf::Library::load(&f.ctx.paths).unwrap();
+            let current = reloaded.cited_document(&f.shelf_id, &old.id);
+            if rel == "a.md" {
+                assert_eq!(current.unwrap_err(), "source-ambiguous");
+            } else {
+                let current = current.unwrap();
+                assert_eq!(Path::new(&current.path), path);
+                assert_ne!(current.hash, old.hash);
+                assert_eq!(current.status, DocStatus::Ready);
+            }
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     async fn the_index_follows_and_undo_puts_everything_back() {
         let f = fixture(&["a.md", "b.md"]).await;
         let old = read_lock(&f.ctx.library)
@@ -762,7 +792,10 @@ mod tests {
         assert!(f.ctx.search.has_document(&moved.id));
         assert!(!f.ctx.search.has_document(&old.id));
         assert_eq!(
-            read_lock(&f.ctx.library).current_id(&f.shelf_id, &old.id),
+            read_lock(&f.ctx.library)
+                .cited_document(&f.shelf_id, &old.id)
+                .unwrap()
+                .id,
             moved.id
         );
 

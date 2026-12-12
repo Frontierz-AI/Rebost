@@ -237,7 +237,6 @@
     "startTitle": "Začni konverzaci",
     "startBody": "Polož otázku. Když má odpověď vycházet z tvých souborů, vyber polici.",
     "chooseShelfForRecipes": "Vyber polici a uvidíš Recipes, které pracují s tvými soubory.",
-    "needsAi": "Než začneš Rebost používat, je potřeba stáhnout AI.",
     "messageLabel": "Zpráva pro Rebost",
     "placeholderReady": "Napiš Rebostu…",
     "placeholderNeedsAi": "Nejdřív nainstaluj AI…",
@@ -382,8 +381,6 @@
     "emptyRegion": "Prázdná police",
     "dropToFill": "Přetažením sem přidáš soubory na tuto polici",
     "dropTypes": "PDF, dokumenty Office, tabulky, prezentace, e-maily a webové stránky. Rebost je čte na tomto počítači.",
-    "filterByName": "Filtrovat podle názvu souboru",
-    "filterByNamePlaceholder": "Filtrovat podle názvu",
     "filterBySource": "Filtrovat podle zdroje",
     "filterByType": "Filtrovat podle typu",
     "allSources": "Všechny zdroje",
@@ -434,7 +431,10 @@
     "removeSynced": "Odebrat synchronizovanou složku z této police",
     "removeSyncedHint": "Odebrat z této police (soubory zůstanou na disku)",
     "moreSynced": "Další synchronizované složky",
-    "showAllRows": "Zobrazit všechny řádky pro čtení nebo ovládání klávesnicí"
+    "showAllRows": "Zobrazit všechny řádky pro čtení nebo ovládání klávesnicí",
+    "addedOne": "Přidán 1 soubor.",
+    "addedMany": "Počet přidaných souborů je %{count}.",
+    "options": "Možnosti police"
   },
   "documents": {
     "ready": "Připraveno k použití",
@@ -466,7 +466,11 @@
     "citedPassage": "Pasáž použitá pro tuto odpověď",
     "sourceChanged": "Soubor se od napsání odpovědi změnil. Uložená pasáž výše pochází z tehdy použité verze.",
     "currentContext": "Text kolem pasáže v aktuálním souboru",
-    "sourceUnverified": "Uloženou pasáž se nepodařilo najít v aktuálním souboru."
+    "sourceUnverified": "Uloženou pasáž se nepodařilo najít v aktuálním souboru.",
+    "ambiguous": "Této citaci odpovídá více souborů. Uložený úryvek je nahoře.",
+    "timedOut": "Čtení trvalo příliš dlouho. Zkuste to znovu.",
+    "readFailed": "Ověřte, zda lze soubor otevřít, a zkuste to znovu.",
+    "quickLook": "Stisknutím mezerníku zobrazíte rychlý náhled"
   },
   "recipes": {
     "title": "Recepty",
@@ -490,7 +494,9 @@
     "restore": "Obnovit chybějící výchozí Recipes",
     "deleteConfirm": "Smazat Recipe „%{name}“?",
     "resetAction": "Obnovit tuto Recipe",
-    "resetConfirm": "Obnovit původní název a text této Recipe?"
+    "resetConfirm": "Obnovit původní název a text této Recipe?",
+    "needsShelf": "Použít polici",
+    "insertFile": "Vložit pole pro soubor"
   },
   "defaults": {
     "recipes": {
@@ -500,15 +506,15 @@
       },
       "one-page-brief": {
         "name": "Přehled na jednu stránku",
-        "prompt": "Udělej mi jednostránkový přehled dokumentu «název dokumentu» z této police: co to je, hlavní body, přesná data a částky a případná rizika nebo otevřené otázky."
+        "prompt": "Udělej mi jednostránkový přehled dokumentu «@ název dokumentu» z této police: co to je, hlavní body, přesná data a částky a případná rizika nebo otevřené otázky."
       },
       "compare-documents": {
         "name": "Porovnat dva dokumenty",
-        "prompt": "Porovnej «dokument A» a «dokument B» z této police. Začni závěrem ve dvou větách, pak vypiš podstatné rozdíly (platby, termíny, povinnosti, ceny, výpověď) a zakonči tím, co bychom si měli ještě ověřit."
+        "prompt": "Porovnej «@ dokument A» a «@ dokument B» z této police. Začni závěrem ve dvou větách, pak vypiš podstatné rozdíly (platby, termíny, povinnosti, ceny, výpověď) a zakonči tím, co bychom si měli ještě ověřit."
       },
       "document-key-terms": {
         "name": "Klíčové podmínky dokumentu",
-        "prompt": "Vypiš klíčové podmínky dokumentu «název dokumentu» z této police do tabulky: podmínka, co říká, přesné datum nebo částka a kde se to píše."
+        "prompt": "Vypiš klíčové podmínky dokumentu «@ název dokumentu» z této police do tabulky: podmínka, co říká, přesné datum nebo částka a kde se to píše."
       },
       "minutes-actions": {
         "name": "Zápis → seznam úkolů",
@@ -687,7 +693,8 @@
     "saveEmpty": "Není co uložit.",
     "saveFailed": "Rebost nemohl zapsat soubor do složky police.",
     "saveUndoFailed": "Tento dokument odsud nelze odebrat.",
-    "saveUndoChanged": "Soubor se změnil poté, co ho Rebost uložil, proto zůstal zachován. Odeberte ho v Policích."
+    "saveUndoChanged": "Soubor se změnil poté, co ho Rebost uložil, proto zůstal zachován. Odeberte ho v Policích.",
+    "selectionChanged": "Výběr se změnil. Otevřete soubory znovu a ověřte aktuální verzi."
   },
   "pii": {
     "heading": "Osobní údaje",
@@ -773,7 +780,10 @@
     "addedMany": "Soubory přidané do této konverzace: %{count}.",
     "unsupported": "Tyto typy souborů nejsou podporovány.",
     "capFull": "Tato konverzace už má %{limit} přiložených souborů. Chcete-li přidat další, některé odeberte.",
-    "capRest": "Konverzace pojme až %{limit} přiložených souborů; zbytek zůstal nepřečtený."
+    "capRest": "Konverzace pojme až %{limit} přiložených souborů; zbytek zůstal nepřečtený.",
+    "pathTooLong": "Některé cesty jsou pro kopírování příliš dlouhé (%{count}). Přidejte složku nebo zkraťte názvy.",
+    "openTitle": "Otevřít v aplikaci Rebost",
+    "destination": "Kam chcete uložit kopii?"
   },
   "images": {
     "pasted": "Vložený obrázek",
@@ -820,6 +830,20 @@
           "lead": "Uklizená police.",
           "body": "Požádejte Rebost, ať seřadí nebo přejmenuje soubory na polici. Každou změnu nejdřív ukáže a můžete ji vrátit."
         }
+      },
+      "v1_5": {
+        "find": {
+          "lead": "Kde se to píše?",
+          "body": "Vyhledejte na polici odpovídající pasáže. Otevřete zdroj nebo se na výsledky zeptejte v chatu."
+        },
+        "meeting": {
+          "lead": "Od nahrávky k zápisu.",
+          "body": "Přetáhněte nahrávku do chatu. Přečtěte si přepis, poslechněte si úryvek nebo požádejte Rebost o návrh zápisu."
+        },
+        "open": {
+          "lead": "Otevřít v aplikaci Rebost.",
+          "body": "V nabídce souboru zvolte Otevřít v aplikaci a vyberte Rebost. Před kopírováním vyberte nový rozhovor nebo polici."
+        }
       }
     }
   },
@@ -855,5 +879,29 @@
     "unsupportedAudio": "Tento zvukový formát není podporován. Použijte MP3, M4A, WAV, FLAC nebo OGG.",
     "failed": "Rebost nedokázal převést řeč na text. Zkuste to znovu.",
     "off": "Hlas je vypnutý. Zapněte ho v Nastavení."
+  },
+  "lookup": {
+    "placeholder": "Hledat v názvech a obsahu",
+    "inFiles": "V souborech",
+    "empty": "V dosud přečteném textu není žádná shoda.",
+    "ask": "Zeptat se na tyto výsledky",
+    "resultsFor": "Výsledky pro „%{query}“",
+    "remove": "Zrušit výběr",
+    "prompt": "Co říkají tyto úryvky o „%{query}“?",
+    "askFile": "Zeptat se na tento soubor",
+    "more": "Existují další shody. Přidejte slovo nebo použijte filtr a zpřesněte vyhledávání.",
+    "hint": "Napište nebo upravte otázku. Rebost při odpovědi použije tento výběr."
+  },
+  "recording": {
+    "title": "Přepsat tento zvuk",
+    "privacy": "Rebost uloží kopii souboru a přepíše jej na tomto počítači bez použití mikrofonu.",
+    "download": "Zapnutí hlasu vyžaduje jednorázové stažení %{size}.",
+    "read": "Zobrazit přepis",
+    "minutes": "Připravit zápis",
+    "listen": "Poslechnout tento úsek",
+    "prompt": "Připrav zápis z nahrávky „%{name}“ jen ve třech oddílech. Uveď výslovná rozhodnutí, úkoly s uvedenými odpovědnými osobami a termíny a otevřené otázky. Vynech pozdravy a rozloučení.",
+    "ready": "Přepis je připraven",
+    "hint": "Zkontrolujte zadání a stiskněte Odeslat pro vytvoření zápisu.",
+    "transcribing": "Přepisuji nahrávku…"
   }
 }

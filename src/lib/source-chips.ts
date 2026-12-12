@@ -1,4 +1,11 @@
+import { isRecording } from "./recording";
+import { t } from "./i18n.svelte";
 import type { SourcePassage } from "./api";
+
+export function sourceLocation(source: SourcePassage): string {
+  const page = pageLabel(source, false);
+  return [page, source.section].filter(Boolean).join(" · ");
+}
 
 export type SourceChip = {
   key: string;
@@ -27,12 +34,11 @@ function pageKey(source: SourcePassage): string {
   return `${source.documentId || source.path}\0${source.pageStart ?? ""}`;
 }
 
-function pageLabel(source: SourcePassage): string | null {
-  if (!source.pageStart) return null;
-  if (source.pageEnd && source.pageEnd !== source.pageStart) {
-    return `p. ${source.pageStart}–${source.pageEnd}`;
-  }
-  return `p. ${source.pageStart}`;
+function pageLabel({ pageStart: start, pageEnd: end }: SourcePassage, short: boolean) {
+  if (!start) return null;
+  if (end && end !== start)
+    return t(short ? "chat.pageRange" : "chat.pageWordRange", { start, end });
+  return t(short ? "chat.page" : "chat.pageWord", { start });
 }
 
 /** Group cited excerpts that open the same place. Inline [S1] / [S2] stay as-is. */
@@ -69,8 +75,9 @@ export function groupSourceChips(sources: SourcePassage[]): SourceChip[] {
     const source = [...list].sort((a, b) => sidNumber(a.sid) - sidNumber(b.sid))[0];
     if (!source) continue;
     const showSection =
-      Boolean(source.section?.trim()) && (sectionsOnPage.get(pageKey(source))?.size ?? 0) > 1;
-    chips.push({ key, sids, source, showSection, page: pageLabel(source) });
+      Boolean(source.section?.trim()) &&
+      (isRecording(source.path) || (sectionsOnPage.get(pageKey(source))?.size ?? 0) > 1);
+    chips.push({ key, sids, source, showSection, page: pageLabel(source, true) });
   }
   return chips;
 }
@@ -79,5 +86,6 @@ export function sourceChipLabel(chip: SourceChip): string {
   const parts = [chip.sids.join(" · "), chip.source.title];
   if (chip.showSection && chip.source.section) parts.push(chip.source.section);
   if (chip.page) parts.push(chip.page);
+  if (chip.source.writtenByRebost) parts.push(t("chat.writtenByRebost"));
   return parts.filter(Boolean).join(" ");
 }

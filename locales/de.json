@@ -237,7 +237,6 @@
     "startTitle": "Starte eine Unterhaltung",
     "startBody": "Stell eine Frage. Wähle ein Regal, wenn die Antwort aus deinen Dateien kommen soll.",
     "chooseShelfForRecipes": "Wähle ein Regal, um Recipes zu sehen, die deine Dateien nutzen.",
-    "needsAi": "Um Rebost zu nutzen, musst du zuerst eine KI herunterladen.",
     "messageLabel": "Nachricht an Rebost",
     "placeholderReady": "Nachricht an Rebost…",
     "placeholderNeedsAi": "Installiere zuerst eine KI…",
@@ -382,8 +381,6 @@
     "emptyRegion": "Leeres Regal",
     "dropToFill": "Dateien ablegen, um sie zu diesem Regal hinzuzufügen",
     "dropTypes": "PDFs, Office-Dokumente, Tabellen, Präsentationen, E-Mails und Webseiten. Rebost liest sie auf diesem Computer.",
-    "filterByName": "Nach Dateiname filtern",
-    "filterByNamePlaceholder": "Nach Name filtern",
     "filterBySource": "Nach Quelle filtern",
     "filterByType": "Nach Typ filtern",
     "allSources": "Alle Quellen",
@@ -434,7 +431,10 @@
     "removeSynced": "Synchronisierten Ordner aus diesem Regal entfernen",
     "removeSyncedHint": "Aus diesem Regal entfernen (Dateien bleiben auf der Festplatte)",
     "moreSynced": "Weitere synchronisierte Ordner",
-    "showAllRows": "Alle Zeilen zum Lesen oder zur Tastaturnavigation anzeigen"
+    "showAllRows": "Alle Zeilen zum Lesen oder zur Tastaturnavigation anzeigen",
+    "addedOne": "1 Datei hinzugefügt.",
+    "addedMany": "%{count} Dateien hinzugefügt.",
+    "options": "Regaloptionen"
   },
   "documents": {
     "ready": "Bereit zur Nutzung",
@@ -466,7 +466,11 @@
     "citedPassage": "Für diese Antwort verwendete Textstelle",
     "sourceChanged": "Diese Datei wurde geändert, seit die Antwort geschrieben wurde. Die gespeicherte Textstelle oben stammt aus der damals verwendeten Version.",
     "currentContext": "Umgebender Text in der aktuellen Datei",
-    "sourceUnverified": "Die gespeicherte Textstelle konnte in der aktuellen Datei nicht gefunden werden."
+    "sourceUnverified": "Die gespeicherte Textstelle konnte in der aktuellen Datei nicht gefunden werden.",
+    "ambiguous": "Mehrere Dateien passen zu diesem Zitat. Oben steht die gespeicherte Passage.",
+    "timedOut": "Das Lesen hat zu lange gedauert. Versuche es erneut.",
+    "readFailed": "Prüfe, ob sich die Datei öffnen lässt, und versuche es erneut.",
+    "quickLook": "Leertaste für die Schnellansicht drücken"
   },
   "recipes": {
     "title": "Rezepte",
@@ -490,7 +494,9 @@
     "restore": "Fehlende Standard-Recipes wiederherstellen",
     "deleteConfirm": "Das Recipe „%{name}“ löschen?",
     "resetAction": "Dieses Recipe zurücksetzen",
-    "resetConfirm": "Den ursprünglichen Namen und die ursprüngliche Anweisung dieses Recipes wiederherstellen?"
+    "resetConfirm": "Den ursprünglichen Namen und die ursprüngliche Anweisung dieses Recipes wiederherstellen?",
+    "needsShelf": "Regal verwenden",
+    "insertFile": "Dateifeld einfügen"
   },
   "defaults": {
     "recipes": {
@@ -500,15 +506,15 @@
       },
       "one-page-brief": {
         "name": "Einseitiges Briefing",
-        "prompt": "Gib mir ein einseitiges Briefing zu «Dokumentname» aus diesem Regal: worum es geht, die Kernpunkte, genaue Termine und Beträge sowie Risiken und offene Fragen."
+        "prompt": "Gib mir ein einseitiges Briefing zu «@ Dokumentname» aus diesem Regal: worum es geht, die Kernpunkte, genaue Termine und Beträge sowie Risiken und offene Fragen."
       },
       "compare-documents": {
         "name": "Zwei Dokumente vergleichen",
-        "prompt": "Vergleiche «Dokument A» und «Dokument B» aus diesem Regal. Beginne mit einem Fazit in zwei Sätzen, liste dann die Unterschiede auf, die zählen (Zahlung, Termine, Pflichten, Preise, Kündigung), und schließe mit dem, was wir noch einmal prüfen sollten."
+        "prompt": "Vergleiche «@ Dokument A» und «@ Dokument B» aus diesem Regal. Beginne mit einem Fazit in zwei Sätzen, liste dann die Unterschiede auf, die zählen (Zahlung, Termine, Pflichten, Preise, Kündigung), und schließe mit dem, was wir noch einmal prüfen sollten."
       },
       "document-key-terms": {
         "name": "Wichtige Punkte im Dokument",
-        "prompt": "Liste die wichtigsten Punkte von «Dokumentname» aus diesem Regal als Tabelle auf: Begriff, was dort steht, das genaue Datum oder der Betrag, und wo es steht."
+        "prompt": "Liste die wichtigsten Punkte von «@ Dokumentname» aus diesem Regal als Tabelle auf: Begriff, was dort steht, das genaue Datum oder der Betrag, und wo es steht."
       },
       "minutes-actions": {
         "name": "Protokoll → Aufgabenliste",
@@ -687,7 +693,8 @@
     "saveEmpty": "Es gibt keinen Text zum Speichern.",
     "saveFailed": "Rebost konnte die Datei nicht in den Regalordner schreiben.",
     "saveUndoFailed": "Dieses Dokument kann hier nicht entfernt werden.",
-    "saveUndoChanged": "Die Datei wurde geändert, nachdem Rebost sie gespeichert hat, deshalb bleibt sie erhalten. Entferne sie unter Regale."
+    "saveUndoChanged": "Die Datei wurde geändert, nachdem Rebost sie gespeichert hat, deshalb bleibt sie erhalten. Entferne sie unter Regale.",
+    "selectionChanged": "Die Auswahl hat sich geändert. Öffne die Dateien erneut und prüfe die aktuelle Version."
   },
   "pii": {
     "heading": "Persönliche Daten",
@@ -773,7 +780,10 @@
     "addedMany": "%{count} Dateien zu dieser Unterhaltung hinzugefügt.",
     "unsupported": "Diese Dateitypen werden nicht unterstützt.",
     "capFull": "Diese Unterhaltung hat bereits %{limit} angehängte Dateien. Entferne einige, um weitere hinzuzufügen.",
-    "capRest": "Eine Unterhaltung nimmt bis zu %{limit} angehängte Dateien auf; der Rest wurde nicht gelesen."
+    "capRest": "Eine Unterhaltung nimmt bis zu %{limit} angehängte Dateien auf; der Rest wurde nicht gelesen.",
+    "pathTooLong": "Einige Pfade waren zum Kopieren zu lang (%{count}). Füge den Ordner hinzu oder kürze die Namen.",
+    "openTitle": "Mit Rebost öffnen",
+    "destination": "Wo soll die Kopie gespeichert werden?"
   },
   "images": {
     "pasted": "Eingefügtes Bild",
@@ -820,6 +830,20 @@
           "lead": "Ein Regal aufräumen.",
           "body": "Bitte Rebost, die Dateien in einem Regal zu sortieren oder umzubenennen. Jede Änderung wird zuerst gezeigt und lässt sich rückgängig machen."
         }
+      },
+      "v1_5": {
+        "find": {
+          "lead": "Wo steht das?",
+          "body": "Suche in einem Regal nach passenden Textstellen. Öffne die Quelle oder frage im Chat nach den Ergebnissen."
+        },
+        "meeting": {
+          "lead": "Von der Aufnahme zum Protokoll.",
+          "body": "Ziehe eine Aufnahme in den Chat. Lies das Transkript, höre eine Stelle an oder lass Rebost ein Protokoll entwerfen."
+        },
+        "open": {
+          "lead": "Mit Rebost öffnen.",
+          "body": "Wähle im Menü „Öffnen mit“ einer Datei Rebost aus. Vor dem Kopieren wählst du eine neue Unterhaltung oder ein Regal."
+        }
       }
     }
   },
@@ -855,5 +879,29 @@
     "unsupportedAudio": "Dieses Audioformat wird nicht unterstützt. Verwende MP3, M4A, WAV, FLAC oder OGG.",
     "failed": "Rebost konnte die Sprache nicht in Text umwandeln. Versuche es noch einmal.",
     "off": "Die Spracheingabe ist aus. Schalte sie in den Einstellungen ein."
+  },
+  "lookup": {
+    "placeholder": "Name oder Inhalt suchen",
+    "inFiles": "In Dateien",
+    "empty": "Keine Treffer im bisher gelesenen Text.",
+    "ask": "Zu diesen Treffern fragen",
+    "resultsFor": "Treffer für „%{query}“",
+    "remove": "Auswahl entfernen",
+    "prompt": "Was sagen diese Textstellen über „%{query}“ aus?",
+    "askFile": "Zu dieser Datei fragen",
+    "more": "Es gibt weitere Treffer. Ergänze ein Wort oder grenze die Suche mit einem Filter ein.",
+    "hint": "Schreibe oder bearbeite deine Frage. Rebost verwendet diese Auswahl für die Antwort."
+  },
+  "recording": {
+    "title": "Diese Aufnahme transkribieren",
+    "privacy": "Rebost speichert eine Kopie der Datei und transkribiert sie auf diesem Computer, ohne das Mikrofon zu verwenden.",
+    "download": "Zur Aktivierung ist ein einmaliger Download von %{size} erforderlich.",
+    "read": "Transkript anzeigen",
+    "minutes": "Protokoll erstellen",
+    "listen": "Diese Stelle anhören",
+    "prompt": "Erstelle ein Protokoll von „%{name}“ mit genau drei Abschnitten. Gliedere es in ausdrücklich gefasste Beschlüsse, Aufgaben mit den genannten Verantwortlichen und Fristen sowie offene Punkte. Lass Begrüßungen und Verabschiedungen weg.",
+    "ready": "Dein Transkript ist fertig",
+    "hint": "Prüfe die Anfrage und klicke auf Senden, um das Protokoll zu erstellen.",
+    "transcribing": "Aufnahme wird transkribiert…"
   }
 }

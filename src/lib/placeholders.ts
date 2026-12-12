@@ -25,22 +25,10 @@ export function placeholderAt(text: string, cursor: number): Placeholder | null 
   return findPlaceholders(text).find((slot) => slot.start <= cursor && cursor < slot.end) ?? null;
 }
 
-/** Empty, or a hint that names a Shelf file («document name», «document A», «file»). */
-export function isFileNameSlot(inner: string): boolean {
-  const trimmed = inner.trim();
-  if (!trimmed) return true;
-  return /\bdocuments?\b/i.test(trimmed) || /\bfiles?\b/i.test(trimmed);
-}
-
-/**
- * Filter for the Shelf file list. `null` means this slot is paste or another
- * free-text phrase. A typed token is a case-insensitive substring filter.
- */
+/** «@ label» is a file hint, «@query» filters files and «text» is free text. */
 export function fileListQuery(inner: string): string | null {
-  if (isFileNameSlot(inner)) return "";
-  const trimmed = inner.trim();
-  if (!trimmed || /\s/.test(trimmed)) return null;
-  return trimmed.toLowerCase();
+  if (!inner.startsWith("@")) return null;
+  return inner.startsWith("@ ") ? "" : inner.slice(1).toLowerCase();
 }
 
 export function replacePlaceholder(text: string, slot: Placeholder, value: string): string {
@@ -56,7 +44,7 @@ export function replacePlaceholder(text: string, slot: Placeholder, value: strin
 export function pinFileNames(draft: string, names: string[]): string {
   if (names.length === 0) return draft;
   const all = findPlaceholders(draft);
-  const slots = all.filter((slot) => isFileNameSlot(slot.inner));
+  const slots = all.filter((slot) => fileListQuery(slot.inner) !== null);
   if (slots.length > 0) {
     const count = Math.min(slots.length, names.length);
     let result = draft;
@@ -71,16 +59,6 @@ export function pinFileNames(draft: string, names: string[]): string {
   if (names.length > 3) return draft;
   const extra = clipped.join(", ");
   return /[\s\n]$/.test(draft) ? draft + extra : `${draft} ${extra}`;
-}
-
-/** Older saved Recipes that read a Shelf often say "this Shelf". */
-export function promptNeedsShelf(prompt: string): boolean {
-  return /\bthis shelf\b/i.test(prompt);
-}
-
-/** Prefer the stored flag; fall back to the English prompt heuristic for older files. */
-export function recipeNeedsShelf(recipe: { needsShelf?: boolean; prompt: string }): boolean {
-  return recipe.needsShelf === true || promptNeedsShelf(recipe.prompt);
 }
 
 /** Split a preview so «placeholders» can be highlighted. */

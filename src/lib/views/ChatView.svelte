@@ -1,22 +1,23 @@
 <script lang="ts">
   import { api, type SourcePassage, type StoredMessage } from "$lib/api";
-  import { importIntoChat } from "$lib/chat-import";
+  import { importIntoChat } from "$lib/file-import";
   import { createChatScroll, type ChatScroll } from "$lib/chat-scroll";
   import { listenFileDrop } from "$lib/files";
   import {
     app,
     chatState,
     newConversation,
+    forgetShelfDocuments,
     ensureActiveThread,
     fillDraft,
     notifyInvokeError,
-    rememberPreferredShelf,
+    chooseShelf,
     openThread,
     loadOlderMessages,
     refreshThreads,
   } from "$lib/stores.svelte";
   import { clipChars, PROMPT_MAX_CHARS } from "$lib/text-cap";
-  import { groupSourceChips, type SourceChip } from "$lib/source-chips";
+  import { groupSourceChips, sourceChipLabel } from "$lib/source-chips";
   import {
     isOutboundPlaceholder,
     outboundPlaceholderId,
@@ -33,6 +34,7 @@
   import ChatThreadHeader from "$lib/components/ChatThreadHeader.svelte";
   import ChatComposer from "$lib/components/ChatComposer.svelte";
   import ChatImages from "$lib/components/ChatImages.svelte";
+  import { isRecording } from "$lib/recording";
   import ChatEmptyState from "$lib/components/ChatEmptyState.svelte";
   import ThinkingStatus from "$lib/components/ThinkingStatus.svelte";
   import ThinkingPanel from "$lib/components/ThinkingPanel.svelte";
@@ -112,6 +114,14 @@
     threadIsBusy(chatState.pending, chatState.outbound, chatState.activeThreadId),
   );
   const empty = $derived(chatState.messages.length === 0 && !generating);
+  const firstRecording = $derived.by(() => {
+    if (!empty || !chatState.uploadShelf) return null;
+    const docs = app.documents[chatState.uploadShelf.id];
+    const doc = docs?.length === 1 ? docs[0] : null;
+    return doc && (doc.status === "ready" || doc.status === "reading") && isRecording(doc.path)
+      ? doc
+      : null;
+  });
 
   $effect(() => {
     if (!activeThread) return;
@@ -148,35 +158,6 @@
     openedStartThinking = true;
     openThinking = { ...openThinking, [withThink.id]: true };
   });
-
-  function citationPage(source: SourcePassage): string | null {
-    if (!source.pageStart) return null;
-    if (source.pageEnd && source.pageEnd !== source.pageStart) {
-      return t("chat.pageRange", { start: source.pageStart, end: source.pageEnd });
-    }
-    return t("chat.page", { start: source.pageStart });
-  }
-
-  function chipAriaLabel(chip: SourceChip): string {
-    const parts = [chip.sids.join(" · "), chip.source.title];
-    if (chip.showSection && chip.source.section) parts.push(chip.source.section);
-    const page = citationPage(chip.source);
-    if (page) parts.push(page);
-    if (chip.source.writtenByRebost) parts.push(t("chat.writtenByRebost"));
-    return parts.filter(Boolean).join(" ");
-  }
-
-  async function chooseShelf(shelfId: string | null) {
-    rememberPreferredShelf(shelfId);
-    chatState.selectedShelfId = shelfId;
-    if (!chatState.activeThreadId) return;
-    try {
-      await api.threadSetShelf(chatState.activeThreadId, shelfId);
-      await refreshThreads();
-    } catch (error) {
-      notifyInvokeError(error);
-    }
-  }
 
   $effect(() => {
     if (chatState.draftFocus > 0 && composerEl) {
@@ -237,23 +218,10 @@
   async function send() {
     const text = chatState.draft.trim();
     const images = [...(chatState.imageDrafts[chatState.activeThreadId ?? "new"] ?? [])];
-    if ((!text && !images.length) || generating || !hasModel) return;
-    const vision = app.engine.vision;
-    if (
-      images.length &&
-      (!vision ||
-        images.length > vision.maxImages ||
-        images.some((image) => image.width > vision.maxEdge || image.height > vision.maxEdge))
-    )
-      return;
-    if (
-      (chatState.imports[chatState.activeThreadId ?? "new"] ?? 0) > 0 ||
-      (chatState.imports.new ?? 0) > 0
-    )
-      return;
     const navigation = chatState.navigation;
     const shelfId = chatState.selectedShelfId;
     const originalDraft = chatState.draft;
+    const selection = chatState.selections[chatState.activeThreadId ?? "new"];
     const optimisticId = `local-${crypto.randomUUID()}`;
     let outboundKey = chatState.activeThreadId ?? "new";
     markOutbound(outboundKey);
@@ -261,25 +229,8 @@
       setPlaceholderPending(chatState.activeThreadId);
     }
     try {
-      while (
-        (chatState.imports[outboundKey] ?? 0) > 0 ||
-        (outboundKey === "new" && (chatState.imports.new ?? 0) > 0)
-      ) {
-        if (chatState.cancelWhenQueued[outboundKey]) {
-          clearOutbound(outboundKey);
-          dropPending(outboundKey);
-          clearCancelWhenQueued(outboundKey);
-          return;
-        }
-        await new Promise((resolve) => setTimeout(resolve, 20));
-      }
       let threadId = outboundKey === "new" ? null : outboundKey;
       if (!threadId) {
-        if (chatState.navigation !== navigation) {
-          clearOutbound(outboundKey);
-          clearCancelWhenQueued(outboundKey);
-          return;
-        }
         threadId = await ensureActiveThread();
         if (chatState.outbound["new"]) {
           clearOutbound("new");
@@ -295,6 +246,7 @@
         setPlaceholderPending(threadId);
       }
       const optimistic: StoredMessage = {
+        selection,
         images,
         id: optimisticId,
         role: "user",
@@ -307,8 +259,8 @@
       if (chatState.navigation === navigation) {
         chatState.messages = [...chatState.messages, optimistic];
         chatState.draft = "";
+        scrollController?.follow();
       }
-      if (chatState.navigation === navigation) scrollController?.follow();
       await tick();
       autoresize();
       chatState.sentDrafts[threadId] = originalDraft;
@@ -319,6 +271,7 @@
         text,
         shelfId,
         images.map((image) => image.id),
+        selection,
       );
     } catch (error) {
       chatState.imageDrafts[outboundKey] = images;
@@ -344,8 +297,12 @@
       .find((m) => m.role === "user");
     if (question) {
       fillDraft(question.text);
-      if (chatState.activeThreadId)
-        chatState.imageDrafts[chatState.activeThreadId] = [...(question.images ?? [])];
+      const thread = chatState.activeThreadId;
+      if (thread) {
+        chatState.imageDrafts[thread] = [...(question.images ?? [])];
+        if (question.selection) chatState.selections[thread] = question.selection;
+        else delete chatState.selections[thread];
+      }
     }
     composerEl?.focus();
   }
@@ -405,7 +362,10 @@
       if (!ok) return;
     }
     try {
+      const uploads = app.threads.find((thread) => thread.id === threadId)?.uploadShelfId;
       await api.threadDelete(threadId);
+      delete chatState.selections[threadId];
+      if (uploads) forgetShelfDocuments(uploads);
       if (chatState.activeThreadId === threadId) {
         chatState.activeThreadId = null;
         chatState.messages = [];
@@ -553,10 +513,12 @@
       tabindex="0"
       role="region"
       aria-label={t("nav.chat")}
-      class="chat-scroll min-h-0 flex-1 overflow-y-auto [mask-image:linear-gradient(to_bottom,black_0%,black_calc(100%-25px),transparent_100%)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-navy-500"
+      class="chat-scroll min-h-0 flex-1 overflow-y-auto {empty
+        ? ''
+        : '[mask-image:linear-gradient(to_bottom,black_0%,black_calc(100%-25px),transparent_100%)]'} focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-navy-500"
     >
       {#if empty}
-        <ChatEmptyState avatarId={activeThread?.avatarId} />
+        <ChatEmptyState avatarId={activeThread?.avatarId} recording={firstRecording} />
       {:else}
         <div
           bind:this={scrollContentEl}
@@ -624,11 +586,10 @@
                     {#if message.sources.length > 0}
                       <div class="mt-2.5 flex flex-wrap gap-1.5 border-t border-paper-line pt-2.5">
                         {#each groupSourceChips(message.sources) as chip (chip.key)}
-                          {@const page = citationPage(chip.source)}
                           <button
                             type="button"
                             class="chip border border-navy-200 bg-navy-50 text-navy-700 hover:border-navy-500 hover:bg-navy-200/60 dark:border-white/10 dark:bg-white/8 dark:text-navy-100 dark:hover:border-navy-400 dark:hover:bg-white/12"
-                            aria-label={chipAriaLabel(chip)}
+                            aria-label={sourceChipLabel(chip)}
                             onclick={() => (openSource = chip.source)}
                           >
                             <span class="font-bold">{chip.sids.join(" · ")}</span>
@@ -640,8 +601,8 @@
                                 {chip.source.section}
                               </span>
                             {/if}
-                            {#if page}
-                              <span class="text-navy-400 dark:text-navy-300">{page}</span>
+                            {#if chip.page}
+                              <span class="text-navy-400 dark:text-navy-300">{chip.page}</span>
                             {/if}
                             {#if chip.source.writtenByRebost}
                               <span
@@ -776,6 +737,7 @@
     {/if}
     <ChatComposer
       bind:composerEl
+      showUploads={!firstRecording}
       {hasModel}
       {generating}
       onSend={send}

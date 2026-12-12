@@ -1,7 +1,32 @@
+import { pinFileNames, findPlaceholders } from "./placeholders";
 import { describe, expect, it } from "vitest";
-import { APP_LOCALES, DRAFT_LOCALES, catalogKeys, catalogsByLocale, t } from "./i18n.svelte";
+import { APP_LOCALES, DRAFT_LOCALES, applyLocale, i18n, t } from "./i18n.svelte";
+
+import type english from "$locales/en.json";
+const catalogs = import.meta.glob<typeof english>("../../locales/*.json", {
+  eager: true,
+  import: "default",
+});
+const catalogsByLocale = Object.fromEntries(
+  APP_LOCALES.map((locale) => [locale, catalogs["../../locales/" + locale + ".json"]!]),
+) as Record<(typeof APP_LOCALES)[number], typeof english>;
 
 describe("catalogs", () => {
+  it("keeps ready-to-send search and meeting drafts free of unfilled Recipe fields", () => {
+    for (const [language, catalog] of Object.entries(catalogsByLocale)) {
+      expect(findPlaceholders(catalog.recording.prompt), language).toEqual([]);
+      expect(findPlaceholders(catalog.lookup.prompt), language).toEqual([]);
+    }
+  });
+
+  it("uses the last requested locale even if an earlier load is still pending", async () => {
+    await Promise.all([applyLocale("es"), applyLocale("en")]);
+    expect(i18n.locale).toBe("en");
+    expect(t("nav.shelves")).toBe("Shelves");
+    await applyLocale("ca");
+    expect(t("nav.shelves")).toBe("Estants");
+    await applyLocale("en");
+  });
   it("keeps the same keys in every shipped catalog", () => {
     const en = catalogKeys(catalogsByLocale.en).sort();
     for (const locale of APP_LOCALES) {
@@ -41,19 +66,24 @@ describe("catalogs", () => {
     }
   });
 
-  it("keeps this Shelf in English Recipe prompts that read a Shelf", () => {
-    const needsShelf = /\bthis shelf\b/i;
-    const recipes = catalogsByLocale.en.defaults.recipes;
-    const shelfIds = Object.entries(recipes)
-      .filter(([, rec]) => needsShelf.test(rec.prompt))
-      .map(([id]) => id);
-    expect(shelfIds).toEqual([
-      "one-page-brief",
-      "compare-documents",
-      "document-key-terms",
-      "policy-qa",
-      "tidy-shelf",
-    ]);
+  it.each(APP_LOCALES)("fills file fields and preserves free text in %s", (locale) => {
+    const recipes = catalogsByLocale[locale].defaults.recipes;
+    for (const [id, { prompt }] of Object.entries(recipes)) {
+      const expected =
+        id === "compare-documents"
+          ? 2
+          : ["one-page-brief", "document-key-terms"].includes(id)
+            ? 1
+            : 0;
+      const filled = pinFileNames(prompt, ["one.pdf", "two.pdf"]);
+      if (expected) {
+        expect(filled).toContain("one.pdf");
+        expect(filled.includes("two.pdf")).toBe(expected === 2);
+        expect(filled).not.toContain("«");
+      } else if (prompt.includes("«")) {
+        expect(filled).toBe(prompt);
+      }
+    }
   });
 
   it("does not leave English Shelf in translated catalogs", () => {
@@ -79,4 +109,17 @@ function catalogStrings(source: unknown): string[] {
   return Object.entries(source as Record<string, unknown>).flatMap(([key, value]) =>
     key.startsWith("_") ? [] : catalogStrings(value),
   );
+}
+
+/** Nested string keys in a catalog, for the parity test. Keys starting with `_` are notes. */
+function catalogKeys(source: unknown, prefix = ""): string[] {
+  if (typeof source !== "object" || source == null) return [];
+  const out: string[] = [];
+  for (const [key, value] of Object.entries(source as Record<string, unknown>)) {
+    if (key.startsWith("_")) continue;
+    const path = prefix ? `${prefix}.${key}` : key;
+    if (typeof value === "string") out.push(path);
+    else out.push(...catalogKeys(value, path));
+  }
+  return out;
 }

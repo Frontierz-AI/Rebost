@@ -16,8 +16,13 @@ const mock = vi.hoisted(() => ({
     shelfGet: vi.fn(),
     shelfDocuments: vi.fn(),
     pickFiles: vi.fn(),
+    importHasAudio: vi.fn(),
+    discardImport: vi.fn(),
+    voiceTurnOn: vi.fn(),
+    chatCancel: vi.fn(),
     threadEnsureUploadShelf: vi.fn(),
     threadSetShelf: vi.fn(),
+    threadCreate: vi.fn(),
     shelfImportPaths: vi.fn(),
     whatsNewSeen: vi.fn(),
   },
@@ -52,10 +57,12 @@ vi.mock("./api", async (importOriginal) => {
 });
 function deferred<T>() {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>((r) => {
+  let reject!: (error: Error) => void;
+  const promise = new Promise<T>((r, fail) => {
     resolve = r;
+    reject = fail;
   });
-  return { promise, resolve };
+  return { promise, resolve, reject };
 }
 
 beforeEach(() => {
@@ -65,6 +72,7 @@ beforeEach(() => {
   mock.handlers.clear();
   mock.failListener = false;
   mock.removed = 0;
+  mock.api.importHasAudio.mockResolvedValue(false);
   mock.api.shelvesList.mockResolvedValue([]);
   mock.api.threadsList.mockResolvedValue([]);
   mock.api.threadSetShelf.mockResolvedValue(undefined);
@@ -105,7 +113,7 @@ describe("asynchronous app state", () => {
     await vi.waitFor(() => expect(state.app.settings?.activeModel?.name).toBe("Gemma"));
     mock.api.settingsGet.mockResolvedValue({ ...base, activeModel: null, otherModels: [model] });
     mock.handlers.get("engine")!({ state: "no-model", detail: "ai-didnt-start" });
-    mock.handlers.get("download")!({ id: "model:a", kind: "model", error: "warmup-failed" });
+    mock.handlers.get("download")!({ id: "model:a", kind: "model", error: "errors.warmupFailed" });
     await vi.waitFor(() => expect(state.app.settings?.activeModel).toBeNull());
     expect(state.app.settings?.otherModels).toEqual([model]);
     expect(state.aiDidntStart()).toBe(true);
@@ -159,6 +167,129 @@ describe("asynchronous app state", () => {
     await state.loadShelfDocuments("s");
     expect(mock.api.shelfDocuments).toHaveBeenCalledTimes(1);
   });
+  it("publishes one sorted snapshot per burst and discards late results for deleted shelves", async () => {
+    const state = await import("./stores.svelte");
+    await state.bootstrap();
+    mock.api.shelfDocuments.mockResolvedValue([]);
+    await state.loadShelfDocuments("s");
+    vi.useFakeTimers();
+    try {
+      const emit = mock.handlers.get("ingest")!;
+      for (let i = 0; i < 1_000; i++) {
+        const document = { id: String(i), updatedAt: String(i).padStart(4, "0") };
+        for (const status of ["reading", "ready"])
+          emit({
+            shelfId: "s",
+            documentId: document.id,
+            status,
+            document: { ...document, status },
+          });
+      }
+      emit({ shelfId: "s", documentId: "998", status: "removed" });
+      expect(state.app.documents.s).toHaveLength(0);
+      vi.advanceTimersByTime(45);
+      expect(state.app.documents.s).toHaveLength(999);
+      expect(state.app.documents.s?.[0]).toMatchObject({ id: "999", status: "ready" });
+      expect(state.app.documents.s?.[1]?.id).toBe("997");
+      const loading = state.loadShelfDocuments("s", true);
+      state.forgetShelfDocuments("s");
+      await loading;
+      expect(state.app.documents.s).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each(["picker", "drop"])(
+    "does not copy or start a chat after declining Voice from a %s",
+    async (via) => {
+      const state = await import("./stores.svelte");
+      await state.bootstrap();
+      const settings = await mock.api.settingsGet();
+      state.app.settings = {
+        ...settings,
+        voice: { enabled: false, installed: false, supported: true },
+      };
+      const paths = ["/test/meeting.MP3"];
+      mock.api.pickFiles.mockResolvedValue(paths);
+      mock.api.importHasAudio.mockResolvedValue(true);
+      const { importIntoChat } = await import("./file-import");
+      const result = importIntoChat(via === "drop" ? paths : undefined);
+      await vi.waitFor(() => expect(state.app.voiceOffer?.audio).toBe(true));
+      state.app.voiceOffer!.finish(false);
+      expect(await result).toBe("cancelled");
+      expect(mock.api.discardImport).toHaveBeenCalledWith(paths);
+      expect(mock.api.threadCreate).not.toHaveBeenCalled();
+      expect(mock.api.shelfImportPaths).not.toHaveBeenCalled();
+      expect(mock.api.voiceTurnOn).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["picker", "drop"])(
+    "uses the same MP3 with downloaded or enabled Voice from a %s",
+    async (via) => {
+      const state = await import("./stores.svelte");
+      await state.bootstrap();
+      const settings = await mock.api.settingsGet();
+      state.app.settings = {
+        ...settings,
+        voice: { enabled: false, installed: true, supported: true },
+      };
+      mock.api.voiceTurnOn.mockResolvedValue({
+        ...settings,
+        voice: { enabled: true, installed: true, supported: true },
+      });
+      const paths = ["/test/meeting.mp3"];
+      mock.api.pickFiles.mockResolvedValue(paths);
+      mock.api.importHasAudio.mockResolvedValue(true);
+      mock.api.threadCreate.mockResolvedValue({ id: "audio" });
+      mock.api.threadEnsureUploadShelf.mockResolvedValue({ id: "uploads-audio" });
+      mock.api.shelfImportPaths.mockResolvedValue({
+        queued: 1,
+        names: ["meeting.mp3"],
+        atLimit: false,
+      });
+      const { importIntoChat } = await import("./file-import");
+      const add = () => importIntoChat(via === "drop" ? paths : undefined);
+      const result = add();
+      await vi.waitFor(() => expect(state.app.voiceOffer?.audio).toBe(true));
+      expect(mock.api.shelfImportPaths).not.toHaveBeenCalled();
+      await state.turnOnVoice();
+      state.app.voiceOffer!.finish(true);
+      expect(await result).toBe("done");
+      expect(state.chatState.draft).toBe("meeting.mp3");
+      await add();
+      expect(mock.api.voiceTurnOn).toHaveBeenCalledTimes(1);
+      expect(mock.api.shelfImportPaths).toHaveBeenCalledTimes(2);
+      expect(mock.api.shelfImportPaths).toHaveBeenCalledWith("uploads-audio", paths);
+      expect(state.app.voiceOffer).toBeNull();
+      expect(state.chatState.imports.new).toBe(0);
+    },
+  );
+
+  it("copies into the requested new chat without replacing a later navigation", async () => {
+    const state = await import("./stores.svelte");
+    const { importIntoChat } = await import("./file-import");
+    await state.openThread("a");
+    const here = state.trackNavigation();
+    const paths = ["/test/Contrato.pdf"];
+    mock.api.threadCreate.mockResolvedValue({ id: "c" });
+    mock.api.threadEnsureUploadShelf.mockResolvedValue({ id: "uploads-c" });
+    mock.api.shelfImportPaths.mockResolvedValue({
+      queued: 1,
+      names: ["Contrato.pdf"],
+      atLimit: false,
+    });
+    await state.openThread("b");
+    state.chatState.draft = "B draft";
+    await importIntoChat(paths, "new", here);
+    expect(mock.api.threadCreate).toHaveBeenCalledWith(null);
+    expect(mock.api.shelfImportPaths).toHaveBeenCalledWith("uploads-c", paths);
+    expect(state.chatState.activeThreadId).toBe("b");
+    expect(state.chatState.draft).toBe("B draft");
+    expect(state.chatState.uploadShelf).toBeNull();
+  });
+
   it("keeps a file-picker import on its original conversation", async () => {
     const state = await import("./stores.svelte");
     await state.openThread("a");
@@ -166,7 +297,7 @@ describe("asynchronous app state", () => {
     mock.api.pickFiles.mockReturnValue(picker.promise);
     mock.api.threadEnsureUploadShelf.mockResolvedValue({ id: "uploads-a" });
     mock.api.shelfImportPaths.mockResolvedValue({ queued: 1, names: ["notes.md"], atLimit: false });
-    const { importIntoChat } = await import("./chat-import");
+    const { importIntoChat } = await import("./file-import");
     const importing = importIntoChat();
     await state.openThread("b");
     state.chatState.draft = "B draft";
@@ -178,6 +309,24 @@ describe("asynchronous app state", () => {
     expect(state.chatState.uploadShelf).toBeNull();
     expect(state.chatState.drafts.a).toBe("notes.md");
   });
+});
+
+it("cancels the queued response once when Stop preceded its message ID", async () => {
+  const { bootstrap, chatState } = await import("./stores.svelte");
+  await bootstrap();
+  chatState.cancelWhenQueued.t = true;
+  chatState.outbound.t = true;
+  mock.api.chatCancel.mockResolvedValue(undefined);
+  for (const threadId of ["other", "t", "t"]) {
+    mock.handlers.get("chat")!({
+      kind: "queued",
+      threadId,
+      messageId: threadId + "-reply",
+    });
+  }
+  expect(mock.api.chatCancel).toHaveBeenCalledExactlyOnceWith("t-reply");
+  expect(chatState.cancelWhenQueued.t).toBeUndefined();
+  expect(chatState.outbound.t).toBeUndefined();
 });
 
 it("reconciles optimistic user messages and restores an unacknowledged failed draft", async () => {
@@ -234,6 +383,83 @@ describe("bindLibraryShelfIfUnset", () => {
     await state.bindLibraryShelfIfUnset("s1");
     expect(mock.api.threadSetShelf).toHaveBeenCalledWith("t1", "s1");
     expect(state.chatState.selectedShelfId).toBe("s1");
+  });
+
+  it("keeps B and its draft intact when A fails after navigation", async () => {
+    const state = await import("./stores.svelte");
+    const waiting = deferred<void>();
+    mock.api.threadsList.mockResolvedValue([thread, { ...thread, id: "B", shelfId: "clients" }]);
+    mock.api.threadSetShelf.mockReturnValueOnce(waiting.promise);
+    await state.bootstrap();
+    const linking = state.bindLibraryShelfIfUnset("purchasing");
+    await state.openThread("B");
+    state.fillDraft("draft B");
+    state.app.threads[1]!.title = "Renamed";
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      waiting.reject(new Error("late failure"));
+      await linking;
+    } finally {
+      quiet.mockRestore();
+    }
+    expect(state.chatState.activeThreadId).toBe("B");
+    expect(state.chatState.draft).toBe("draft B");
+    expect(state.chatState.selectedShelfId).toBe("clients");
+    expect(state.app.threads[1]!.title).toBe("Renamed");
+  });
+
+  it("discards a thread list read before a confirmed Shelf change", async () => {
+    const state = await import("./stores.svelte");
+    mock.api.threadsList.mockResolvedValue([{ ...thread }]);
+    await state.bootstrap();
+    const waiting = deferred<(typeof thread)[]>();
+    mock.api.threadsList.mockReturnValueOnce(waiting.promise);
+    const stale = state.refreshThreads();
+    await state.chooseShelf("s1");
+    waiting.resolve([{ ...thread }]);
+    await stale;
+    await state.openThread(thread.id);
+    expect(state.chatState.selectedShelfId).toBe("s1");
+  });
+
+  it("keeps the last confirmed choice after two consecutive picks", async () => {
+    const state = await import("./stores.svelte");
+    mock.api.threadsList.mockResolvedValue([{ ...thread }]);
+    mock.api.shelvesList.mockResolvedValue([{ id: "first" }, { id: "second" }]);
+    await state.bootstrap();
+    const waiting = deferred<void>();
+    mock.api.threadSetShelf
+      .mockReturnValueOnce(waiting.promise)
+      .mockRejectedValueOnce(new Error("second failed"));
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const first = state.chooseShelf("first");
+      const second = state.chooseShelf("second");
+      expect(mock.api.threadSetShelf).toHaveBeenCalledTimes(1);
+      waiting.resolve();
+      await Promise.all([first, second]);
+    } finally {
+      quiet.mockRestore();
+    }
+    expect(state.preferredShelfForNew()).toBe("first");
+    expect(state.chatState.selectedShelfId).toBe("first");
+    expect(state.app.threads[0]!.shelfId).toBe("first");
+  });
+
+  it("lets a later navigation win over creating a conversation", async () => {
+    const state = await import("./stores.svelte");
+    mock.api.threadsList.mockResolvedValue([thread, { ...thread, id: "B", shelfId: "clients" }]);
+    const creating = deferred<{ id: string }>();
+    mock.api.threadCreate.mockReturnValueOnce(creating.promise);
+    await state.bootstrap();
+    const pending = state.newConversation();
+    await state.openThread("B");
+    state.fillDraft("draft B");
+    creating.resolve({ id: "C" });
+    await pending;
+    expect(state.chatState.activeThreadId).toBe("B");
+    expect(state.chatState.draft).toBe("draft B");
+    expect(state.chatState.selectedShelfId).toBe("clients");
   });
 
   it("keeps an already selected library Shelf", async () => {

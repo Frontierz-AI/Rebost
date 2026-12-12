@@ -151,9 +151,10 @@ fn notify_send_failed_emits_an_error_for_the_thread() {
     let ctx = Ctx::new(paths, events.clone(), ExtractorSettings::default()).unwrap();
     let engine = Engine::new(ctx.clone());
     let chat = ChatService::new(ctx, engine);
-    chat.notify_send_failed("t1", rust_i18n::t!("errors.generationFailed").as_ref());
+    chat.notify_send_failed("t1", "errors.generationFailed");
     let captured = events.0.lock().unwrap();
     assert_eq!(captured.len(), 1);
+    assert_eq!(captured[0]["error"], "errors.generationFailed");
     assert_eq!(
         captured[0].get("kind").and_then(|kind| kind.as_str()),
         Some("error")
@@ -185,6 +186,7 @@ fn a_blank_follow_up_drops_tool_notes() {
 #[test]
 fn follow_up_search_keeps_the_last_user_questions() {
     let user = |id: &str, text: &str| StoredMessage {
+        selection: None,
         images: Vec::new(),
         saved: None,
         moved: None,
@@ -218,6 +220,7 @@ fn follow_up_search_keeps_the_last_user_questions() {
 #[test]
 fn history_keeps_the_citation_titles_the_user_saw() {
     let message = StoredMessage {
+        selection: None,
         images: Vec::new(),
         saved: None,
         moved: None,

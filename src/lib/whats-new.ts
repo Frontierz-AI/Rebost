@@ -4,12 +4,13 @@
  * `latest.json` so the Update window can show them before updating.
  */
 import type { AppUpdate, WhatsNewItem } from "./api";
-import { catalogsByLocale, type AppLocale } from "./i18n.svelte";
+import { t } from "./i18n.svelte";
+import en from "$locales/en.json";
 
 type Releases = Record<string, Record<string, WhatsNewItem>>;
 
 /** The day each release line came out, as CHANGELOG.md dates its first version. */
-const PUBLISHED: Record<string, string> = { "1.4": "2026-12-10" };
+const PUBLISHED: Record<string, string> = { "1.5": "2026-12-12", "1.4": "2026-12-10" };
 
 /** The version that opened a release line: "1.4" came out as 1.4.0. */
 export function lineVersion(line: string): string {
@@ -26,17 +27,13 @@ export function releaseKey(line: string): string {
   return `v${line.replaceAll(".", "_")}`;
 }
 
-function releases(locale: AppLocale): Releases | undefined {
-  return (catalogsByLocale[locale] as { whatsNew?: { releases?: Releases } }).whatsNew?.releases;
-}
-
-/** Items for `line`, in English order, each text in `locale` when translated. */
-export function whatsNewItems(locale: AppLocale, line: string): WhatsNewItem[] {
+/** Keep the same item order in the main window and the updater. */
+export function whatsNewItems(line: string): WhatsNewItem[] {
   const key = releaseKey(line);
-  const local = releases(locale)?.[key] ?? {};
-  return Object.entries(releases("en")?.[key] ?? {}).map(([id, english]) => ({
-    lead: local[id]?.lead ?? english.lead,
-    body: local[id]?.body ?? english.body,
+  const releases: Releases = en.whatsNew.releases;
+  return Object.keys(releases[key] ?? {}).map((id) => ({
+    lead: t("whatsNew.releases." + key + "." + id + ".lead"),
+    body: t("whatsNew.releases." + key + "." + id + ".body"),
   }));
 }
 

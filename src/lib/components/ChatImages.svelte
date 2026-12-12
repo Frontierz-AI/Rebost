@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api, type ChatImage } from "$lib/api";
-  import { catalogsByLocale, t } from "$lib/i18n.svelte";
+  import { isImagePath } from "$lib/chat-images";
+  import { t } from "$lib/i18n.svelte";
   import { focusTrap } from "$lib/focus-trap";
   import { notifyInvokeError } from "$lib/stores.svelte";
   import { ImageOff, X } from "@lucide/svelte";
@@ -20,12 +21,9 @@
   let previews = $state<Record<string, string | null>>({});
   let loaded = $state<Record<string, boolean>>({});
   let opened = $state<{ image: ChatImage; url: string } | null>(null);
-  const pastedImageNames = new Set(
-    Object.values(catalogsByLocale).map((catalog) => catalog.images.pasted),
-  );
 
   function filename(image: ChatImage): string | undefined {
-    return pastedImageNames.has(image.name) ? undefined : image.name || undefined;
+    return isImagePath(image.name) ? image.name : undefined;
   }
 
   function showPreview(dialog: HTMLDialogElement) {

@@ -129,7 +129,12 @@ pub fn is_shelf_document(path: &Path) -> bool {
 /// Walk `root` for supported files that are not in `already`. Stops after
 /// `max_new` new files or [`walk_budget`] visits. Does not skip `root`
 /// even if its name is on the ignore list (the user linked it on purpose).
-pub fn scan_new_files(root: &Path, max_new: usize, already: &HashSet<PathBuf>) -> ScanOutcome {
+pub fn scan_new_files(
+    root: &Path,
+    max_new: usize,
+    already: &HashSet<PathBuf>,
+    include_audio: bool,
+) -> ScanOutcome {
     let mut outcome = ScanOutcome::default();
     if max_new == 0 {
         outcome.hit_file_cap = true;
@@ -170,7 +175,7 @@ pub fn scan_new_files(root: &Path, max_new: usize, already: &HashSet<PathBuf>) -
             if !file_type.is_file() || !is_shelf_document(&path) {
                 continue;
             }
-            if already.contains(&path) {
+            if already.contains(&path) || (!include_audio && crate::voice::is_audio_file(&path)) {
                 continue;
             }
             if outcome.files.len() >= max_new {
@@ -190,7 +195,7 @@ mod tests {
     use super::*;
 
     fn scan_all(root: &Path) -> Vec<PathBuf> {
-        scan_new_files(root, DEFAULT_FILE_LIMIT, &HashSet::new()).files
+        scan_new_files(root, DEFAULT_FILE_LIMIT, &HashSet::new(), true).files
     }
 
     #[test]
@@ -268,7 +273,7 @@ mod tests {
         for i in 0..8 {
             std::fs::write(root.join(format!("n{i}.md")), "x").unwrap();
         }
-        let outcome = scan_new_files(root, 3, &HashSet::new());
+        let outcome = scan_new_files(root, 3, &HashSet::new(), true);
         assert_eq!(outcome.files.len(), 3);
         assert!(outcome.hit_file_cap);
     }
@@ -290,7 +295,7 @@ mod tests {
         std::fs::write(root.join("new.md"), "new").unwrap();
         let mut already = HashSet::new();
         already.insert(known);
-        let outcome = scan_new_files(root, 1, &already);
+        let outcome = scan_new_files(root, 1, &already, true);
         assert_eq!(outcome.files.len(), 1);
         assert_eq!(outcome.files[0].file_name().unwrap(), "new.md");
         assert!(!outcome.hit_file_cap);

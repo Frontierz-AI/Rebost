@@ -237,7 +237,6 @@
     "startTitle": "Starta ett samtal",
     "startBody": "Ställ en fråga. Välj en hylla när svaret ska komma från dina filer.",
     "chooseShelfForRecipes": "Välj en hylla för att se Recipes som använder dina filer.",
-    "needsAi": "För att börja använda Rebost behöver du ladda ned en AI.",
     "messageLabel": "Skriv till Rebost",
     "placeholderReady": "Skriv till Rebost…",
     "placeholderNeedsAi": "Installera en AI först…",
@@ -382,8 +381,6 @@
     "emptyRegion": "Tom hylla",
     "dropToFill": "Släpp filer för att lägga till dem på den här hyllan",
     "dropTypes": "PDF, Office-dokument, kalkylblad, presentationer, e-post och webbsidor. Rebost läser dem på den här datorn.",
-    "filterByName": "Filtrera efter filnamn",
-    "filterByNamePlaceholder": "Filtrera efter namn",
     "filterBySource": "Filtrera efter källa",
     "filterByType": "Filtrera efter typ",
     "allSources": "Alla källor",
@@ -434,7 +431,10 @@
     "removeSynced": "Ta bort synkad mapp från den här hyllan",
     "removeSyncedHint": "Ta bort från den här hyllan (filerna ligger kvar på disken)",
     "moreSynced": "Fler synkade mappar",
-    "showAllRows": "Visa alla rader för läsning eller tangentbordsnavigering"
+    "showAllRows": "Visa alla rader för läsning eller tangentbordsnavigering",
+    "addedOne": "1 fil tillagd.",
+    "addedMany": "%{count} filer tillagda.",
+    "options": "Alternativ för hyllan"
   },
   "documents": {
     "ready": "Redo att användas",
@@ -466,7 +466,11 @@
     "citedPassage": "Avsnitt som användes för svaret",
     "sourceChanged": "Filen har ändrats sedan svaret skrevs. Det sparade avsnittet ovan kommer från versionen som användes då.",
     "currentContext": "Text runt avsnittet i den aktuella filen",
-    "sourceUnverified": "Det sparade avsnittet kunde inte hittas i den aktuella filen."
+    "sourceUnverified": "Det sparade avsnittet kunde inte hittas i den aktuella filen.",
+    "ambiguous": "Flera filer matchar citatet. Det sparade utdraget visas ovan.",
+    "timedOut": "Läsningen tog för lång tid. Försök igen.",
+    "readFailed": "Kontrollera att filen går att öppna och försök igen.",
+    "quickLook": "Tryck på mellanslag för snabbvisning"
   },
   "recipes": {
     "title": "Recept",
@@ -490,7 +494,9 @@
     "restore": "Återställ saknade standard-Recipes",
     "deleteConfirm": "Ta bort Recipe ”%{name}”?",
     "resetAction": "Återställ denna Recipe",
-    "resetConfirm": "Återställa ursprungligt namn och text för denna Recipe?"
+    "resetConfirm": "Återställa ursprungligt namn och text för denna Recipe?",
+    "needsShelf": "Använd en hylla",
+    "insertFile": "Infoga filfält"
   },
   "defaults": {
     "recipes": {
@@ -500,15 +506,15 @@
       },
       "one-page-brief": {
         "name": "Översikt på en sida",
-        "prompt": "Ta fram en översikt på en sida av «dokumentnamn» från den här hyllan: vad det är, huvudpunkterna, exakta datum och belopp samt eventuella risker eller öppna frågor."
+        "prompt": "Ta fram en översikt på en sida av «@ dokumentnamn» från den här hyllan: vad det är, huvudpunkterna, exakta datum och belopp samt eventuella risker eller öppna frågor."
       },
       "compare-documents": {
         "name": "Jämför två dokument",
-        "prompt": "Jämför «dokument A» och «dokument B» från den här hyllan. Börja med ett omdöme på två meningar, lista sedan skillnaderna som spelar roll (betalning, datum, åtaganden, priser, uppsägning) och avsluta med vad vi bör dubbelkolla."
+        "prompt": "Jämför «@ dokument A» och «@ dokument B» från den här hyllan. Börja med ett omdöme på två meningar, lista sedan skillnaderna som spelar roll (betalning, datum, åtaganden, priser, uppsägning) och avsluta med vad vi bör dubbelkolla."
       },
       "document-key-terms": {
         "name": "Viktiga villkor i dokumentet",
-        "prompt": "Lista de viktigaste villkoren i «dokumentnamn» från den här hyllan i en tabell: villkor, vad det innebär, exakt datum eller belopp och var det står."
+        "prompt": "Lista de viktigaste villkoren i «@ dokumentnamn» från den här hyllan i en tabell: villkor, vad det innebär, exakt datum eller belopp och var det står."
       },
       "minutes-actions": {
         "name": "Protokoll → åtgärdslista",
@@ -687,7 +693,8 @@
     "saveEmpty": "Det finns ingen text att spara.",
     "saveFailed": "Rebost kunde inte skriva filen till hyllans mapp.",
     "saveUndoFailed": "Det dokumentet kan inte tas bort härifrån.",
-    "saveUndoChanged": "Filen ändrades efter att Rebost sparade den, så den behölls. Ta bort den under Hyllor i stället."
+    "saveUndoChanged": "Filen ändrades efter att Rebost sparade den, så den behölls. Ta bort den under Hyllor i stället.",
+    "selectionChanged": "Urvalet har ändrats. Öppna filerna igen för att kontrollera den senaste versionen."
   },
   "pii": {
     "heading": "Personuppgifter",
@@ -773,7 +780,10 @@
     "addedMany": "%{count} filer har lagts till i det här samtalet.",
     "unsupported": "Dessa filtyper stöds inte.",
     "capFull": "Det här samtalet har redan %{limit} bifogade filer. Ta bort några för att lägga till fler.",
-    "capRest": "Ett samtal rymmer upp till %{limit} bifogade filer; resten lästes inte."
+    "capRest": "Ett samtal rymmer upp till %{limit} bifogade filer; resten lästes inte.",
+    "pathTooLong": "Några sökvägar var för långa för kopiering (%{count}). Lägg till mappen eller korta namnen.",
+    "openTitle": "Öppna med Rebost",
+    "destination": "Var vill du spara en kopia?"
   },
   "images": {
     "pasted": "Inklistrad bild",
@@ -820,6 +830,20 @@
           "lead": "Städa en hylla.",
           "body": "Be Rebost sortera eller byta namn på filerna på en hylla. Varje ändring visas först, och du kan ångra den."
         }
+      },
+      "v1_5": {
+        "find": {
+          "lead": "Var står det?",
+          "body": "Sök i en hylla för att hitta rätt avsnitt. Öppna källan eller fråga om resultaten i chatten."
+        },
+        "meeting": {
+          "lead": "Från inspelning till protokoll.",
+          "body": "Dra en inspelning till chatten. Läs utskriften, lyssna på ett avsnitt eller be Rebost skriva ett utkast till protokoll."
+        },
+        "open": {
+          "lead": "Öppna med Rebost.",
+          "body": "Välj Rebost i filens meny Öppna med. Välj ett nytt samtal eller en hylla innan filen kopieras."
+        }
       }
     }
   },
@@ -855,5 +879,29 @@
     "unsupportedAudio": "Det här ljudformatet stöds inte. Använd MP3, M4A, WAV, FLAC eller OGG.",
     "failed": "Rebost kunde inte göra om talet till text. Försök igen.",
     "off": "Röst är avstängd. Slå på den i Inställningar."
+  },
+  "lookup": {
+    "placeholder": "Sök i namn och innehåll",
+    "inFiles": "I filer",
+    "empty": "Inga träffar i den text som lästs hittills.",
+    "ask": "Fråga om resultaten",
+    "resultsFor": "Resultat för ”%{query}”",
+    "remove": "Ta bort markering",
+    "prompt": "Vad säger de här utdragen om ”%{query}”?",
+    "askFile": "Fråga om filen",
+    "more": "Det finns fler träffar. Lägg till ett ord eller använd ett filter för att avgränsa sökningen.",
+    "hint": "Skriv eller ändra din fråga. Rebost använder det här urvalet för att svara."
+  },
+  "recording": {
+    "title": "Transkribera ljudet",
+    "privacy": "Rebost sparar en kopia av filen och transkriberar den på den här datorn utan att använda mikrofonen.",
+    "download": "Röst kräver en engångshämtning på %{size}.",
+    "read": "Visa transkription",
+    "minutes": "Skriv protokoll",
+    "listen": "Lyssna här",
+    "prompt": "Skriv ett protokoll för ”%{name}” med endast tre avsnitt. Ta med uttryckliga beslut, uppgifter med nämnda ansvariga och tidsfrister samt öppna frågor. Utelämna hälsningar och avskedsfraser.",
+    "ready": "Utskriften är klar",
+    "hint": "Granska frågan och tryck på Skicka för att få protokollet.",
+    "transcribing": "Transkriberar inspelningen…"
   }
 }

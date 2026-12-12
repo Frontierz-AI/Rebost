@@ -1,7 +1,9 @@
 <script lang="ts">
-  import { fileTypeLabel, formatWhen, userFacingError, type DocumentMeta } from "$lib/api";
+  import { api, fileTypeLabel, formatWhen, userFacingError, type DocumentMeta } from "$lib/api";
   import { tick } from "svelte";
-  import { app } from "$lib/stores.svelte";
+  import { app, notifyInvokeError, startRecipe } from "$lib/stores.svelte";
+  import { isMac } from "$lib/platform";
+  import { popupNativeMenu } from "$lib/native-menu";
   import { virtualWindow } from "$lib/virtual-window";
   import { t } from "$lib/i18n.svelte";
 
@@ -45,7 +47,69 @@
     void tick().then(measure);
     return () => observer.disconnect();
   });
+  const mac = isMac();
+  let previewing = false;
+
+  async function preview(doc: DocumentMeta) {
+    if (previewing) return;
+    const ids = visibleDocs.map((d) => d.id);
+    const at = ids.indexOf(doc.id);
+    if (at < 0) return;
+    previewing = true;
+    try {
+      const selected = await api.quickLook(doc.shelfId, ids, at);
+      const index = visibleDocs.findIndex((d) => d.id === selected);
+      if (index >= 0) await focusRow(index);
+    } catch (error) {
+      notifyInvokeError(error);
+    } finally {
+      previewing = false;
+    }
+  }
+
+  function fileMenu(event: MouseEvent | KeyboardEvent, doc: DocumentMeta) {
+    event.preventDefault();
+    event.stopPropagation();
+    const anchor =
+      event instanceof KeyboardEvent ? (event.currentTarget as HTMLElement) : undefined;
+    void popupNativeMenu(
+      [
+        {
+          kind: "item",
+          text: t("documents.openOriginal"),
+          action: () => void api.openOriginal(doc.path).catch(notifyInvokeError),
+        },
+        {
+          kind: "item",
+          text: t("documents.showInFolder"),
+          action: () => void api.revealItem(doc.path).catch(notifyInvokeError),
+        },
+        { kind: "separator" },
+        {
+          kind: "item",
+          text: t("lookup.askFile"),
+          enabled: doc.status === "ready",
+          action: () =>
+            startRecipe("", {
+              shelfId: doc.shelfId,
+              files: [{ id: doc.id, hash: doc.hash, name: doc.fileName }],
+            }),
+        },
+      ],
+      anchor,
+    ).catch(notifyInvokeError);
+  }
+
   async function rowKey(event: KeyboardEvent, index: number) {
+    const doc = visibleDocs[index];
+    if (!doc) return;
+    if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))
+      return fileMenu(event, doc);
+    if (mac && event.key === " " && !event.altKey && !event.metaKey && !event.ctrlKey) {
+      event.preventDefault();
+      if (!event.repeat) await preview(doc);
+      return;
+    }
     if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
     const target = Math.max(
@@ -59,6 +123,10 @@
             : index + (event.key === "ArrowDown" ? 1 : -1),
       ),
     );
+    await focusRow(target);
+  }
+
+  async function focusRow(target: number) {
     if (viewport && virtual) {
       viewport.scrollTop = target * rowHeight;
       top = viewport.scrollTop;
@@ -95,7 +163,7 @@
   {/if}
   <div
     bind:this={viewport}
-    class="max-h-[60vh] overflow-auto"
+    class="max-h-full min-h-0 flex-1 overflow-auto"
     onscroll={() => {
       top = viewport?.scrollTop ?? 0;
     }}
@@ -131,6 +199,7 @@
             aria-rowindex={window.start + offset + 2}
             style={`height:${rowHeight}px`}
             class="cursor-pointer whitespace-nowrap hover:bg-navy-50/60 dark:hover:bg-white/4"
+            oncontextmenu={(event) => fileMenu(event, doc)}
             onclick={() => onOpen(doc)}
           >
             <td
@@ -140,6 +209,8 @@
               <button
                 type="button"
                 data-row={window.start + offset}
+                aria-keyshortcuts={mac ? "Space Shift+F10" : "Shift+F10"}
+                title={mac ? t("documents.quickLook") : doc.relPath}
                 onkeydown={(event) => rowKey(event, window.start + offset)}
                 class="block w-full truncate text-left font-medium text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-navy-500"
                 onclick={(event) => {

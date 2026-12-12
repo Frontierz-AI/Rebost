@@ -1,10 +1,22 @@
 //! Check the rendered request with the loaded model's tokenizer before inference.
 
-use anyhow::{anyhow, Context, Result};
+use anyhow::{Context, Result};
 use serde_json::{json, Value};
 use std::time::Duration;
 
 use super::Engine;
+
+/// The fully rendered question does not fit, even without older turns.
+#[derive(Debug)]
+pub(crate) struct PromptTooLong;
+
+impl std::fmt::Display for PromptTooLong {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("errors.promptTooLong")
+    }
+}
+
+impl std::error::Error for PromptTooLong {}
 
 impl Engine {
     pub(super) async fn fit_request(
@@ -72,10 +84,10 @@ impl Engine {
                 return Ok(());
             }
             if !reduce_context(body) {
-                return Err(anyhow!("{}", rust_i18n::t!("errors.promptTooLong")));
+                return Err(PromptTooLong.into());
             }
         }
-        Err(anyhow!("{}", rust_i18n::t!("errors.promptTooLong")))
+        Err(PromptTooLong.into())
     }
 }
 

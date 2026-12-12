@@ -1,4 +1,4 @@
-import type { SavedDocument, SaveFormat, StoredMessage } from "./api";
+import { userFacingError, type SavedDocument, type SaveFormat, type StoredMessage } from "./api";
 
 /** Formats the Save to Shelf menu offers, default first. */
 export const SAVE_FORMATS: readonly SaveFormat[] = ["docx", "md", "txt"];
@@ -68,7 +68,7 @@ export function savedNotice(saved: SavedDocument | null | undefined): SavedNotic
           }
         : {
             key: "chat.saveFailedNamed",
-            params: { file, reason: saved.error ?? "" },
+            params: { file, reason: userFacingError(saved.error ?? "errors.saveFailed") },
             tone: "error",
             canOpen: false,
             canUndo: false,

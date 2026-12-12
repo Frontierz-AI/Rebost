@@ -236,7 +236,6 @@
     "startTitle": "Comença una conversa",
     "startBody": "Fes una pregunta. Tria un estant si la resposta s'ha de basar en els fitxers.",
     "chooseShelfForRecipes": "Tria un estant per veure les Recipes que consulten els fitxers.",
-    "needsAi": "Per començar amb Rebost cal baixar una IA.",
     "messageLabel": "Escriu a Rebost",
     "placeholderReady": "Escriu a Rebost…",
     "placeholderNeedsAi": "Instal·la una IA primer…",
@@ -381,8 +380,6 @@
     "emptyRegion": "Estant buit",
     "dropToFill": "Deixa anar fitxers per afegir-los a aquest estant",
     "dropTypes": "PDF, documents d'Office, fulls de càlcul, presentacions, correu i pàgines web. Rebost els llegeix en aquest ordinador.",
-    "filterByName": "Filtra per nom de fitxer",
-    "filterByNamePlaceholder": "Filtra per nom",
     "filterBySource": "Filtra per origen",
     "filterByType": "Filtra per tipus",
     "allSources": "Tots els orígens",
@@ -433,7 +430,10 @@
     "removeSynced": "Treu la carpeta sincronitzada d'aquest estant",
     "removeSyncedHint": "Treu-la d'aquest estant (els fitxers es queden al disc)",
     "moreSynced": "Més carpetes sincronitzades",
-    "showAllRows": "Mostra totes les files per llegir o navegar amb el teclat"
+    "showAllRows": "Mostra totes les files per llegir o navegar amb el teclat",
+    "addedOne": "S’ha afegit 1 fitxer.",
+    "addedMany": "S’han afegit %{count} fitxers.",
+    "options": "Opcions de l’estant"
   },
   "documents": {
     "ready": "A punt per fer servir",
@@ -465,7 +465,11 @@
     "citedPassage": "Fragment utilitzat en aquesta resposta",
     "sourceChanged": "Aquest fitxer ha canviat des que es va escriure la resposta. El fragment desat correspon a la versió que es va fer servir aleshores.",
     "currentContext": "Text que envolta el fragment al fitxer actual",
-    "sourceUnverified": "No s'ha pogut localitzar el fragment desat al fitxer actual."
+    "sourceUnverified": "No s'ha pogut localitzar el fragment desat al fitxer actual.",
+    "ambiguous": "Diversos fitxers coincideixen amb aquesta cita. A dalt tens el fragment desat.",
+    "timedOut": "La lectura ha trigat massa. Torna-ho a provar.",
+    "readFailed": "Comprova que el fitxer s’obre i torna-ho a provar.",
+    "quickLook": "Prem la barra espaiadora per a la Vista Ràpida"
   },
   "recipes": {
     "title": "Receptes",
@@ -489,7 +493,9 @@
     "restore": "Restaura les Recipes predeterminades que falten",
     "deleteConfirm": "Vols eliminar la Recipe «%{name}»?",
     "resetAction": "Restableix aquesta Recipe",
-    "resetConfirm": "Vols restablir el nom i el text originals d’aquesta Recipe?"
+    "resetConfirm": "Vols restablir el nom i el text originals d’aquesta Recipe?",
+    "needsShelf": "Utilitza un estant",
+    "insertFile": "Insereix un camp de fitxer"
   },
   "defaults": {
     "recipes": {
@@ -499,15 +505,15 @@
       },
       "one-page-brief": {
         "name": "Resum d'una pàgina",
-        "prompt": "Fes un resum d'una pàgina de «nom del document» en aquest estant: què és, els punts clau, dates i quantitats exactes, i qualsevol risc o pregunta oberta."
+        "prompt": "Fes un resum d'una pàgina de «@ nom del document» en aquest estant: què és, els punts clau, dates i quantitats exactes, i qualsevol risc o pregunta oberta."
       },
       "compare-documents": {
         "name": "Comparar dos documents",
-        "prompt": "Compara «document A» i «document B» d'aquest estant. Comença amb una conclusió de dues frases, enumera les diferències rellevants (pagaments, dates, obligacions, preus, rescissió) i acaba amb el que convé comprovar."
+        "prompt": "Compara «@ document A» i «@ document B» d'aquest estant. Comença amb una conclusió de dues frases, enumera les diferències rellevants (pagaments, dates, obligacions, preus, rescissió) i acaba amb el que convé comprovar."
       },
       "document-key-terms": {
         "name": "Termes clau del document",
-        "prompt": "Llista els termes clau de «nom del document» en aquest estant en una taula: terme, què diu, la data o quantitat exacta, i on ho diu."
+        "prompt": "Llista els termes clau de «@ nom del document» en aquest estant en una taula: terme, què diu, la data o quantitat exacta, i on ho diu."
       },
       "minutes-actions": {
         "name": "Acta → llista d'accions",
@@ -686,7 +692,8 @@
     "saveEmpty": "No hi ha text per desar.",
     "saveFailed": "Rebost no ha pogut escriure el fitxer a la carpeta de l'estant.",
     "saveUndoFailed": "Aquest document no es pot treure des d'aquí.",
-    "saveUndoChanged": "El fitxer ha canviat després que Rebost el desés, així que s'ha conservat. Treu-lo des d'Estants."
+    "saveUndoChanged": "El fitxer ha canviat després que Rebost el desés, així que s'ha conservat. Treu-lo des d'Estants.",
+    "selectionChanged": "La selecció ha canviat. Torna a obrir els fitxers per comprovar l’última versió."
   },
   "pii": {
     "heading": "Informació personal",
@@ -772,7 +779,10 @@
     "addedMany": "S'han afegit %{count} fitxers a aquesta conversa.",
     "unsupported": "El tipus d'aquests fitxers no és compatible.",
     "capFull": "Aquesta conversa ja té %{limit} fitxers adjunts. Treu-ne alguns per afegir-ne més.",
-    "capRest": "Una conversa admet fins a %{limit} fitxers adjunts; la resta s'han quedat sense llegir."
+    "capRest": "Una conversa admet fins a %{limit} fitxers adjunts; la resta s'han quedat sense llegir.",
+    "pathTooLong": "Hi ha rutes massa llargues per copiar (%{count}). Afegeix la carpeta o escurça els noms.",
+    "openTitle": "Obre amb el Rebost",
+    "destination": "On vols desar-ne una còpia?"
   },
   "images": {
     "pasted": "Imatge enganxada",
@@ -819,6 +829,20 @@
           "lead": "Endreça un estant.",
           "body": "Demana a Rebost que ordeni o canviï el nom dels fitxers d’un estant. Primer et mostra cada canvi, i el pots desfer."
         }
+      },
+      "v1_5": {
+        "find": {
+          "lead": "On ho diu?",
+          "body": "Cerca en un estant per veure els fragments que hi coincideixen. Obre la font o pregunta sobre els resultats al xat."
+        },
+        "meeting": {
+          "lead": "De la gravació a l’acta.",
+          "body": "Arrossega una gravació al xat. Llegeix la transcripció, escolta un moment concret o demana a Rebost un esborrany de l’acta."
+        },
+        "open": {
+          "lead": "Obre amb el Rebost.",
+          "body": "Tria Rebost al menú «Obre amb» d’un fitxer. Abans de copiar-lo, decideix si va a una conversa nova o a un estant."
+        }
       }
     }
   },
@@ -854,5 +878,29 @@
     "unsupportedAudio": "Aquest format d’àudio no és compatible. Fes servir MP3, M4A, WAV, FLAC o OGG.",
     "failed": "Rebost no ha pogut convertir la veu en text. Torna-ho a provar.",
     "off": "La veu està desactivada. Activa-la a Ajustos."
+  },
+  "lookup": {
+    "placeholder": "Cerca per nom o contingut",
+    "inFiles": "Dins dels fitxers",
+    "empty": "Cap coincidència en el text llegit fins ara.",
+    "ask": "Pregunta sobre aquests resultats",
+    "resultsFor": "Resultats de «%{query}»",
+    "remove": "Treu la selecció",
+    "prompt": "Què diuen aquests fragments sobre “%{query}”?",
+    "askFile": "Pregunta sobre aquest fitxer",
+    "more": "Hi ha més coincidències. Afegeix una paraula o fes servir un filtre per concretar la cerca.",
+    "hint": "Escriu o edita la pregunta. Rebost farà servir aquesta selecció per respondre."
+  },
+  "recording": {
+    "title": "Transcriu aquest àudio",
+    "privacy": "El Rebost desa una còpia del fitxer i el transcriu en aquest ordinador sense fer servir el micròfon.",
+    "download": "Per activar la veu cal una única baixada de %{size}.",
+    "read": "Mostra la transcripció",
+    "minutes": "Prepara l’acta",
+    "listen": "Escolta aquest moment",
+    "prompt": "Prepara una acta de “%{name}” en només tres apartats. Inclou els acords explícits, les tasques amb els responsables i terminis esmentats i els temes pendents. Omet les salutacions i els comiats.",
+    "ready": "La transcripció està a punt",
+    "hint": "Revisa la petició i prem Envia per obtenir l’acta.",
+    "transcribing": "S’està transcrivint la gravació…"
   }
 }

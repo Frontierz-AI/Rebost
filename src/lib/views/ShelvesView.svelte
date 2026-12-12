@@ -5,7 +5,9 @@
     notify,
     notifyInvokeError,
     loadShelfDocuments,
-    rememberPreferredShelf,
+    forgetShelfDocuments,
+    trackNavigation,
+    countingFiles,
     bindLibraryShelfIfUnset,
     refreshShelves,
   } from "$lib/stores.svelte";
@@ -19,6 +21,7 @@
     X,
     Trash2,
     ShieldCheck,
+    SlidersHorizontal,
     ChevronLeft,
     Search,
     RefreshCw,
@@ -29,10 +32,12 @@
   import SyncedFoldersRow from "$lib/components/SyncedFoldersRow.svelte";
   import ThinkLevelSlider from "$lib/components/ThinkLevelSlider.svelte";
   import FileLimitSelect from "$lib/components/FileLimitSelect.svelte";
+  import ShelfMatches from "$lib/components/ShelfMatches.svelte";
   import DocumentDrawer from "$lib/components/DocumentDrawer.svelte";
   import { confirmDanger } from "$lib/native-dialog";
   import { t } from "$lib/i18n.svelte";
   import { shot } from "$lib/shot-control.svelte";
+  import { importIntoShelf } from "$lib/file-import";
   import { importFeedback } from "$lib/shelf-cap";
   import { shelfListStatus, shelfListStatusClass, shelfListStatusLabel } from "$lib/shelf-status";
 
@@ -46,6 +51,7 @@
   let filterSource = $state<string | null>(null);
   let filterType = $state<string | null>(null);
   let searchText = $state("");
+  let optionsOpen = $state(false);
   let openDoc = $state<DocumentMeta | null>(null);
   let openedStartDoc = $state(false);
   let openCard = $state<Card | null>(null);
@@ -71,9 +77,9 @@
     }
   }
 
-  // Refetch when the open shelf or ingest tick changes.
   $effect(() => {
     const id = app.openShelfId;
+    optionsOpen = false;
     if (id) {
       void loadShelfDocuments(id).catch(notifyInvokeError);
     }
@@ -94,24 +100,9 @@
   // Native drag & drop of files onto the shelf detail.
   $effect(() => {
     if (!shelf) return;
-    const shelfId = shelf.id;
     return listenFileDrop({
       onOver: (active) => (dropActive = active),
-      onDrop: () => {
-        api
-          .shelfImportPaths(shelfId, [])
-          .then(async (result) => {
-            const message = importFeedback(
-              result.queued,
-              result.atLimit,
-              result.skippedLong ?? 0,
-              app.shelves.find((s) => s.id === shelfId)?.fileLimit,
-            );
-            if (message) notify(message);
-            if (result.queued > 0) await bindLibraryShelfIfUnset(shelfId);
-          })
-          .catch(notifyInvokeError);
-      },
+      onDrop: (paths) => void addFiles(paths),
     });
   });
 
@@ -125,17 +116,23 @@
     ].sort(),
   );
 
-  const visibleDocs = $derived(
+  const filteredDocs = $derived(
     documents.filter((doc) => {
       if (filterPii === "any" && doc.piiTotal === 0) return false;
       if (filterPii && filterPii !== "any" && !(doc.piiCategories?.[filterPii] ?? 0)) return false;
       if (filterSource && doc.sourceLabel !== filterSource) return false;
       if (filterType && doc.format.toUpperCase() !== filterType) return false;
-      if (searchText && !doc.fileName.toLowerCase().includes(searchText.toLowerCase()))
-        return false;
       return true;
     }),
   );
+
+  const query = $derived(searchText.trim());
+  const visibleDocs = $derived.by(() => {
+    const name = query.toLowerCase();
+    return name
+      ? filteredDocs.filter((doc) => doc.fileName.toLowerCase().includes(name))
+      : filteredDocs;
+  });
 
   function beginRename(shelfView: ShelfView, event: MouseEvent) {
     event.stopPropagation();
@@ -170,11 +167,12 @@
     const name = newName.trim();
     if (!name) return;
     try {
+      const stillHere = trackNavigation();
       const created = await api.shelfCreate(name);
       newName = "";
       creating = false;
-      rememberPreferredShelf(created.id);
       await refreshShelves();
+      if (!stillHere()) return;
       app.openShelfId = created.id;
       await bindLibraryShelfIfUnset(created.id);
     } catch (error) {
@@ -211,11 +209,7 @@
       await api.shelfRemoveSource(shelfView.id, { sourceId, path });
       if (filterSource === label) filterSource = null;
       if (sourceId && openDoc?.sourceId === sourceId) openDoc = null;
-      app.documents[shelfView.id] = (app.documents[shelfView.id] ?? []).filter((doc) => {
-        if (sourceId && doc.sourceId === sourceId) return false;
-        if (doc.sourceType === "linked" && doc.sourceLabel === label) return false;
-        return true;
-      });
+      forgetShelfDocuments(shelfView.id);
       await refreshShelves();
       if (app.openShelfId === shelfView.id) await loadDocuments(shelfView.id);
     } catch (error) {
@@ -234,6 +228,7 @@
     deleting = true;
     try {
       await api.shelfRemove(shelfView.id);
+      forgetShelfDocuments(shelfView.id);
       if (app.openShelfId === shelfView.id) app.openShelfId = null;
       await refreshShelves();
     } catch (error) {
@@ -262,33 +257,29 @@
     }
   }
 
-  async function addFiles() {
-    if (!shelf) return;
+  async function addFiles(paths?: string[]) {
+    const target = shelf;
+    if (!target) return;
+    const stillHere = trackNavigation();
     try {
-      const result = await api.shelfImportDialog(shelf.id);
-      if (result.cancelled) return;
-      const message = importFeedback(
-        result.queued,
-        result.atLimit,
-        result.skippedLong ?? 0,
-        shelf.fileLimit,
-      );
-      if (message) notify(message);
-      await bindLibraryShelfIfUnset(shelf.id);
+      if ((await importIntoShelf(target, paths)) && stillHere())
+        await bindLibraryShelfIfUnset(target.id);
     } catch (error) {
       notifyInvokeError(error);
     }
   }
 
   async function addFolder() {
-    if (!shelf) return;
+    const target = shelf;
+    if (!target) return;
+    const stillHere = trackNavigation();
     try {
-      const result = await api.shelfAddLinked(shelf.id);
+      const result = await countingFiles(api.shelfAddLinked(target.id));
       if (!result) return;
       await refreshShelves();
       const message = importFeedback(result.queued, result.atLimit, 0, result.shelf.fileLimit);
       if (message) notify(message);
-      await bindLibraryShelfIfUnset(shelf.id);
+      if (stillHere()) await bindLibraryShelfIfUnset(target.id);
     } catch (error) {
       notifyInvokeError(error);
     }
@@ -301,7 +292,7 @@
     searchText = "";
   }
 
-  const filtersOn = $derived(!!(filterPii || filterSource || filterType || searchText));
+  const filtersOn = $derived(!!(filterPii || filterSource || filterType));
 </script>
 
 {#if !shelf}
@@ -466,7 +457,7 @@
     </div>
   </div>
 {:else}
-  <div class="relative flex h-full min-h-0 flex-col overflow-hidden">
+  <div class="relative flex h-full min-h-0 flex-col overflow-y-auto">
     {#if dropActive && documents.length > 0}
       <div
         class="pointer-events-none absolute inset-3 z-30 flex items-center justify-center rounded-2xl border-2 border-dashed border-navy-500 bg-navy-100/50 dark:bg-white/10"
@@ -477,17 +468,24 @@
       </div>
     {/if}
 
-    <header class="flex shrink-0 flex-col gap-3 px-4 pt-5 pb-5 min-[900px]:px-8">
+    <header
+      class="grid shrink-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-2 px-4 py-2 min-[900px]:flex min-[900px]:flex-col min-[900px]:items-stretch min-[900px]:gap-3 min-[900px]:px-8 min-[900px]:py-5"
+    >
       <button
         type="button"
         class="inline-flex min-h-8 w-fit items-center gap-1 rounded-md text-[13px] font-medium whitespace-nowrap text-ink-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-500"
-        onclick={() => (app.openShelfId = null)}
+        onclick={() => {
+          clearFilters();
+          app.openShelfId = null;
+        }}
       >
         <ChevronLeft size={16} class="-ml-0.5 shrink-0" aria-hidden="true" />
-        {t("shelves.allShelves")}
+        <span class="sr-only min-[900px]:not-sr-only">{t("shelves.allShelves")}</span>
       </button>
 
-      <div class="flex flex-wrap items-start justify-between gap-4">
+      <div
+        class="contents min-[900px]:flex min-[900px]:flex-wrap min-[900px]:items-start min-[900px]:justify-between min-[900px]:gap-4"
+      >
         <div class="min-w-0">
           {#if renamingId === shelf.id}
             <label class="sr-only" for="rename-shelf-detail">{t("shelves.shelfName")}</label>
@@ -517,23 +515,11 @@
               </button>
             </div>
           {/if}
-          <div class="mt-3 flex flex-wrap items-start gap-x-8 gap-y-4">
-            <div class="w-full max-w-sm min-w-[220px]">
-              <ThinkLevelSlider shelfId={shelf.id} value={shelf.thinkLevel ?? "off"} />
-            </div>
-            <div class="w-fit max-w-xs">
-              <FileLimitSelect
-                shelfId={shelf.id}
-                value={shelf.fileLimit}
-                files={shelf.stats.files}
-              />
-            </div>
-          </div>
         </div>
 
-        {#if documents.length > 0}
-          <div class="flex shrink-0 flex-wrap items-center justify-end gap-2">
-            <button type="button" class="btn-primary" onclick={addFiles}>
+        <div class="col-span-2 flex min-w-0 flex-wrap items-center gap-2">
+          {#if documents.length > 0}
+            <button type="button" class="btn-primary" onclick={() => addFiles()}>
               <FolderInput size={14} class="shrink-0" aria-hidden="true" />
               {t("shelves.addFiles")}
             </button>
@@ -546,13 +532,34 @@
               <FolderSymlink size={14} class="shrink-0" aria-hidden="true" />
               {t("shelves.syncFolder")}
             </button>
+          {/if}
+          <button
+            type="button"
+            class="btn-ghost !px-2.5"
+            title={t("shelves.options")}
+            aria-label={t("shelves.options")}
+            aria-controls="shelf-options"
+            aria-expanded={optionsOpen}
+            onclick={() => (optionsOpen = !optionsOpen)}
+          >
+            <SlidersHorizontal size={16} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+      <div id="shelf-options" class="col-span-2" hidden={!optionsOpen}>
+        <div class="flex flex-wrap items-start gap-x-8 gap-y-4 p-1">
+          <div class="w-full max-w-sm min-w-[220px]">
+            <ThinkLevelSlider shelfId={shelf.id} value={shelf.thinkLevel ?? "off"} />
           </div>
-        {/if}
+          <div class="w-fit max-w-xs">
+            <FileLimitSelect shelfId={shelf.id} value={shelf.fileLimit} files={shelf.stats.files} />
+          </div>
+        </div>
       </div>
     </header>
 
     {#if documents.length === 0}
-      <div class="flex min-h-0 flex-1 flex-col px-4 pb-4 min-[900px]:px-8">
+      <div class="flex min-h-48 flex-1 flex-col px-4 pb-4 min-[900px]:px-8">
         <div
           class="flex min-h-0 flex-1 flex-col items-center justify-center gap-5 rounded-xl border-2 border-dashed px-8 py-10 text-center {dropActive
             ? 'border-navy-500 bg-navy-100/50 dark:bg-white/10'
@@ -568,7 +575,7 @@
             </p>
           </div>
           <div class="flex flex-wrap items-center justify-center gap-2">
-            <button type="button" class="btn-primary" onclick={addFiles}>
+            <button type="button" class="btn-primary" onclick={() => addFiles()}>
               <FolderInput size={14} class="shrink-0" aria-hidden="true" />
               {t("shelves.addFiles")}
             </button>
@@ -585,28 +592,32 @@
         </div>
       </div>
     {:else}
-      <div class="flex min-h-0 flex-1 flex-col">
-        <div
-          class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-paper-line px-4 py-2.5 min-[900px]:pr-8 min-[900px]:pl-[29px]"
-        >
-          <div class="flex min-w-0 flex-wrap items-center gap-2">
-            <div class="relative min-w-0">
-              <Search
-                size={13}
-                class="pointer-events-none absolute top-1/2 left-2.5 shrink-0 -translate-y-1/2 text-ink-faint"
-                aria-hidden="true"
-              />
-              <label class="sr-only" for="shelf-filter-name">{t("shelves.filterByName")}</label>
-              <input
-                id="shelf-filter-name"
-                name="filter-name"
-                type="text"
-                autocomplete="off"
-                class="input !w-56 !py-1.5 !pl-8 !text-[12.5px]"
-                placeholder={t("shelves.filterByNamePlaceholder")}
-                bind:value={searchText}
-              />
-            </div>
+      <div
+        class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-paper-line px-4 py-2.5 min-[900px]:pr-8 min-[900px]:pl-[29px]"
+      >
+        <div class="flex min-w-0 flex-wrap items-center gap-2">
+          <div class="relative min-w-0">
+            <Search
+              size={13}
+              class="pointer-events-none absolute top-1/2 left-2.5 shrink-0 -translate-y-1/2 text-ink-faint"
+              aria-hidden="true"
+            />
+            <label class="sr-only" for="shelf-filter-name">{t("lookup.placeholder")}</label>
+            <input
+              id="shelf-filter-name"
+              name="filter-files"
+              type="search"
+              maxlength={256}
+              onkeydown={(event) => {
+                if (event.key === "Escape") searchText = "";
+              }}
+              autocomplete="off"
+              class="input w-72 max-w-full py-1.5 pl-8 text-[12.5px]"
+              placeholder={t("lookup.placeholder")}
+              bind:value={searchText}
+            />
+          </div>
+          {#if filterSource || sourceLabels.length > 1}
             <label class="sr-only" for="shelf-filter-source">{t("shelves.filterBySource")}</label>
             <span class="select-wrap">
               <select
@@ -629,6 +640,8 @@
                 <path d="M.5.5 4 4 7.5.5" stroke="currentcolor" stroke-linecap="round" />
               </svg>
             </span>
+          {/if}
+          {#if filterType || fileTypes.length > 1}
             <label class="sr-only" for="shelf-filter-type">{t("shelves.filterByType")}</label>
             <span class="select-wrap">
               <select
@@ -651,31 +664,45 @@
                 <path d="M.5.5 4 4 7.5.5" stroke="currentcolor" stroke-linecap="round" />
               </svg>
             </span>
-            {#if filtersOn}
-              <button type="button" class="btn-ghost !py-1 !text-[12px]" onclick={clearFilters}>
-                <X size={12} class="shrink-0" aria-hidden="true" />
-                {t("shelves.clearFilters")}
-              </button>
-            {/if}
-          </div>
-          {#if shelf.linkedFolders.length > 0}
-            <SyncedFoldersRow
-              folders={shelf.linkedFolders}
-              {filterSource}
-              onFilter={(name) => (filterSource = name)}
-              onUnlink={(linked) => unlinkSource(shelf, linked)}
-            />
+          {/if}
+          {#if filtersOn}
+            <button type="button" class="btn-ghost !py-1 !text-[12px]" onclick={clearFilters}>
+              <X size={12} class="shrink-0" aria-hidden="true" />
+              {t("shelves.clearFilters")}
+            </button>
           {/if}
         </div>
+        {#if shelf.linkedFolders.length > 0}
+          <SyncedFoldersRow
+            folders={shelf.linkedFolders}
+            {filterSource}
+            onFilter={(name) => (filterSource = name)}
+            onUnlink={(linked) => unlinkSource(shelf, linked)}
+          />
+        {/if}
+      </div>
 
-        <div class="min-h-0 flex-1 overflow-y-auto">
+      <div class="min-h-40 flex-1 overflow-y-auto {query ? '' : 'flex flex-col'}">
+        {#if query}
+          {#key JSON.stringify([filterType, filterSource, filterPii])}
+            <ShelfMatches
+              shelfId={shelf.id}
+              {query}
+              documents={filteredDocs}
+              filtered={filtersOn}
+              hasFileNames={visibleDocs.length > 0}
+              onClear={clearFilters}
+            />
+          {/key}
+        {/if}
+        {#if !query || visibleDocs.length}
           <ShelfDocumentTable
             {visibleDocs}
             onOpen={openFile}
             onRetry={retryFile}
             onClear={clearFilters}
           />
-        </div>
+        {/if}
       </div>
     {/if}
 
@@ -683,7 +710,7 @@
       class="flex shrink-0 flex-nowrap items-center justify-between gap-3 border-t border-paper-line px-8 py-2.5"
     >
       <div class="flex min-w-0 flex-1 flex-nowrap items-center gap-1.5">
-        {#if documents.length > 0}
+        {#if documents.length > 0 && !query}
           <p
             class="mr-1.5 shrink-0 text-[11.5px] whitespace-nowrap text-ink-faint tabular-nums"
             aria-live="polite"

@@ -25,6 +25,7 @@ pub(crate) mod tune;
 pub mod vision;
 mod wire;
 
+pub(crate) use budget::PromptTooLong;
 pub(crate) use gpu::runs_x64_on_arm;
 pub use pin::{
     current_engine_pin, find_bundled_engine_archive, preferred_engine_pin, ENGINE_BUILD,

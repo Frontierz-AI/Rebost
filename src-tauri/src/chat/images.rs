@@ -4,7 +4,8 @@ use anyhow::{anyhow, bail, Context, Result};
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use image::{ImageDecoder, ImageFormat, ImageReader};
 use serde::{Deserialize, Serialize};
-use std::io::Cursor;
+use std::collections::HashSet;
+use std::io::{BufRead, BufReader, Cursor};
 use std::path::PathBuf;
 
 use super::conversations::Conversations;
@@ -28,7 +29,7 @@ fn directory(paths: &Paths, thread: &str) -> Result<PathBuf> {
     if Conversations::get(paths, thread).is_none() {
         bail!("thread not found");
     }
-    Ok(paths.conversations_dir().join(thread).join("images"))
+    Ok(image_dir(paths, thread))
 }
 
 fn file(paths: &Paths, thread: &str, id: &str, suffix: &str) -> Result<PathBuf> {
@@ -186,15 +187,43 @@ pub fn inference_url(paths: &Paths, thread: &str, image: &ChatImage, edge: u32) 
     ))
 }
 
+fn image_dir(paths: &Paths, thread: &str) -> PathBuf {
+    paths.conversations_dir().join(thread).join("images")
+}
+
+// Only a complete, readable conversation can prove an image is unreferenced.
+fn referenced_images(
+    paths: &Paths,
+    thread: &super::conversations::ThreadMeta,
+) -> Result<HashSet<String>> {
+    let file = match std::fs::File::open(paths.thread_path(&thread.id)) {
+        Ok(file) => file,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound && thread.message_count == 0 => {
+            return Ok(HashSet::new())
+        }
+        Err(error) => return Err(error.into()),
+    };
+    let mut ids = HashSet::new();
+    let mut count = 0;
+    for line in BufReader::new(file).lines() {
+        let message: super::conversations::StoredMessage = serde_json::from_str(&line?)?;
+        ids.extend(message.images.into_iter().map(|image| image.id));
+        count += 1;
+    }
+    anyhow::ensure!(count == thread.message_count, "incomplete conversation");
+    Ok(ids)
+}
+
 pub fn remove_draft(paths: &Paths, thread: &str, id: &str) -> Result<()> {
-    let dir = directory(paths, thread)?;
+    crate::ids::require_safe_id(thread)?;
     crate::ids::require_safe_id(id)?;
-    if Conversations::messages(paths, thread)
-        .iter()
-        .any(|m| m.images.iter().any(|image| image.id == id))
-    {
+    let meta = Conversations::get(paths, thread).context("thread not found")?;
+    let transaction = crate::paths::metadata_lock(&paths.threads_index());
+    let _guard = crate::core::mutex_lock(&transaction);
+    if referenced_images(paths, &meta)?.contains(id) {
         return Ok(());
     }
+    let dir = image_dir(paths, thread);
     for suffix in ["png", "thumb.png", "json"] {
         match std::fs::remove_file(dir.join(format!("{id}.{suffix}"))) {
             Ok(()) => {}
@@ -222,14 +251,18 @@ pub fn export(paths: &Paths, thread: &str, ids: &[String], parent: &std::path::P
 /// Drafts live in the current UI session. Reclaim abandoned files before the window is usable.
 pub fn cleanup_drafts(paths: &Paths) -> Result<()> {
     for thread in Conversations::list(paths) {
-        let dir = directory(paths, &thread.id)?;
+        crate::ids::require_safe_id(&thread.id)?;
+        let dir = image_dir(paths, &thread.id);
         if !dir.exists() {
             continue;
         }
-        let referenced: std::collections::HashSet<_> = Conversations::messages(paths, &thread.id)
-            .into_iter()
-            .flat_map(|message| message.images.into_iter().map(|image| image.id))
-            .collect();
+        let referenced = match referenced_images(paths, &thread) {
+            Ok(ids) => ids,
+            Err(error) => {
+                log::warn!("skipping image cleanup for {}: {error}", thread.id);
+                continue;
+            }
+        };
         for entry in std::fs::read_dir(&dir)? {
             let entry = entry?;
             let name = entry.file_name();
@@ -273,6 +306,39 @@ mod tests {
         assert!(store(&paths, &a.id, "fake.png", b"not an image", limits).is_err());
         remove_draft(&paths, &a.id, &saved.id).unwrap();
         assert!(data_url(&paths, &a.id, &saved.id, false).is_err());
+    }
+
+    #[test]
+    fn unreadable_conversation_preserves_all_images() {
+        let tmp = tempfile::tempdir().unwrap();
+        let paths = Paths::new(tmp.path().to_path_buf());
+        let thread = Conversations::create(&paths, None).unwrap();
+        let dir = directory(&paths, &thread.id).unwrap();
+        std::fs::create_dir_all(&dir).unwrap();
+        let image = dir.join("img_saved.png");
+        std::fs::write(&image, b"saved").unwrap();
+        let sent = serde_json::from_value(
+            serde_json::json!({"id":"m1","role":"user","ts":"2026-01-01","text":"Hello"}),
+        )
+        .unwrap();
+        Conversations::append(&paths, &thread.id, &sent).unwrap();
+        for damage in [b"{".as_slice(), b"\xff", b""] {
+            std::fs::write(paths.thread_path(&thread.id), damage).unwrap();
+            cleanup_drafts(&paths).unwrap();
+            assert!(remove_draft(&paths, &thread.id, "img_saved").is_err());
+            assert!(image.exists());
+        }
+        std::fs::remove_file(paths.thread_path(&thread.id)).unwrap();
+        cleanup_drafts(&paths).unwrap();
+        assert!(image.exists());
+
+        let abandoned = Conversations::create(&paths, None).unwrap();
+        let other = directory(&paths, &abandoned.id).unwrap();
+        std::fs::create_dir_all(&other).unwrap();
+        let draft = other.join("img_abandoned.png");
+        std::fs::write(&draft, b"draft").unwrap();
+        cleanup_drafts(&paths).unwrap();
+        assert!(!draft.exists());
     }
 
     #[test]

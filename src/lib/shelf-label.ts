@@ -5,9 +5,6 @@ export function uploadedFilesLabel(): string {
   return t("shelves.uploadedFiles");
 }
 
-/** @deprecated Use uploadedFilesLabel(). */
-export const UPLOADED_FILES_LABEL = uploadedFilesLabel;
-
 export function isUploadShelf(shelf: { threadId?: string | null } | null | undefined): boolean {
   return Boolean(shelf?.threadId);
 }

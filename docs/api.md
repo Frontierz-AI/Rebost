@@ -2,7 +2,9 @@
 
 Canonical types live in Rust. The TypeScript mirror is `src/lib/api.ts`. Prefer `camelCase` on the wire. On-disk JSON that used `snake_case` is still accepted via serde aliases.
 
-Handlers live under `src-tauri/src/commands/`, plus `about.rs`, `menu.rs`, and `updater.rs`. New commands need a handler, a registration in `lib.rs` `generate_handler!`, and an `api.ts` wrapper in the same PR.
+Handlers live under `src-tauri/src/commands/`, plus `instance.rs`, `about.rs`, `menu.rs`, and `updater.rs`. New commands need a handler, a registration in `lib.rs` `generate_handler!`, and an `api.ts` wrapper in the same PR.
+
+Failures return stable keys for translation in the UI. Diagnostics stay in native logs. For a question about specific results, `selection` carries `shelfId`, the file IDs and hashes, and the original `query`. A minutes request sets `minutes` and selects one recording. The native side retrieves the evidence again and rejects changed selections.
 
 ## Events
 
@@ -11,6 +13,8 @@ Handlers live under `src-tauri/src/commands/`, plus `about.rs`, `menu.rs`, and `
 | `rebost://engine` | `EngineStatus` |
 | `rebost://download` | `DownloadEvent` |
 | `rebost://models-move` | `{ done, total }` bytes while installed AIs move to another folder |
+| `rebost://drop` | File paths after native admission |
+| `rebost://open-files` | Refresh the pending Open With list |
 | `rebost://ingest` | per-document status |
 | `rebost://shelf-stats` | `{ shelfId, stats }` (`waiting` is files accepted but not yet being read) |
 | `rebost://shelves` | empty object (reload list) |
@@ -32,12 +36,18 @@ Handlers live under `src-tauri/src/commands/`, plus `about.rs`, `menu.rs`, and `
 | `shelf_set_file_limit` | `shelfId`, `fileLimit` (1,000, 2,500, 5,000, or 10,000) | `ShelfView`. Raising it queues files left unread; lowering it keeps every file and only stops new ones. Library Shelves only. |
 | `shelf_add_linked` | `shelfId` | `AddLinkedResult \| null` (`shelf`, `queued`, `atLimit`; null if the folder picker was cancelled) |
 | `shelf_remove_source` | `shelfId`, `sourceId` | `()` |
-| `shelf_import_paths` | `shelfId`, `paths` | `ImportResult` (`queued`, `names`, `cancelled`, `atLimit`, `skippedLong`). Empty `paths` imports the latest native drop. Other paths must already be on the drop/picker allowlist; anything else is ignored. |
-| `shelf_import_dialog` | `shelfId` | `ImportResult` (`cancelled` if the picker was dismissed; same fields as `shelf_import_paths`) |
-| `pick_files` | `imagesOnly?` | `string[] \| null` (null if cancelled; returned paths are allowlisted for `shelf_import_paths` or `chat_image_add`; PNG/JPEG are offered only when vision is ready) |
+| `pick_files` | `imagesOnly`, `documentsOnly` | `string[] \| null`. The native picker admits the chosen paths. Audio is available before Voice is installed. |
+| `open_files_pending` | — | Paths the operating system opened, awaiting a destination |
+| `open_files_resolve` | `paths`, `accept` | Remove these pending paths. Admit and return them only on acceptance. |
+| `import_has_audio` | `paths` | Check admitted files or folders for a recording before copying |
+| `discard_import` | `paths` | Release unused paths after cancelling |
+| `shelf_import_paths` | `shelfId`, `paths` | Consume admitted paths. Return `ImportResult` (`queued`, `names`, `atLimit`, `skippedLong`). |
 | `shelf_documents` | `shelfId` | `DocumentMeta[]` |
-| `document_card` | `shelfId`, `docId` | `Card` (`docId` may be an id from before Chat moved the file: `DocumentMeta.formerIds`) |
-| `document_text` | `shelfId`, `docId`, `startChar?`, `page?`, `section?`, `around?` | window of extracted text (`text`, `startChar`, `endChar`, `totalChars`, `windowChars`); follows moves like `document_card` |
+| `shelf_search` | `shelfId`, `query`, `documents?` | Up to eight ready passages in `hits`, with `more` when a narrower search could help. Optional document IDs restrict ranking. A hit includes a source, its versioned quote and text segments marked for highlighting. |
+| `document_card` | `shelfId`, `docId` | `Card` for a current document ID |
+| `document_text` | `shelfId`, `docId`, `startChar?`, `page?`, `section?`, `around?`, `sourceHash?` | A text window with offsets, length, resolved `path` and `versionChanged`. Supplying a source hash follows moved citations and rejects ambiguous paths. |
+| `quick_look` | `shelfId`, `ids`, `index` | macOS only. Return the final selected ID after the preview closes. |
+| `recording_clip` | `shelfId`, `docId`, `hash`, `atMs` | Local WAV bytes from a ready, unchanged recording |
 | `document_reprocess` | `shelfId`, `docId` | `()` |
 | `shelf_retry_failed` | `shelfId` | `u32` (how many failed files were queued again) |
 | `open_original` | `path` | `()` (allowlisted Shelf paths only) |
@@ -50,7 +60,7 @@ Handlers live under `src-tauri/src/commands/`, plus `about.rs`, `menu.rs`, and `
 | `thread_rename` | `threadId`, `title` | `()` |
 | `thread_export` | `threadId` | `bool` (false if the save dialog was cancelled) |
 | `thread_delete` | `threadId` | `()` |
-| `chat_send` | `threadId`, `text`, `shelfId?`, `imageIds?` | `()` (answer arrives on `rebost://chat`; `queued` fires immediately, then waits if another answer is in flight) |
+| `chat_send` | `threadId`, `text`, `shelfId?`, `imageIds?`, `selection?` | `()` (answer arrives on `rebost://chat`; `queued` fires immediately, then waits if another answer is in flight) |
 | `chat_cancel` | `messageId` | `()` |
 | `chat_approve` | `requestId`, `allowed` | `()` (answers a `rebost://approval` request) |
 | `chat_undo_moves` | `threadId`, `messageId` | `MoveBatch` (`undone`; `moves[].left` for files that were no longer at their new place, or whose old place was taken) |
@@ -89,7 +99,8 @@ Handlers live under `src-tauri/src/commands/`, plus `about.rs`, `menu.rs`, and `
 | `diagnostics` | — | `Diagnostics` (no engine log body) |
 | `open_engine_log` | — | `()` (opens the on-disk engine log; no path from the UI) |
 | `recipes_list` | — | `Recipe[]` |
-| `recipe_create` | `name`, `prompt` | `Recipe` |
+| `recipe_create` | `name`, `prompt`, `needsShelf` | `Recipe` |
+| `recipe_update` | `id`, `name`, `prompt`, `needsShelf` | `Recipe` |
 | `recipe_delete` | `id` | `()` |
 | `recipes_restore_defaults` | — | `Recipe[]` (adds missing defaults; preserves existing Recipes) |
 | `recipe_reset_default` | `id` | `Recipe` (resets one existing built-in Recipe) |

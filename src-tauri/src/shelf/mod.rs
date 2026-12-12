@@ -31,7 +31,7 @@ pub const UPLOADED_FILES_LABEL: &str = "Uploaded files";
 /// user visits — no background timer.
 pub const STALE_READING_SECS: i64 = 300;
 
-const STALE_READING_ERROR: &str = "Reading took too long. Try again.";
+const STALE_READING_ERROR: &str = "documents.timedOut";
 
 /// How thoroughly Chat looks through this Shelf's files.
 /// Missing `shelf.yml` values deserialize as Off. New library Shelves start at Deep.
@@ -124,8 +124,8 @@ struct RegistryEntry {
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
-struct DocumentsFile {
-    documents: Vec<DocumentMeta>,
+struct DocumentsFile<T = Vec<DocumentMeta>> {
+    documents: T,
 }
 
 /// All shelves plus their document registries.
@@ -248,16 +248,13 @@ impl Library {
     pub fn create_shelf(&mut self, paths: &Paths, name: &str, root: &Path) -> Result<Shelf> {
         let name = name.trim();
         if name.is_empty() {
-            return Err(anyhow!("{}", rust_i18n::t!("errors.shelfNeedsName")));
+            return Err(anyhow!("errors.shelfNeedsName"));
         }
         if self
             .visible_shelves()
             .any(|s| s.name.eq_ignore_ascii_case(name))
         {
-            return Err(anyhow!(
-                "{}",
-                rust_i18n::t!("errors.shelfExists", name = name)
-            ));
+            return Err(anyhow!("errors.shelfExists:{name}"));
         }
         let folder_name = sanitize_folder_name(name);
         std::fs::create_dir_all(root)?;
@@ -356,7 +353,7 @@ impl Library {
 
     pub fn add_linked_folder(&mut self, shelf_id: &str, folder: &Path) -> Result<Shelf> {
         if !folder.is_dir() {
-            return Err(anyhow!("{}", rust_i18n::t!("errors.folderUnreadable")));
+            return Err(anyhow!("errors.folderUnreadable"));
         }
         let shelf = self
             .shelf_mut(shelf_id)
@@ -367,7 +364,7 @@ impl Library {
         if shelf.managed_path == canonical
             || shelf.linked_folders.iter().any(|l| l.path == canonical)
         {
-            return Err(anyhow!("{}", rust_i18n::t!("errors.folderAlreadyOnShelf")));
+            return Err(anyhow!("errors.folderAlreadyOnShelf"));
         }
         shelf.linked_folders.push(LinkedFolder { path: canonical });
         let shelf = shelf.clone();
@@ -412,22 +409,19 @@ impl Library {
     pub fn rename_shelf(&mut self, paths: &Paths, shelf_id: &str, name: &str) -> Result<Shelf> {
         let name = name.trim();
         if name.is_empty() {
-            return Err(anyhow!("{}", rust_i18n::t!("errors.shelfNeedsName")));
+            return Err(anyhow!("errors.shelfNeedsName"));
         }
         let shelf = self
             .shelf(shelf_id)
             .ok_or_else(|| anyhow!("Shelf not found"))?;
         if shelf.thread_id.is_some() {
-            return Err(anyhow!("{}", rust_i18n::t!("errors.libraryShelvesOnly")));
+            return Err(anyhow!("errors.libraryShelvesOnly"));
         }
         if self
             .visible_shelves()
             .any(|s| s.id != shelf_id && s.name.eq_ignore_ascii_case(name))
         {
-            return Err(anyhow!(
-                "{}",
-                rust_i18n::t!("errors.shelfExists", name = name)
-            ));
+            return Err(anyhow!("errors.shelfExists:{name}"));
         }
         let shelf = self
             .shelf_mut(shelf_id)
@@ -447,7 +441,7 @@ impl Library {
             .shelf_mut(shelf_id)
             .ok_or_else(|| anyhow!("Shelf not found"))?;
         if shelf.thread_id.is_some() {
-            return Err(anyhow!("{}", rust_i18n::t!("errors.libraryShelvesOnly")));
+            return Err(anyhow!("errors.libraryShelvesOnly"));
         }
         shelf.think_level = level;
         let snap = shelf.clone();
@@ -465,7 +459,7 @@ impl Library {
             .shelf_mut(shelf_id)
             .ok_or_else(|| anyhow!("Shelf not found"))?;
         if shelf.thread_id.is_some() {
-            return Err(anyhow!("{}", rust_i18n::t!("errors.libraryShelvesOnly")));
+            return Err(anyhow!("errors.libraryShelvesOnly"));
         }
         shelf.file_limit = limit;
         let snap = shelf.clone();
@@ -478,11 +472,15 @@ impl Library {
         self.shelf(shelf_id).map(|s| s.file_limit).unwrap_or(0)
     }
 
-    pub fn documents(&self, shelf_id: &str) -> Vec<DocumentMeta> {
+    pub(crate) fn document_refs(&self, shelf_id: &str) -> impl Iterator<Item = &DocumentMeta> {
         self.documents
             .get(shelf_id)
-            .map(|m| m.values().cloned().collect())
-            .unwrap_or_default()
+            .into_iter()
+            .flat_map(|m| m.values())
+    }
+
+    pub fn documents(&self, shelf_id: &str) -> Vec<DocumentMeta> {
+        self.document_refs(shelf_id).cloned().collect()
     }
 
     pub fn document_count(&self, shelf_id: &str) -> usize {
@@ -520,18 +518,20 @@ impl Library {
         self.documents.get(shelf_id)?.get(doc_id).cloned()
     }
 
-    /// The id a document has now, following moves Chat made since `doc_id`
-    /// was cited.
-    pub fn current_id(&self, shelf_id: &str, doc_id: &str) -> String {
-        let Some(docs) = self.documents.get(shelf_id) else {
-            return doc_id.to_string();
-        };
-        if docs.contains_key(doc_id) {
-            return doc_id.to_string();
+    /// A reused path may refer to both a new document and an earlier citation.
+    pub fn cited_document(
+        &self,
+        shelf_id: &str,
+        doc_id: &str,
+    ) -> Result<DocumentMeta, &'static str> {
+        let mut candidates = self
+            .document_refs(shelf_id)
+            .filter(|doc| doc.id == doc_id || doc.former_ids.iter().any(|id| id == doc_id));
+        let doc = candidates.next().ok_or("source-missing")?;
+        if candidates.next().is_some() {
+            return Err("source-ambiguous");
         }
-        docs.values()
-            .find(|d| d.former_ids.iter().any(|id| id == doc_id))
-            .map_or_else(|| doc_id.to_string(), |d| d.id.clone())
+        Ok(doc.clone())
     }
 
     pub fn find_document_by_path(&self, shelf_id: &str, path: &Path) -> Option<DocumentMeta> {
@@ -591,7 +591,7 @@ impl Library {
 
     pub fn save_documents(&self, paths: &Paths, shelf_id: &str) -> Result<()> {
         let documents = DocumentsFile {
-            documents: self.documents(shelf_id),
+            documents: self.document_refs(shelf_id).collect::<Vec<_>>(),
         };
         write_json(&paths.documents_registry(shelf_id), &documents)
     }
@@ -653,7 +653,15 @@ pub fn import_into_shelf(
     shelf: &Shelf,
     dropped: &[PathBuf],
     max_files: usize,
+    include_audio: bool,
 ) -> Result<ImportCopy> {
+    if !include_audio
+        && dropped
+            .iter()
+            .any(|path| crate::voice::is_audio_file(path) && !path.is_dir())
+    {
+        return Err(anyhow!("voice-off"));
+    }
     if max_files == 0 {
         return Ok(ImportCopy {
             dir: shelf.managed_path.join("Imports"),
@@ -675,41 +683,41 @@ pub fn import_into_shelf(
     }
     std::fs::create_dir_all(longpath::with_long_path(&import_dir))?;
 
-    let mut copied = Vec::new();
-    let mut at_limit = false;
-    let mut skipped_long = 0u32;
+    let mut copied = ImportCopy {
+        dir: import_dir,
+        files: Vec::new(),
+        at_limit: false,
+        skipped_long: 0,
+    };
     for source in dropped {
-        if copied.len() >= max_files {
-            at_limit = true;
+        if copied.files.len() >= max_files {
+            copied.at_limit = true;
             break;
         }
         let readable = longpath::with_long_path(source);
         if readable.is_dir() {
-            let target = unique_target(&import_dir, source)?;
-            copy_dir(
-                &readable,
-                &target,
-                &mut copied,
-                max_files,
-                &mut at_limit,
-                &mut skipped_long,
-            )?;
+            let target = unique_target(&copied.dir, source)?;
+            let remaining = max_files - copied.files.len();
+            let outcome = scan_new_files(&readable, remaining, &HashSet::new(), include_audio);
+            copied.at_limit |= outcome.hit_file_cap;
+            for file in outcome.files {
+                let rel = file.strip_prefix(&readable)?;
+                let dest = target.join(rel);
+                if copy_import_file(&file, &dest, &mut copied.skipped_long)? {
+                    copied.files.push(dest);
+                }
+            }
         } else if readable.is_file() {
             if !crate::ingest::extract::is_supported_file(source) {
                 continue;
             }
-            let target = unique_target(&import_dir, source)?;
-            if copy_import_file(&readable, &target, &mut skipped_long)? {
-                copied.push(target);
+            let target = unique_target(&copied.dir, source)?;
+            if copy_import_file(&readable, &target, &mut copied.skipped_long)? {
+                copied.files.push(target);
             }
         }
     }
-    Ok(ImportCopy {
-        dir: import_dir,
-        files: copied,
-        at_limit,
-        skipped_long,
-    })
+    Ok(copied)
 }
 
 fn unique_target(dir: &Path, source: &Path) -> Result<PathBuf> {
@@ -733,33 +741,6 @@ fn unique_target(dir: &Path, source: &Path) -> Result<PathBuf> {
         counter += 1;
     }
     Ok(target)
-}
-
-fn copy_dir(
-    source: &Path,
-    target: &Path,
-    copied: &mut Vec<PathBuf>,
-    max_files: usize,
-    at_limit: &mut bool,
-    skipped_long: &mut u32,
-) -> Result<()> {
-    let remaining = max_files.saturating_sub(copied.len());
-    if remaining == 0 {
-        *at_limit = true;
-        return Ok(());
-    }
-    let outcome = scan_new_files(source, remaining, &HashSet::new());
-    if outcome.hit_file_cap {
-        *at_limit = true;
-    }
-    for file in outcome.files {
-        let rel = file.strip_prefix(source).unwrap_or(file.as_path());
-        let dest = target.join(rel);
-        if copy_import_file(&file, &dest, skipped_long)? {
-            copied.push(dest);
-        }
-    }
-    Ok(())
 }
 
 /// Copy one file. Skips destinations that cannot fit even with long-path APIs.
@@ -1137,16 +1118,26 @@ mod tests {
 
         let source = dir.path().join("invoice.txt");
         std::fs::write(&source, "Invoice INV-1 total 100 EUR").unwrap();
-        let first =
-            import_into_shelf(&shelf, std::slice::from_ref(&source), DEFAULT_FILE_LIMIT).unwrap();
+        let first = import_into_shelf(
+            &shelf,
+            std::slice::from_ref(&source),
+            DEFAULT_FILE_LIMIT,
+            true,
+        )
+        .unwrap();
         assert!(first.dir.starts_with(shelf.managed_path.join("Imports")));
         assert_eq!(first.files.len(), 1);
         // Original untouched.
         assert!(source.exists());
 
         // Second import of the same file gets its own folder — no overwrite.
-        let second =
-            import_into_shelf(&shelf, std::slice::from_ref(&source), DEFAULT_FILE_LIMIT).unwrap();
+        let second = import_into_shelf(
+            &shelf,
+            std::slice::from_ref(&source),
+            DEFAULT_FILE_LIMIT,
+            true,
+        )
+        .unwrap();
         assert_ne!(first.dir, second.dir);
         assert_eq!(second.files.len(), 1);
     }
@@ -1168,7 +1159,7 @@ mod tests {
         std::fs::write(bundle.join("b.md"), "two").unwrap();
         std::fs::write(bundle.join("c.md"), "three").unwrap();
 
-        let copied = import_into_shelf(&shelf, std::slice::from_ref(&bundle), 2).unwrap();
+        let copied = import_into_shelf(&shelf, std::slice::from_ref(&bundle), 2, true).unwrap();
         assert_eq!(copied.files.len(), 2);
         assert!(copied.at_limit);
         assert!(copied.files.iter().all(|p| {
@@ -1196,7 +1187,13 @@ mod tests {
         std::fs::write(&md, "ok").unwrap();
         std::fs::write(&mp4, "no").unwrap();
         std::fs::write(&json, "{}").unwrap();
-        let copied = import_into_shelf(&shelf, &[md, mp4, json], DEFAULT_FILE_LIMIT).unwrap();
+        let folder = dir.path().join("Meeting");
+        std::fs::create_dir(&folder).unwrap();
+        let recording = folder.join("memo.MP3");
+        std::fs::write(&recording, "audio").unwrap();
+        assert!(import_into_shelf(&shelf, std::slice::from_ref(&recording), 1, false).is_err());
+        let copied =
+            import_into_shelf(&shelf, &[md, mp4, json, folder], DEFAULT_FILE_LIMIT, false).unwrap();
         assert_eq!(copied.files.len(), 1);
         assert_eq!(copied.skipped_long, 0);
         assert_eq!(copied.files[0].file_name().unwrap(), "note.md");
@@ -1279,6 +1276,7 @@ mod tests {
             &linked,
             crate::shelf::DEFAULT_FILE_LIMIT,
             &HashSet::new(),
+            true,
         )
         .files;
         assert_eq!(

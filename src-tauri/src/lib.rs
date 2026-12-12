@@ -15,6 +15,7 @@ pub mod core;
 pub mod distribution;
 pub(crate) mod docx;
 pub mod engine;
+mod errors;
 pub mod host;
 pub mod i18n;
 pub mod ids;
@@ -127,10 +128,14 @@ pub fn run() {
         eprintln!("Rebost couldn't find its library folder.");
         return;
     };
+    let launch = std::time::SystemTime::now();
+    let files = instance::launch_files();
     let lock = match crate::instance::acquire_for_launch(&data_dir) {
         Ok(lock) => lock,
         Err(crate::instance::AcquireError::Busy) => {
-            crate::instance::request_focus(&data_dir);
+            if let Err(error) = instance::request_focus(&data_dir, files) {
+                eprintln!("Rebost could not reach its window. {error}");
+            }
             return;
         }
         Err(crate::instance::AcquireError::Io(error)) => {
@@ -177,6 +182,7 @@ pub fn run() {
                 .build(),
         )
         .on_menu_event(|app, event| crate::menu::on_menu_event(app, &event))
+        .manage(instance::OpenFiles::new(files))
         .manage(commands::PendingImports::new())
         .manage(commands::PendingModelsFolder::default())
         .on_window_event(|window, event| {
@@ -185,7 +191,9 @@ pub fn run() {
             }
             if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
                 if let Some(pending) = window.try_state::<commands::PendingImports>() {
+                    use tauri::Emitter;
                     pending.admit(paths.iter().cloned());
+                    let _ = window.emit_to("main", "rebost://drop", paths);
                 }
             }
         });
@@ -292,6 +300,8 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            instance::open_files_pending,
+            instance::open_files_resolve,
             commands::shelves_list,
             commands::shelf_get,
             commands::shelf_create,
@@ -302,13 +312,18 @@ pub fn run() {
             commands::shelf_add_linked,
             commands::shelf_remove_source,
             commands::shelf_import_paths,
-            commands::shelf_import_dialog,
+            commands::import_has_audio,
+            commands::discard_import,
+            commands::recording_clip,
             commands::pick_files,
             commands::shelf_documents,
             commands::document_card,
             commands::document_text,
+            commands::shelf_search,
             commands::document_reprocess,
             commands::shelf_retry_failed,
+            #[cfg(target_os = "macos")]
+            commands::quick_look::quick_look,
             commands::open_original,
             commands::reveal_item,
             commands::threads_list,
@@ -388,17 +403,20 @@ pub fn run() {
         ])
         .build(tauri::generate_context!())
         .expect("error while building Rebost")
-        .run(|app, event| match event {
-            tauri::RunEvent::Ready => {
-                if let Some(lock) = app.try_state::<crate::instance::InstanceLock>() {
-                    crate::instance::spawn_focus_listener(
-                        app.clone(),
-                        lock.data_dir().to_path_buf(),
-                    );
-                }
+        .run(move |app, event| match event {
+            tauri::RunEvent::Ready => instance::listen_for_launches(app, launch),
+            #[cfg(target_os = "macos")]
+            tauri::RunEvent::Opened { urls, .. } => {
+                let files = urls
+                    .into_iter()
+                    .filter_map(|url| url.to_file_path().ok())
+                    .collect();
+                instance::receive_files(app, files, None);
             }
             tauri::RunEvent::Exit => {
-                // Closing Rebost stops the engine and releases its memory.
+                if let Some(ctx) = app.try_state::<Arc<Ctx>>() {
+                    ctx.voice.shutdown();
+                }
                 if let Some(engine) = app.try_state::<Arc<Engine>>() {
                     engine.stop_blocking();
                 }

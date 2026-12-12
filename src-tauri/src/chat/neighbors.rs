@@ -29,39 +29,29 @@ pub(crate) fn widen_hit_body(extracted: &str, body: &str, radius: usize) -> Stri
     extracted[start..end].trim().to_string()
 }
 
-fn floor_char(s: &str, mut i: usize) -> usize {
-    if i > s.len() {
-        i = s.len();
-    }
-    while i > 0 && !s.is_char_boundary(i) {
-        i -= 1;
-    }
-    i
-}
-
 fn snap_start(s: &str, approx: usize, hit: usize) -> usize {
-    let i = floor_char(s, approx.min(hit));
+    let i = s.floor_char_boundary(approx.min(hit));
     if i == 0 {
         return 0;
     }
     let limit = (i + SNAP_CHARS).min(hit);
-    let slice = &s[i..limit];
+    let slice = &s[i..s.floor_char_boundary(limit)];
     if let Some(nl) = slice.find('\n') {
-        floor_char(s, i + nl + 1)
+        i + nl + 1
     } else {
         i
     }
 }
 
 fn snap_end(s: &str, approx: usize) -> usize {
-    let i = floor_char(s, approx.min(s.len()));
+    let i = s.floor_char_boundary(approx);
     if i >= s.len() {
         return s.len();
     }
     let limit = (i + SNAP_CHARS).min(s.len());
-    let slice = &s[i..limit];
+    let slice = &s[i..s.floor_char_boundary(limit)];
     if let Some(nl) = slice.find('\n') {
-        floor_char(s, i + nl)
+        i + nl
     } else {
         i
     }
@@ -95,62 +85,28 @@ pub(crate) fn widen_neighbor_passages(
     collapse_overlapping_passages(passages)
 }
 
-/// True when two excerpts share enough text that one window already covers
-/// the other. Empty bodies do not match.
-pub(crate) fn bodies_overlap(a: &str, b: &str) -> bool {
-    let a = a.trim();
-    let b = b.trim();
-    if a.is_empty() || b.is_empty() {
-        return false;
-    }
-    if a.contains(b) || b.contains(a) {
-        return true;
-    }
-    substantial_shared_run(a, b)
-}
-
-fn substantial_shared_run(a: &str, b: &str) -> bool {
-    let (shorter, longer) = if a.chars().count() <= b.chars().count() {
-        (a, b)
-    } else {
-        (b, a)
-    };
-    let n = shorter.chars().count();
-    if n < 160 {
-        return false;
-    }
-    let needle_len = (n / 2).max(80);
-    let start = (n - needle_len) / 2;
-    let needle: String = shorter.chars().skip(start).take(needle_len).collect();
-    longer.contains(&needle)
-}
-
-/// Keep one passage when two hits from the same file overlap. Prefers the
-/// longer excerpt, then the higher score. First-seen order is otherwise kept.
+/// Keep both ends of a partial overlap. A repeated paragraph in the
+/// middle of two windows says nothing about the evidence at their edges.
 pub(crate) fn collapse_overlapping_passages(passages: Vec<SourcePassage>) -> Vec<SourcePassage> {
     let mut kept: Vec<SourcePassage> = Vec::new();
     for passage in passages {
-        if let Some(i) = kept.iter().position(|existing| {
-            existing.document_id == passage.document_id
-                && bodies_overlap(&existing.body, &passage.body)
-        }) {
-            if prefer_passage(&passage, &kept[i]) {
-                kept[i] = passage;
-            }
+        let same_file = |other: &SourcePassage| other.document_id == passage.document_id;
+        if kept
+            .iter()
+            .any(|other| same_file(other) && other.body.contains(&passage.body))
+        {
+            continue;
+        }
+        if let Some(shorter) = kept
+            .iter_mut()
+            .find(|other| same_file(other) && passage.body.contains(&other.body))
+        {
+            *shorter = passage;
         } else {
             kept.push(passage);
         }
     }
     kept
-}
-
-fn prefer_passage(new: &SourcePassage, old: &SourcePassage) -> bool {
-    let new_len = new.body.chars().count();
-    let old_len = old.body.chars().count();
-    if new_len != old_len {
-        return new_len > old_len;
-    }
-    new.score > old.score
 }
 
 #[cfg(test)]
@@ -166,6 +122,31 @@ mod tests {
         assert!(out.contains("alpha"));
         assert!(out.contains("Tuesday"));
         assert!(out.contains("omega"));
+    }
+
+    #[test]
+    fn neighboring_text_keeps_unicode_boundaries() {
+        for phrase in [
+            "próximo miércoles",
+            "l’última versió",
+            "見積書には輸送費",
+            "👋🏼",
+        ] {
+            let paragraph = phrase.repeat(300);
+            for offset in 0..32 {
+                let text = format!("{paragraph}referencia{}{paragraph}", " ".repeat(offset));
+                for radius in [
+                    OFF_RADIUS_CHARS,
+                    LIGHT_RADIUS_CHARS,
+                    DEEP_RADIUS_CHARS,
+                    LOOK_AROUND_RADIUS_CHARS,
+                ] {
+                    let result = widen_hit_body(&text, "referencia", radius);
+                    assert!(result.contains("referencia"));
+                    assert!(text.contains(&result));
+                }
+            }
+        }
     }
 
     #[test]
@@ -192,16 +173,15 @@ mod tests {
     }
 
     #[test]
-    fn overlap_is_containment_or_a_long_shared_run() {
-        assert!(bodies_overlap("alpha beta gamma", "beta"));
-        assert!(!bodies_overlap("", "beta"));
-        let left = "word ".repeat(40);
-        let right = format!("{} extra", &left[20..]);
-        assert!(bodies_overlap(&left, &right));
-        assert!(!bodies_overlap(
-            "Fees are listed in this column of the table. ",
-            "Dates for the written papers appear below. "
-        ));
+    fn a_repeated_middle_must_not_hide_the_decision_at_either_end() {
+        let shared = "General conditions. ".repeat(30);
+        let left = format!("Renewal is optional. {shared}");
+        let right = format!("{shared}Notice is due in June.");
+        let out = collapse_overlapping_passages(vec![
+            passage("contract", &left, 6.),
+            passage("contract", &right, 4.),
+        ]);
+        assert_eq!(out.len(), 2);
     }
 
     #[test]
@@ -251,7 +231,6 @@ mod tests {
             passage("handbook", &widen_hit_body(&extracted, &first, 400), 6.0),
             passage("handbook", &widen_hit_body(&extracted, &second, 400), 5.0),
         ];
-        assert!(bodies_overlap(&widened[0].body, &widened[1].body));
         let out = collapse_overlapping_passages(widened);
         assert_eq!(out.len(), 1);
     }

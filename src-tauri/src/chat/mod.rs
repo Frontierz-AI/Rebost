@@ -29,7 +29,9 @@ mod neighbors;
 mod prompts;
 mod queries;
 pub mod save_doc;
+mod selection;
 pub mod thread_search;
+pub use selection::FileSelection;
 mod tools;
 pub(crate) use tools::organize;
 
@@ -49,7 +51,7 @@ use conversations::{Conversations, StoredMessage};
 pub(crate) use prompts::guess_message_lang;
 use prompts::{
     build_system_prompt, format_citation_legend, format_conversation_inventory,
-    format_retrieved_context, format_shelf_inventory, sanitize_citations, shelf_file_labels,
+    format_retrieved_context, format_shelf_inventory, sanitize_citations,
 };
 use queries::extra_search_queries;
 
@@ -126,20 +128,21 @@ impl ChatService {
         text: &str,
         shelf_id: Option<String>,
     ) -> Result<StoredMessage> {
-        self.send_with_images(thread_id, text, shelf_id, &[]).await
+        self.send_turn(thread_id, text, shelf_id, &[], None).await
     }
 
-    pub async fn send_with_images(
+    pub async fn send_turn(
         self: &Arc<Self>,
         thread_id: &str,
         text: &str,
         shelf_id: Option<String>,
         image_ids: &[String],
+        selection: Option<&FileSelection>,
     ) -> Result<StoredMessage> {
         let ctx = &self.ctx;
         let now = jiff::Timestamp::now();
         if text.chars().count() > crate::limits::PROMPT_MAX_CHARS {
-            return Err(anyhow!("{}", rust_i18n::t!("errors.promptTooLong")));
+            return Err(anyhow!("errors.promptTooLong"));
         }
         let text = if text.trim().is_empty() && !image_ids.is_empty() {
             rust_i18n::t!("images.defaultPrompt").to_string()
@@ -157,7 +160,11 @@ impl ChatService {
         };
 
         // Persist + index the user message so later turns can search earlier chats.
+        if let Some(selection) = selection {
+            selection.validate()?;
+        }
         let user_message = StoredMessage {
+            selection: selection.cloned(),
             images,
             saved: None,
             moved: None,
@@ -229,7 +236,7 @@ impl ChatService {
         let result: Result<ChatOutput> = async {
             let upload_owned = Conversations::get(&ctx.paths, thread_id).and_then(|t| t.upload_shelf_id);
             let (library_id, upload_id) = turn_shelf_ids(shelf_id.as_deref(), upload_owned.as_deref());
-            if let Some(id) = upload_id {
+            if let Some(id) = upload_id.filter(|_| selection.is_none()) {
                 emit("status", json!({ "stage": "reading" }));
                 tokio::select! {
                     biased;
@@ -251,22 +258,67 @@ impl ChatService {
             };
             self.engine.ensure_ready_cancel(&cancel).await?;
             let think = shelf_think_level(ctx, library_id);
-            let focus_docs = focus::focus_upload_docs(ctx, upload_id, &text);
-            let named_attachment = !focus_docs.is_empty();
-            let extra = extra_search_for_turn(&self.engine, ctx, &text, library_id, upload_id,
-                think, named_attachment, named_attachment && focus::whole_document_intent(&text),
-                &cancel, &emit).await;
-            if cancel.load(Ordering::Relaxed) { return Ok(ChatOutput::default()); }
+            let (focus_docs, extra) = if selection.is_none() {
+                let docs = focus::focus_upload_docs(ctx, upload_id, &text);
+                let named = !docs.is_empty();
+                let queries = extra_search_for_turn(
+                    &self.engine,
+                    ctx,
+                    &text,
+                    library_id,
+                    upload_id,
+                    think,
+                    named,
+                    named && focus::whole_document_intent(&text),
+                    &cancel,
+                    &emit,
+                ).await;
+                (docs, queries)
+            } else {
+                (Vec::new(), Vec::new())
+            };
+            if cancel.load(Ordering::Relaxed) {
+                return Ok(ChatOutput::default());
+            }
             if should_emit_reading(library_id, upload_id) {
                 emit("status", json!({ "stage": "reading" }));
             }
-            prepared = Some(prepare_turn(ctx, thread_id, &text, library_id, upload_id,
-                &user_message.id, &extra, think, &focus_docs)?);
-            let turn = prepared.as_mut().expect("prepared turn");
+            let turn = prepared.insert(prepare_turn(
+                ctx,
+                thread_id,
+                &text,
+                library_id,
+                upload_id,
+                &user_message.id,
+                &extra,
+                think,
+                &focus_docs,
+                selection,
+            )?);
             apply_turn_images(ctx, &self.engine, thread_id, turn, &user_message)?;
             anchor_sources(ctx, &mut turn.sources);
-            generate_with_tools(&self.engine, ctx, turn, thread_id, library_id, upload_id,
-                think, &cancel, &emit, &std::sync::Once::new()).await
+            if turn.chapters.len() <= 1 {
+                let started = std::sync::Once::new();
+                let result = generate_with_tools(
+                    &self.engine,
+                    ctx,
+                    turn,
+                    thread_id,
+                    library_id,
+                    upload_id,
+                    think,
+                    &cancel,
+                    &emit,
+                    &started,
+                ).await;
+                if started.is_completed()
+                    || !result.as_ref().is_err_and(|e| e.is::<crate::engine::PromptTooLong>())
+                    || !selection::split_chapter(&mut turn.chapters, 0)
+                {
+                    return result;
+                }
+            }
+            selection::minutes_by_chapter(&self.engine, ctx, turn, &text, &cancel, &emit).await
         }.await;
         crate::core::mutex_lock(&self.cancels).remove(&assistant_id);
 
@@ -293,7 +345,10 @@ impl ChatService {
                     "interrupted"
                 };
                 if status != "stopped" {
-                    emit("error", json!({ "error": error.to_string() }));
+                    emit(
+                        "error",
+                        json!({ "error": crate::errors::code(&error.to_string()) }),
+                    );
                 }
                 (output.answer.clone(), output.thinking.clone(), status)
             }
@@ -317,6 +372,7 @@ impl ChatService {
             .map(|mut log| std::mem::take(&mut *log))
             .unwrap_or_default();
         let mut assistant_message = StoredMessage {
+            selection: None,
             images: Vec::new(),
             saved: None,
             moved,
@@ -424,7 +480,7 @@ async fn wait_for_uploads(ctx: &Ctx, shelf_id: &str) -> Result<()> {
             let library = crate::core::read_lock(&ctx.library);
             let docs = library.documents(shelf_id);
             if docs.iter().any(|doc| doc.status == DocStatus::Error) {
-                return Err(anyhow!("{}", rust_i18n::t!("errors.attachmentsFailed")));
+                return Err(anyhow!("errors.attachmentsFailed"));
             }
             if !docs.iter().any(|doc| doc.status == DocStatus::Reading) {
                 return Ok(());
@@ -456,8 +512,16 @@ fn anchor_sources(ctx: &Ctx, sources: &mut [SourcePassage]) {
         let start = if quote.is_empty() {
             None
         } else {
-            text.find(&quote)
-                .map(|byte| text[..byte].chars().count() as u32)
+            text.find(&quote).map(|byte| {
+                if source.section.is_none()
+                    && crate::voice::is_audio_file(std::path::Path::new(&meta.path))
+                {
+                    source.section = crate::voice::cue_before(
+                        &text[..byte + quote.lines().next().unwrap_or("").len()],
+                    );
+                }
+                text[..byte].chars().count() as u32
+            })
         };
         source.anchor = Some(crate::types::SourceAnchor {
             hash: if start.is_some() {
@@ -485,26 +549,24 @@ async fn generate_with_tools(
     started_emit: &std::sync::Once,
 ) -> Result<ChatOutput> {
     emit("status", json!({ "stage": "thinking" }));
-    let files = if turn.stuffed {
-        Vec::new()
-    } else {
-        catalog_for_turn(ctx, shelf_id, upload_shelf_id)
-    };
+    let files = &turn.files;
     let shelf_ok = !files.is_empty();
+    let file_labels = tools::labels_for_schema(files);
     let save_shelf = turn.save_shelf.clone();
     let save_ok = save_shelf.is_some();
     let organize_shelf = turn.organize_shelf.clone();
     let organize_ok = organize_shelf.is_some();
-    let chats_ok = Conversations::chats_worth_searching(
-        &ctx.paths,
-        thread_id,
-        shelf_id,
-        turn.history_ids.len(),
-    );
+    let chats_ok = !turn.focused
+        && Conversations::chats_worth_searching(
+            &ctx.paths,
+            thread_id,
+            shelf_id,
+            turn.history_ids.len(),
+        );
     let mut used = tools::ToolUse::default();
     let mut collected = ChatOutput::default();
     let mut rounds = 0usize;
-    let mut answer_only = false;
+    let mut answer_only = turn.focused;
     let mut did_answer_retry = false;
     let mut continued_once = false;
     let prompt_len = turn.messages.len();
@@ -517,10 +579,11 @@ async fn generate_with_tools(
         if cancel.load(Ordering::Relaxed) {
             break;
         }
-        let paging = turn
-            .sources
-            .iter()
-            .any(|s| focus::window_is_truncated(ctx, s));
+        let paging = !turn.focused
+            && turn
+                .sources
+                .iter()
+                .any(|s| focus::window_is_truncated(ctx, s));
         let named_or_upload =
             upload_shelf_id.is_some() || turn.sources.iter().any(focus::is_open_window);
         let max_rounds = focus::max_tool_rounds(think, named_or_upload, paging);
@@ -535,10 +598,12 @@ async fn generate_with_tools(
             &used,
         );
         let offer_tools = !answer_only && rounds < max_rounds && allowed.any();
-        let mut options = ChatOptions::stream(0.7, answer_token_budget(ctx));
+        // Use the same sampling for a short meeting and each chapter of a longer one.
+        let temperature = if turn.chapters.is_empty() { 0.7 } else { 0.0 };
+        let mut options = ChatOptions::stream(temperature, answer_token_budget(ctx));
         options.thinking = thinking;
         if offer_tools {
-            options.tools = Some(allowed.schema(&tools::labels_for_schema(&files)));
+            options.tools = Some(allowed.schema(&file_labels));
             options.tool_choice = Some("auto".into());
         }
 
@@ -613,7 +678,7 @@ async fn generate_with_tools(
                         thread_id,
                         shelf_id,
                         upload_shelf_id,
-                        files: &files,
+                        files,
                         sources: &turn.sources,
                         cited: &turn.cited,
                         budget: turn.budget,
@@ -876,12 +941,15 @@ pub fn delete_thread(ctx: &Arc<Ctx>, thread_id: &str) -> Result<()> {
 struct PreparedTurn {
     messages: Vec<ChatMessage>,
     sources: Vec<SourcePassage>,
-    stuffed: bool,
+    files: Vec<tools::ShelfFile>,
+    focused: bool,
+    chapters: Vec<std::ops::Range<usize>>,
     requires_citations: bool,
     budget: usize,
     cited: Vec<SourcePassage>,
     /// Message ids already in the standing prompt (including this user turn).
     history_ids: Vec<String>,
+    history_images: Vec<Vec<images::ChatImage>>,
     /// Library Shelf `save_document` may write to this turn.
     save_shelf: Option<String>,
     /// File formats the user's message names.
@@ -903,7 +971,7 @@ fn apply_turn_images(
 ) -> Result<()> {
     let limits = engine.vision_limits();
     if !current.images.is_empty() {
-        let limits = limits.ok_or_else(|| anyhow!("{}", rust_i18n::t!("images.unavailable")))?;
+        let limits = limits.ok_or_else(|| anyhow!("images.unavailable"))?;
         images::resolve(
             &ctx.paths,
             thread,
@@ -915,31 +983,23 @@ fn apply_turn_images(
             limits,
         )?;
     }
-    let history = Conversations::messages(&ctx.paths, thread);
     let mut remaining = limits.map_or(0, |l| l.max_images);
-    // The current question gets priority; recent visual context uses the remaining room.
-    let mut entries: Vec<_> = turn
-        .history_ids
-        .iter()
-        .filter(|id| **id != current.id)
-        .filter_map(|id| history.iter().find(|message| message.id == *id))
-        .collect();
-    entries.push(current);
-    for (message, saved) in turn.messages.iter_mut().skip(1).zip(entries).rev() {
-        if saved.images.is_empty() {
+    let entries = std::iter::once(&current.images).chain(turn.history_images.iter().rev());
+    for (index, (message, images)) in turn.messages.iter_mut().rev().zip(entries).enumerate() {
+        if images.is_empty() {
             continue;
         }
-        if let Some(limits) = limits.filter(|_| saved.images.len() <= remaining) {
-            for image in &saved.images {
+        if let Some(limits) = limits.filter(|_| images.len() <= remaining) {
+            for image in images {
                 match images::inference_url(&ctx.paths, thread, image, limits.max_edge) {
                     Ok(url) => message.images.push(url),
-                    Err(error) if saved.id == current.id => return Err(error),
+                    Err(error) if index == 0 => return Err(error),
                     Err(_) => {
                         message.content = Some(format!("{}\n[An earlier image is no longer available. Do not infer its contents.]", message.as_text()));
                     }
                 }
             }
-            remaining = remaining.saturating_sub(saved.images.len());
+            remaining = remaining.saturating_sub(images.len());
         } else {
             message.content = Some(format!("{}\n[Earlier images are outside this AI's current image budget. Their pixels are not available in this turn.]", message.as_text()));
         }
@@ -962,24 +1022,6 @@ fn turn_shelf_ids<'a>(
 ) -> (Option<&'a str>, Option<&'a str>) {
     let library = shelf_id.filter(|id| Some(*id) != upload_shelf_id);
     (library, upload_shelf_id)
-}
-
-fn catalog_for_turn(
-    ctx: &Ctx,
-    library_id: Option<&str>,
-    upload_id: Option<&str>,
-) -> Vec<tools::ShelfFile> {
-    let mut files = Vec::new();
-    if let Some(id) = library_id {
-        files.extend(tools::catalog(ctx, id));
-    }
-    if let Some(id) = upload_id {
-        if Some(id) != library_id {
-            files.extend(tools::catalog(ctx, id));
-        }
-    }
-    tools::disambiguate_labels(&mut files);
-    files
 }
 
 struct Retrieved {
@@ -1046,17 +1088,10 @@ fn retrieve_from_shelf(
         .is_some_and(|s| s.thread_id.is_some());
     let files = focus::shelf_ready_files(ctx, shelf_id);
     let preserve_order = !opts.extra_queries.is_empty();
-    let (hits, named) = if opts.extra_queries.is_empty() {
+    let queries = std::iter::once(text).chain(opts.extra_queries.iter().map(String::as_str));
+    let (hits, mut named) =
         ctx.search
-            .search_and_merge_named(text, shelf_id, &files, plan.search_limit)?
-    } else {
-        let mut queries = Vec::with_capacity(1 + opts.extra_queries.len());
-        queries.push(text.to_string());
-        queries.extend(opts.extra_queries.iter().cloned());
-        ctx.search
-            .search_fused(&queries, shelf_id, &files, plan.search_limit)?
-    };
-    let mut named = named;
+            .search_fused(queries, shelf_id, &files, plan.search_limit)?;
     for id in opts.focus_doc_ids {
         if !named.iter().any(|n| n == id) {
             named.push(id.clone());
@@ -1103,59 +1138,63 @@ fn prepare_turn(
     extra_queries: &[String],
     library_think: ThinkLevel,
     focus_docs: &[String],
+    selection: Option<&FileSelection>,
 ) -> Result<PreparedTurn> {
-    let requested = ctx.context_budget();
+    let minutes = selection.is_some_and(|s| s.minutes);
+    let requested = if minutes {
+        usize::MAX
+    } else {
+        ctx.context_budget()
+    };
     let house_rules = {
         let settings = crate::core::read_lock(&ctx.settings);
         crate::limits::clip_chars(&settings.house_rules, crate::limits::HOUSE_RULES_MAX_CHARS)
     };
-    let (library_id, upload_id) = turn_shelf_ids(shelf_id, upload_shelf_id);
+    let (library_id, upload_id) = if selection.is_some() {
+        (None, None)
+    } else {
+        turn_shelf_ids(shelf_id, upload_shelf_id)
+    };
     let named_attachment = !focus_docs.is_empty();
     let prefer_coverage = named_attachment && focus::whole_document_intent(text);
-    let mut history = Conversations::recent_history(
-        &ctx.paths,
-        thread_id,
-        HISTORY_MAX_MESSAGES + 1,
-        HISTORY_MAX_CHARS + text.chars().count(),
-    );
+    let mut history = if selection.is_some() {
+        Vec::new()
+    } else {
+        Conversations::recent_history(
+            &ctx.paths,
+            thread_id,
+            HISTORY_MAX_MESSAGES + 1,
+            HISTORY_MAX_CHARS + text.chars().count(),
+        )
+    };
     history.retain(|message| message.id != user_message_id);
-    let history_chars: usize = history
-        .iter()
-        .map(|message| history_message_text(message).chars().count())
-        .sum();
-    let mut fit = prompt_fit_for(
+    let fit = prompt_fit_for(
         ctx,
         requested,
         house_rules.chars().count(),
         text.chars().count(),
     );
-    // Reclaim unused history space for files. On small models keep at least
-    // half the remaining context available to the selected documents.
+    // Reclaim unused history space for files, reserving at least half the
+    // remaining context for the selected documents.
     let available = fit.history_chars + fit.retrieval_chars;
-    fit.history_chars =
-        history_chars
-            .min(fit.history_chars)
-            .min(if library_id.is_some() || upload_id.is_some() {
-                available / 2
-            } else {
-                available
-            });
-    while history
-        .iter()
-        .map(|message| history_message_text(message).chars().count())
-        .sum::<usize>()
-        > fit.history_chars
-    {
-        history.remove(0);
+    let history_limit = if library_id.is_some() || upload_id.is_some() {
+        fit.history_chars.min(available / 2)
+    } else {
+        fit.history_chars
+    };
+    let mut previous = Vec::new();
+    let mut used = 0;
+    for message in history.iter().rev() {
+        let content = history_message_text(message);
+        let size = content.chars().count();
+        if used + size > history_limit {
+            break;
+        }
+        used += size;
+        previous.push(ChatMessage::text(message.role.clone(), content));
     }
-    let budget = requested.min(
-        available.saturating_sub(
-            history
-                .iter()
-                .map(|message| history_message_text(message).chars().count())
-                .sum::<usize>(),
-        ),
-    );
+    history.drain(..history.len() - previous.len());
+    let budget = requested.min(available - used);
     let upload_budget = focus::upload_budget_chars(
         budget,
         upload_id.is_some(),
@@ -1230,13 +1269,23 @@ fn prepare_turn(
         None => Retrieved::empty(),
     };
     let library_sources = gate::take_passages(library.passages, remaining);
-    let stuffed = library.stuffed && upload.stuffed;
-    let mut sources = upload_sources;
+    let stuffed = selection.is_none() && library.stuffed && upload.stuffed;
+    let mut sources = if let Some(selected) = selection {
+        selected.sources(ctx, shelf_id, upload_shelf_id, budget)?
+    } else {
+        upload_sources
+    };
     sources.extend(library_sources);
     tools::assign_sids(&mut sources, &cited);
     tools::mark_written_by_rebost(ctx, &mut sources);
 
-    let (shelf_name, shelf_inventory) = shelf_prompt_bits(ctx, library_id, upload_id);
+    let mut files = tools::catalog(ctx, library_id.into_iter().chain(upload_id));
+    files.sort_by_cached_key(|file| file.label.to_lowercase());
+    let (shelf_name, shelf_inventory) = if selection.is_some() {
+        (Some("this conversation".into()), None)
+    } else {
+        shelf_prompt_bits(ctx, library_id, upload_id, &files)
+    };
     let mut named_files = Vec::new();
     if let Some(id) = upload_id {
         named_files.extend(focus::named_files_on_shelf(ctx, id, text));
@@ -1271,7 +1320,7 @@ fn prepare_turn(
         .filter(|id| save_doc::writable_shelf(ctx, id).is_some())
         .filter(|id| organize::organize_intent(text) && !organize::organizable(ctx, id).is_empty())
         .map(str::to_string);
-    let online = crate::core::read_lock(&ctx.settings).allow_online_research;
+    let online = selection.is_none() && crate::core::read_lock(&ctx.settings).allow_online_research;
     let avatar_name = Conversations::get(&ctx.paths, thread_id)
         .and_then(|thread| avatars::name_for(&thread.avatar_id).map(str::to_string))
         .unwrap_or_else(|| "Rebost".into());
@@ -1291,19 +1340,20 @@ fn prepare_turn(
     }
 
     let mut messages = vec![ChatMessage::text("system", system)];
-    for previous in &history {
-        if previous.id == user_message_id {
-            continue;
-        }
-        messages.push(ChatMessage::text(
-            previous.role.clone(),
-            history_message_text(previous),
-        ));
-    }
+    messages.extend(previous.into_iter().rev());
     // First excerpts sit on the user turn. A later system message is rejected
     // by Qwen, and a fake OpenAI tool pair can be dropped by templates such as
     // LFM2.5.
-    let retrieved = format_retrieved_context(&sources);
+    let chapters = if minutes {
+        selection::chapters(&sources, budget)
+    } else {
+        Vec::new()
+    };
+    let retrieved = if chapters.len() > 1 {
+        String::new()
+    } else {
+        format_retrieved_context(&sources)
+    };
     let mut user = text.to_string();
     if !retrieved.is_empty() {
         user.push_str("\n\n");
@@ -1313,11 +1363,14 @@ fn prepare_turn(
     Ok(PreparedTurn {
         messages,
         sources,
-        stuffed,
-        requires_citations: !named_files.is_empty(),
+        files: if stuffed { Vec::new() } else { files },
+        focused: selection.is_some(),
+        chapters,
+        requires_citations: selection.is_some() || !named_files.is_empty(),
         budget,
         cited,
         history_ids,
+        history_images: history.into_iter().map(|message| message.images).collect(),
         save_shelf,
         user_formats: save_doc::formats_mentioned(text),
         save: None,
@@ -1686,44 +1739,27 @@ fn stuff_plan(ctx: &Ctx, shelf_id: &str, budget: usize) -> StuffPlan {
     StuffPlan::Fits(planned)
 }
 
-fn shelf_file_names(ctx: &Ctx, shelf_id: &str) -> Option<(String, Vec<String>)> {
-    let library = crate::core::read_lock(&ctx.library);
-    let name = library.shelf(shelf_id)?.name.clone();
-    let docs = library.documents(shelf_id);
-    let labels = shelf_file_labels(
-        docs.iter()
-            .map(|d| (d.file_name.as_str(), d.rel_path.as_str())),
-    );
-    Some((name, labels))
-}
-
 fn shelf_prompt_bits(
     ctx: &Ctx,
     library_id: Option<&str>,
     upload_id: Option<&str>,
+    files: &[tools::ShelfFile],
 ) -> (Option<String>, Option<String>) {
-    let library = library_id.and_then(|id| shelf_file_names(ctx, id));
-    let upload = upload_id.and_then(|id| shelf_file_names(ctx, id));
-    match (library, upload) {
-        (None, None) => (None, None),
-        (Some((name, labels)), None) => (
-            Some(name.clone()),
-            Some(format_shelf_inventory(&name, &labels)),
-        ),
-        (None, Some((_, labels))) => (
+    let labels: Vec<_> = files.iter().map(|file| file.label.clone()).collect();
+    let library = crate::core::read_lock(&ctx.library);
+    if let Some(shelf) = library_id.and_then(|id| library.shelf(id)) {
+        return (
+            Some(shelf.name.clone()),
+            Some(format_shelf_inventory(&shelf.name, &labels)),
+        );
+    }
+    if upload_id.and_then(|id| library.shelf(id)).is_some() {
+        return (
             Some("this conversation".into()),
             Some(format_conversation_inventory(&labels)),
-        ),
-        (Some((name, mut labels)), Some((_, extra))) => {
-            labels.extend(extra);
-            labels.sort_by_key(|a| a.to_lowercase());
-            labels.dedup();
-            (
-                Some(name.clone()),
-                Some(format_shelf_inventory(&name, &labels)),
-            )
-        }
+        );
     }
+    (None, None)
 }
 
 #[cfg(test)]

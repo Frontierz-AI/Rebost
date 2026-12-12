@@ -16,10 +16,10 @@ export function pastedImages(data: DataTransfer | null): File[] {
 }
 
 function readBase64(file: File): Promise<string> {
-  if (file.size > MAX_IMAGE_BYTES) return Promise.reject(new Error(t("images.tooLarge")));
+  if (file.size > MAX_IMAGE_BYTES) return Promise.reject(new Error("images.tooLarge"));
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onerror = () => reject(new Error(t("images.invalid")));
+    reader.onerror = () => reject(new Error("images.invalid"));
     reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
     reader.readAsDataURL(file);
   });
@@ -49,7 +49,7 @@ export async function addChatImages(
       const threadId = key === "new" ? await ensureActiveThread() : key;
       for (const input of inputs) {
         const limits = app.engine.vision;
-        if (!limits) throw new Error(t("images.unavailable"));
+        if (!limits) throw new Error("images.unavailable");
         if ((chatState.imageDrafts[threadId]?.length ?? 0) >= limits.maxImages) {
           notify(t("images.limit", { count: limits.maxImages }));
           break;

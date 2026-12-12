@@ -452,7 +452,8 @@ async fn saved_page_assets_are_not_ingested() {
 
     // The folder walk offers the page only.
     let found =
-        rebost::shelf::scan_new_files(app.dir.path(), 100, &std::collections::HashSet::new()).files;
+        rebost::shelf::scan_new_files(app.dir.path(), 100, &std::collections::HashSet::new(), true)
+            .files;
     assert_eq!(found, vec![page.clone()]);
 
     // A watcher event for the framed page is dropped too.

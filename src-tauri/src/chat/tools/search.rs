@@ -270,10 +270,9 @@ fn already_covered(sources: &[SourcePassage], hit: &SourcePassage) -> bool {
     if body.is_empty() {
         return true;
     }
-    sources.iter().any(|existing| {
-        existing.document_id == hit.document_id
-            && super::super::neighbors::bodies_overlap(&existing.body, body)
-    })
+    sources
+        .iter()
+        .any(|existing| existing.document_id == hit.document_id && existing.body.contains(body))
 }
 
 #[cfg(test)]

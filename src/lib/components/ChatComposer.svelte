@@ -1,9 +1,12 @@
 <script lang="ts">
   import { api, events, userFacingError, type DocumentMeta } from "$lib/api";
   import { isMac } from "$lib/platform";
-  import { importIntoChat } from "$lib/chat-import";
+  import { importIntoChat } from "$lib/file-import";
   import { addChatImages, pastedImages, removeChatImage } from "$lib/chat-images";
+  import RecordingActions from "./RecordingActions.svelte";
+  import { isRecording } from "$lib/recording";
   import ChatImages from "./ChatImages.svelte";
+  import { fileLabels } from "$lib/file-labels";
   import { fileListQuery, placeholderAt, replacePlaceholder } from "$lib/placeholders";
   import { shelfDisplayName } from "$lib/shelf-label";
   import {
@@ -16,6 +19,7 @@
     notifyInvokeError,
     openCreateShelf,
     notify,
+    offerVoice,
     turnOnVoice,
   } from "$lib/stores.svelte";
   import { focusTrap } from "$lib/focus-trap";
@@ -31,12 +35,14 @@
     ImagePlus,
     Mic,
     LoaderCircle,
+    X,
   } from "@lucide/svelte";
   import { onDestroy } from "svelte";
 
   let {
     composerEl = $bindable(null),
     hasModel,
+    showUploads,
     generating,
     onSend,
     onStop,
@@ -45,6 +51,7 @@
   }: {
     composerEl: HTMLTextAreaElement | null;
     hasModel: boolean;
+    showUploads: boolean;
     generating: boolean;
     onSend: () => void;
     onStop: () => void;
@@ -122,6 +129,7 @@
     ).values(),
   ]);
 
+  const selection = $derived(chatState.selections[chatState.activeThreadId ?? "new"]);
   const uploadDocs = $derived(app.documents[chatState.uploadShelf?.id ?? ""] ?? []);
   const uploadErrors = $derived(uploadDocs.filter((doc) => doc.status === "error"));
   const uploadReading = $derived(
@@ -129,6 +137,7 @@
       (chatState.uploadShelf?.stats?.waiting ?? 0),
   );
 
+  const labels = $derived(fileLabels(files));
   const activeSlot = $derived(placeholderAt(chatState.draft, cursor));
   const fileMatches = $derived.by(() => {
     if (!activeSlot || files.length === 0) return [];
@@ -152,22 +161,24 @@
   }
 
   function pickFile(doc: DocumentMeta) {
-    const duplicate = files.filter((file) => file.fileName === doc.fileName).length > 1;
-    const samePath = files.filter((file) => file.relPath === doc.relPath).length > 1;
-    const name = duplicate ? (samePath ? doc.path : doc.relPath) : doc.fileName;
     if (!activeSlot) return;
+    const name = labels.get(doc.id)!;
     fillDraft(replacePlaceholder(chatState.draft, activeSlot, name));
     dismissedSlot = slotKey;
     composerEl?.focus();
   }
 
-  async function attachFiles() {
-    await importIntoChat();
-  }
-
   // Dictation: click to start, click to stop. The text lands at the cursor
   // and is never sent on its own; Escape throws the recording away.
   let dictation = $state<"idle" | "listening" | "writing">("idle");
+  const canSend = $derived(
+    hasModel &&
+      !generating &&
+      !preparing &&
+      !blockedImages &&
+      dictation === "idle" &&
+      (!!chatState.draft.trim() || images.length > 0),
+  );
   let level = $state(0);
   let voiceStatus = $state("");
   const dictateKeys = isMac() ? "Meta+Shift+D" : "Control+Shift+D";
@@ -179,7 +190,7 @@
     const voice = app.settings?.voice;
     if (!voice?.enabled) {
       if (!voice?.installed) {
-        app.voiceOffer = true;
+        void offerVoice();
         return;
       }
       try {
@@ -281,7 +292,7 @@
     }
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
-      if (!generating && hasModel && dictation === "idle") onSend();
+      if (canSend) onSend();
     }
   }
 </script>
@@ -297,14 +308,14 @@
 
 <div class="px-3 pt-3 pb-4 min-[900px]:px-6">
   <div class="mx-auto max-w-[760px]">
-    {#if !hasModel}
+    {#if !hasModel && (!showUploads || chatState.messages.length > 0 || generating)}
       <button
         type="button"
         id="composer-needs-ai"
         class="group mb-2 flex w-full items-center justify-between rounded-lg border border-navy-500/50 bg-navy-100 px-3 py-2 text-[12.5px] text-ink hover:border-navy-500 hover:bg-navy-200/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-800 dark:border-white/15 dark:bg-white/8 dark:hover:border-navy-400 dark:hover:bg-white/12 dark:focus-visible:outline-navy-400"
         onclick={() => (app.view = "settings")}
       >
-        <span>{t(aiDidntStart() ? "chat.aiDidntStart" : "chat.needsAi")}</span>
+        <span>{t(aiDidntStart() ? "chat.aiDidntStart" : "chat.installFirstBody")}</span>
         <span
           class="font-semibold text-navy-700 group-hover:text-navy-900 dark:text-navy-200 dark:group-hover:text-white"
         >
@@ -312,10 +323,34 @@
         </span>
       </button>
     {/if}
-    {#if chatState.uploadShelf && (uploadDocs.length > 0 || uploadReading > 0)}
+    {#if selection}
+      <div
+        class="mb-2 flex items-center gap-2 rounded-lg bg-paper-soft px-3 py-1 text-[12px] text-ink-soft"
+      >
+        <span
+          class="min-w-0 flex-1 truncate"
+          title={selection.files.map((file) => file.name).join(", ")}
+        >
+          {selection.query
+            ? t("lookup.resultsFor", { query: selection.query })
+            : selection.files[0]?.name}
+        </span>
+        <button
+          type="button"
+          class="btn-ghost !p-1"
+          aria-label={t("lookup.remove")}
+          title={t("lookup.remove")}
+          onclick={() => delete chatState.selections[chatState.activeThreadId ?? "new"]}
+        >
+          <X size={14} aria-hidden="true" />
+        </button>
+      </div>
+    {/if}
+    {#if showUploads && chatState.uploadShelf && (uploadDocs.length > 0 || uploadReading > 0)}
       <details
         class="mb-2 rounded-lg border border-paper-line bg-paper-soft px-3 py-2 text-xs text-ink-soft"
-        open={uploadErrors.length > 0}
+        open={uploadErrors.length > 0 ||
+          (chatState.messages.length === 0 && uploadDocs.some((doc) => isRecording(doc.path)))}
       >
         <summary class="cursor-pointer">
           {t("chat.filesInConversation")} · {t("chat.fileCount", {
@@ -326,16 +361,27 @@
         </summary>
         <ul class="mt-2 max-h-32 overflow-auto">
           {#each uploadDocs as doc (doc.id)}
-            <li class="flex items-center justify-between gap-2 py-1">
-              <span class="min-w-0 truncate" title={doc.relPath}>{doc.fileName}</span><span>
-                {t(
-                  doc.status === "ready"
-                    ? "shelves.ready"
-                    : doc.status === "reading"
-                      ? "documents.reading"
-                      : "shelves.error",
-                )}
+            <li class="flex flex-wrap items-center justify-between gap-2 py-1">
+              <span class="min-w-0 flex-1 basis-24 truncate" title={doc.relPath}>
+                {doc.fileName}
               </span>
+              {#if doc.status === "ready" && isRecording(doc.path)}
+                <RecordingActions {doc} upload />
+              {:else if doc.status === "error" && doc.error}
+                <span>{userFacingError(doc.error)}</span>
+              {:else if app.audioProgress[doc.id]}
+                <span>{t("voice.readingAudio", app.audioProgress[doc.id])}</span>
+              {:else}
+                <span>
+                  {t(
+                    doc.status === "ready"
+                      ? "shelves.ready"
+                      : doc.status === "reading"
+                        ? "documents.reading"
+                        : "shelves.error",
+                  )}
+                </span>
+              {/if}
             </li>
           {/each}
         </ul>
@@ -383,7 +429,7 @@
               onclick={() => pickFile(doc)}
             >
               <span class="min-w-0 truncate">
-                {doc.fileName}<small class="block truncate font-normal text-ink-soft">
+                {labels.get(doc.id)}<small class="block truncate font-normal text-ink-soft">
                   {doc.sourceLabel} · {doc.path}
                 </small>
               </span>
@@ -515,7 +561,7 @@
           <button
             type="button"
             class="btn-ghost !rounded-full !p-2"
-            onclick={attachFiles}
+            onclick={() => importIntoChat()}
             title={t("chat.addFiles")}
             aria-label={t("chat.addFiles")}
           >
@@ -545,7 +591,7 @@
             <button
               type="button"
               class="btn-ghost !rounded-full !p-2"
-              onclick={() => importIntoChat(undefined, true)}
+              onclick={() => importIntoChat(undefined, "images")}
               title={t("images.add")}
               aria-label={t("images.add")}
               disabled={preparing || images.length >= vision.maxImages}
@@ -569,11 +615,7 @@
             type="button"
             class="btn-amber btn-icon"
             onclick={onSend}
-            disabled={!hasModel ||
-              (!chatState.draft.trim() && !images.length) ||
-              preparing ||
-              blockedImages ||
-              dictation !== "idle"}
+            disabled={!canSend}
             title={hasModel ? t("chat.send") : t("chat.installFirstTitle")}
             aria-label={hasModel ? t("chat.sendMessage") : t("chat.installFirstTitle")}
             aria-describedby={!hasModel ? "composer-needs-ai" : undefined}

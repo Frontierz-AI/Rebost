@@ -4,7 +4,7 @@ use anyhow::Result;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use tantivy::collector::{Count, TopDocs};
 use tantivy::query::{
-    BooleanQuery, BoostQuery, FuzzyTermQuery, Occur, PhraseQuery, Query, TermQuery,
+    BooleanQuery, BoostQuery, FuzzyTermQuery, Occur, PhraseQuery, Query, TermQuery, TermSetQuery,
 };
 use tantivy::schema::{Field, IndexRecordOption, Value};
 use tantivy::tokenizer::TokenStream;
@@ -133,57 +133,43 @@ fn hyphen_join_variants(text: &str) -> Vec<String> {
     out
 }
 
-fn hit_key(hit: &SourcePassage) -> String {
-    let prefix: String = hit.body.chars().take(48).collect();
-    format!(
-        "{}:{}:{prefix}",
-        hit.document_id,
-        hit.page_start.unwrap_or(0)
+fn hit_key(hit: &SourcePassage) -> (&str, Option<u32>, Option<&str>, &str) {
+    (
+        &hit.document_id,
+        hit.page_start,
+        hit.section.as_deref(),
+        &hit.body,
     )
 }
 
-fn merge_hits(base: &mut Vec<SourcePassage>, extra: Vec<SourcePassage>) {
-    let mut seen: HashSet<String> = base.iter().map(hit_key).collect();
-    for hit in extra {
-        if seen.insert(hit_key(&hit)) {
-            base.push(hit);
-        }
-    }
-}
-
-/// Reciprocal rank fusion. Rank by how often a passage appears across
-/// query lists; keep the strongest lexical score for the gate.
-pub(crate) fn fuse_passage_lists(lists: Vec<Vec<SourcePassage>>) -> Vec<SourcePassage> {
+/// Each distinct excerpt can vote once per query, even when boilerplate
+/// occurs on dozens of pages. Different endings can carry different terms.
+fn fuse_passage_lists(lists: &[Vec<SourcePassage>]) -> Vec<SourcePassage> {
     const K: f32 = 60.0;
-    if lists.len() <= 1 {
-        return lists.into_iter().next().unwrap_or_default();
-    }
-    let mut by_key: HashMap<String, (f32, SourcePassage)> = HashMap::new();
+    let mut scores = HashMap::new();
     for list in lists {
-        for (rank, hit) in list.into_iter().enumerate() {
-            let add = 1.0 / (K + rank as f32 + 1.0);
-            let key = hit_key(&hit);
-            match by_key.get_mut(&key) {
-                Some((rrf, existing)) => {
-                    *rrf += add;
-                    if hit.score > existing.score {
-                        *existing = hit;
-                    }
-                }
-                None => {
-                    by_key.insert(key, (add, hit));
-                }
+        let mut seen = HashSet::new();
+        let unique = list.iter().filter(|hit| seen.insert(hit_key(hit)));
+        for (rank, hit) in unique.enumerate() {
+            let (rrf, best) = scores.entry(hit_key(hit)).or_insert((0_f32, hit));
+            *rrf += 1.0 / (K + rank as f32 + 1.0);
+            if hit.score > best.score {
+                *best = hit;
             }
         }
     }
-    let mut fused: Vec<(f32, SourcePassage)> = by_key.into_values().collect();
-    fused.sort_by(|a, b| b.0.total_cmp(&a.0));
-    fused.into_iter().map(|(_, passage)| passage).collect()
+    let mut fused: Vec<_> = scores.into_values().collect();
+    fused.sort_by(|a, b| {
+        b.0.total_cmp(&a.0)
+            .then_with(|| b.1.score.total_cmp(&a.1.score))
+            .then_with(|| hit_key(a.1).cmp(&hit_key(b.1)))
+    });
+    fused.into_iter().map(|(_, hit)| hit.clone()).collect()
 }
 
 impl SearchIndex {
     /// Tokens of `text` under the exact analyzer (lowercased, folded).
-    fn exact_tokens(&self, text: &str) -> Vec<String> {
+    pub(super) fn exact_tokens(&self, text: &str) -> Vec<String> {
         let mut analyzer = self
             .index
             .tokenizers()
@@ -386,7 +372,78 @@ impl SearchIndex {
         }
         let searcher = self.reader.searcher();
         let query = self.passage_query(message, shelf_id, document_id);
-        let top = searcher.search(&query, &TopDocs::with_limit(limit).order_by_score())?;
+        self.read_passages(&searcher, query.as_ref(), limit)
+    }
+
+    /// The Shelf search field matches the body, even if a title or a summary
+    /// elsewhere would rank higher for chat retrieval.
+    pub(super) fn find_passages(
+        &self,
+        shelf_id: &str,
+        words: &[String],
+        quoted: bool,
+        documents: Option<&[String]>,
+        limit: usize,
+    ) -> Result<Vec<SourcePassage>> {
+        let tokens: Vec<_> = words
+            .iter()
+            .filter(|w| quoted || !is_search_stopword(w))
+            .collect();
+        if tokens.is_empty() || documents.is_some_and(<[String]>::is_empty) {
+            return Ok(Vec::new());
+        }
+        let searcher = self.reader.searcher();
+        let term = |field, token: &str| Term::from_field_text(field, token);
+        let required = |field, token: &str| {
+            (
+                Occur::Must,
+                Box::new(TermQuery::new(term(field, token), IndexRecordOption::Basic))
+                    as Box<dyn Query>,
+            )
+        };
+        let mut clauses = vec![
+            required(self.fields.record_type, "passage"),
+            required(self.fields.shelf_id, shelf_id),
+        ];
+        if let Some(ids) = documents {
+            let terms = ids.iter().map(|id| term(self.fields.document_id, id));
+            clauses.push((Occur::Must, Box::new(TermSetQuery::new(terms))));
+        }
+        let body = self.fields.body;
+        let phrase: Vec<_> = words.iter().map(|word| term(body, word)).collect();
+        if phrase.len() > 1 {
+            let occur = if quoted { Occur::Must } else { Occur::Should };
+            clauses.push((
+                occur,
+                Box::new(BoostQuery::new(
+                    Box::new(PhraseQuery::new(phrase)),
+                    weights::PHRASE,
+                )),
+            ));
+        }
+        for (i, token) in tokens.iter().enumerate() {
+            if !quoted && i + 1 == tokens.len() && token.chars().count() >= MIN_PREFIX_CHARS {
+                let mut terms = vec![term(body, token)];
+                terms.extend(
+                    self.prefix_terms(&searcher, token)?
+                        .iter()
+                        .map(|s| term(body, s)),
+                );
+                clauses.push((Occur::Must, Box::new(TermSetQuery::new(terms))));
+            } else {
+                clauses.push(required(body, token));
+            }
+        }
+        self.read_passages(&searcher, &BooleanQuery::new(clauses), limit)
+    }
+
+    fn read_passages(
+        &self,
+        searcher: &tantivy::Searcher,
+        query: &dyn Query,
+        limit: usize,
+    ) -> Result<Vec<SourcePassage>> {
+        let top = searcher.search(query, &TopDocs::with_limit(limit).order_by_score())?;
         let mut hits = Vec::new();
         for (score, address) in top {
             let doc: TantivyDocument = searcher.doc(address)?;
@@ -478,41 +535,31 @@ impl SearchIndex {
         files: &[(String, String)],
         limit: usize,
     ) -> Result<(Vec<SourcePassage>, Vec<String>)> {
-        let named = self.named_document_ids(message, files);
-        let mut hits = self.search_passages(message, shelf_id, limit)?;
-        for id in &named {
-            let extra = self.search_passages_in(message, shelf_id, Some(id), 12)?;
-            merge_hits(&mut hits, extra);
-        }
-        Ok((hits, named))
+        self.search_fused([message], shelf_id, files, limit)
     }
 
-    /// Several queries fused with RRF. Named-file extras come from every query.
+    /// Fuse the question and its related searches, including files each names.
     pub fn search_fused(
         &self,
-        queries: &[String],
+        queries: impl IntoIterator<Item = impl AsRef<str>>,
         shelf_id: &str,
         files: &[(String, String)],
         limit: usize,
     ) -> Result<(Vec<SourcePassage>, Vec<String>)> {
-        let Some((first, rest)) = queries.split_first() else {
-            return Ok((Vec::new(), Vec::new()));
-        };
-        let (first_hits, mut named) = self.search_and_merge_named(first, shelf_id, files, limit)?;
-        if rest.is_empty() {
-            return Ok((first_hits, named));
-        }
-        let mut lists = vec![first_hits];
-        for query in rest {
-            let (hits, more) = self.search_and_merge_named(query, shelf_id, files, limit)?;
-            lists.push(hits);
-            for id in more {
+        let mut lists = Vec::new();
+        let mut named = Vec::new();
+        for query in queries {
+            let query = query.as_ref();
+            let mut hits = self.search_passages(query, shelf_id, limit)?;
+            for id in self.named_document_ids(query, files) {
+                hits.extend(self.search_passages_in(query, shelf_id, Some(&id), 12)?);
                 if !named.contains(&id) {
                     named.push(id);
                 }
             }
+            lists.push(hits);
         }
-        Ok((fuse_passage_lists(lists), named))
+        Ok((fuse_passage_lists(&lists), named))
     }
 
     /// True when at least one passage for this document is in the index.
@@ -976,6 +1023,54 @@ mod tests {
     }
 
     #[test]
+    fn shelf_lookup_matches_content_and_filters_before_ranking() {
+        let (_dir, search) = index();
+        add(
+            &search,
+            "a",
+            "s",
+            "Contract",
+            "La renovación automática requiere treinta días de preaviso.",
+        );
+        add(
+            &search,
+            "b",
+            "s",
+            "Other",
+            "Renovación de la póliza con notificación automática.",
+        );
+        add(
+            &search,
+            "c",
+            "s",
+            "Renovación automática",
+            "This title matches but the body does not.",
+        );
+        add(&search, "d", "other", "Other", "Renovación automática.");
+        let words = search.exact_tokens("renovacion automatica");
+        let hits = search.find_passages("s", &words, false, None, 10).unwrap();
+        assert_eq!(hits.len(), 2);
+        assert_eq!(hits[0].document_id, "a");
+        let exact = search.find_passages("s", &words, true, None, 10).unwrap();
+        assert_eq!(exact.len(), 1);
+        assert_eq!(exact[0].document_id, "a");
+        let filtered = search
+            .find_passages(
+                "s",
+                &search.exact_tokens("renovacion autom"),
+                false,
+                Some(&["b".into()]),
+                1,
+            )
+            .unwrap();
+        assert_eq!(filtered[0].document_id, "b");
+        assert!(search
+            .find_passages("s", &words, false, Some(&[]), 5)
+            .unwrap()
+            .is_empty());
+    }
+
+    #[test]
     fn shelf_scoping_excludes_the_other_shelf() {
         let (_dir, search) = index();
         add(
@@ -1157,10 +1252,30 @@ mod tests {
     }
 
     #[test]
+    fn fusion_counts_one_vote_per_query_and_distinguishes_shared_openings() {
+        let clause = "All terms are subject to approval by the signatories. ";
+        let hit_a = hit("doc", 6.0, &format!("{clause}Term 4."));
+        let hit_b = hit("doc", 4.0, &format!("{clause}Term 9."));
+        let repeated = hit("doc", 1.0, "Standard disclaimer");
+        let fused = super::fuse_passage_lists(&[
+            vec![
+                hit_a.clone(),
+                repeated.clone(),
+                repeated.clone(),
+                repeated,
+                hit_b,
+            ],
+            vec![hit_a.clone()],
+        ]);
+        assert_eq!(fused.len(), 3);
+        assert_eq!(fused[0].body, hit_a.body);
+    }
+
+    #[test]
     fn fuse_prefers_passages_that_appear_in_several_lists() {
         let shared = hit("d1", 5.0, "shared body of the clause");
         let only_first = hit("d2", 9.0, "only in the first list");
-        let fused = super::fuse_passage_lists(vec![
+        let fused = super::fuse_passage_lists(&[
             vec![only_first.clone(), shared.clone()],
             vec![shared.clone()],
             vec![shared],
@@ -1189,12 +1304,7 @@ mod tests {
         );
         let files = vec![("d1".into(), "a.md".into()), ("d2".into(), "b.md".into())];
         let (hits, _) = search
-            .search_fused(
-                &["zebra east".into(), "bad leaver termination".into()],
-                "s1",
-                &files,
-                8,
-            )
+            .search_fused(["zebra east", "bad leaver termination"], "s1", &files, 8)
             .unwrap();
         let ids: std::collections::HashSet<_> =
             hits.iter().map(|h| h.document_id.as_str()).collect();

@@ -236,7 +236,6 @@
     "startTitle": "Empieza una conversación",
     "startBody": "Haz una pregunta. Elige un estante si la respuesta tiene que basarse en los archivos.",
     "chooseShelfForRecipes": "Elige un estante para ver las Recipes que consultan los archivos.",
-    "needsAi": "Para usar Rebost hay que descargar una IA.",
     "messageLabel": "Escribe a Rebost",
     "placeholderReady": "Escribe a Rebost…",
     "placeholderNeedsAi": "Instala una IA primero…",
@@ -381,8 +380,6 @@
     "emptyRegion": "Estante vacío",
     "dropToFill": "Suelta archivos para añadirlos a este estante",
     "dropTypes": "PDF, documentos de Office, hojas de cálculo, presentaciones, correo y páginas web. Rebost los lee en este ordenador.",
-    "filterByName": "Filtrar por nombre de archivo",
-    "filterByNamePlaceholder": "Filtrar por nombre",
     "filterBySource": "Filtrar por origen",
     "filterByType": "Filtrar por tipo",
     "allSources": "Todos los orígenes",
@@ -433,7 +430,10 @@
     "removeSynced": "Quitar la carpeta sincronizada de este estante",
     "removeSyncedHint": "Quitar de este estante (los archivos se quedan en el disco)",
     "moreSynced": "Más carpetas sincronizadas",
-    "showAllRows": "Mostrar todas las filas para leer o navegar con el teclado"
+    "showAllRows": "Mostrar todas las filas para leer o navegar con el teclado",
+    "addedOne": "Se ha añadido 1 archivo.",
+    "addedMany": "Se han añadido %{count} archivos.",
+    "options": "Opciones del estante"
   },
   "documents": {
     "ready": "Listo para usar",
@@ -465,7 +465,11 @@
     "citedPassage": "Fragmento usado en esta respuesta",
     "sourceChanged": "Este archivo ha cambiado desde que se escribió la respuesta. El fragmento guardado corresponde a la versión que se usó entonces.",
     "currentContext": "Texto que rodea el fragmento en el archivo actual",
-    "sourceUnverified": "No se ha podido localizar el fragmento guardado en el archivo actual."
+    "sourceUnverified": "No se ha podido localizar el fragmento guardado en el archivo actual.",
+    "ambiguous": "Varios archivos coinciden con esta cita. Arriba tienes el fragmento guardado.",
+    "timedOut": "La lectura ha tardado demasiado. Vuelve a intentarlo.",
+    "readFailed": "Comprueba que el archivo se abre y vuelve a intentarlo.",
+    "quickLook": "Pulsa Espacio para ver el original en Vista Rápida"
   },
   "recipes": {
     "title": "Recetas",
@@ -489,7 +493,9 @@
     "restore": "Restaurar Recipes predeterminadas que faltan",
     "deleteConfirm": "¿Eliminar la Recipe «%{name}»?",
     "resetAction": "Restablecer esta Recipe",
-    "resetConfirm": "¿Restablecer el nombre y el texto originales de esta Recipe?"
+    "resetConfirm": "¿Restablecer el nombre y el texto originales de esta Recipe?",
+    "needsShelf": "Usar un estante",
+    "insertFile": "Insertar campo de archivo"
   },
   "defaults": {
     "recipes": {
@@ -499,15 +505,15 @@
       },
       "one-page-brief": {
         "name": "Resumen de una página",
-        "prompt": "Haz un resumen de una página de «nombre del documento» en este estante: qué es, los puntos clave, fechas y cantidades exactas, y cualquier riesgo o pregunta abierta."
+        "prompt": "Haz un resumen de una página de «@ nombre del documento» en este estante: qué es, los puntos clave, fechas y cantidades exactas, y cualquier riesgo o pregunta abierta."
       },
       "compare-documents": {
         "name": "Comparar dos documentos",
-        "prompt": "Compara «documento A» y «documento B» de este estante. Empieza con una conclusión de dos frases, enumera las diferencias relevantes (pagos, fechas, obligaciones, precios, rescisión) y termina con lo que conviene comprobar."
+        "prompt": "Compara «@ documento A» y «@ documento B» de este estante. Empieza con una conclusión de dos frases, enumera las diferencias relevantes (pagos, fechas, obligaciones, precios, rescisión) y termina con lo que conviene comprobar."
       },
       "document-key-terms": {
         "name": "Términos clave del documento",
-        "prompt": "Lista los términos clave de «nombre del documento» en este estante en una tabla: término, qué dice, la fecha o cantidad exacta, y dónde lo dice."
+        "prompt": "Lista los términos clave de «@ nombre del documento» en este estante en una tabla: término, qué dice, la fecha o cantidad exacta, y dónde lo dice."
       },
       "minutes-actions": {
         "name": "Acta → lista de acciones",
@@ -686,7 +692,8 @@
     "saveEmpty": "No hay texto para guardar.",
     "saveFailed": "Rebost no ha podido escribir el archivo en la carpeta del estante.",
     "saveUndoFailed": "Ese documento no se puede quitar desde aquí.",
-    "saveUndoChanged": "El archivo cambió después de que Rebost lo guardara, así que se ha conservado. Quítalo desde Estantes."
+    "saveUndoChanged": "El archivo cambió después de que Rebost lo guardara, así que se ha conservado. Quítalo desde Estantes.",
+    "selectionChanged": "La selección ha cambiado. Vuelve a abrir los archivos para comprobar la última versión."
   },
   "pii": {
     "heading": "Información personal",
@@ -772,7 +779,10 @@
     "addedMany": "Se han añadido %{count} archivos a esta conversación.",
     "unsupported": "El tipo de esos archivos no es compatible.",
     "capFull": "Esta conversación ya tiene %{limit} archivos adjuntos. Quita algunos para añadir más.",
-    "capRest": "Una conversación admite hasta %{limit} archivos adjuntos; el resto se ha quedado sin leer."
+    "capRest": "Una conversación admite hasta %{limit} archivos adjuntos; el resto se ha quedado sin leer.",
+    "pathTooLong": "Hay rutas demasiado largas para copiar (%{count}). Añade la carpeta o acorta los nombres.",
+    "openTitle": "Abrir con Rebost",
+    "destination": "¿Dónde quieres guardar una copia?"
   },
   "images": {
     "pasted": "Imagen pegada",
@@ -819,6 +829,20 @@
           "lead": "Ordena un estante.",
           "body": "Pide a Rebost que ordene o renombre los archivos de un estante. Te enseña cada cambio antes y puedes deshacerlo."
         }
+      },
+      "v1_5": {
+        "find": {
+          "lead": "¿Dónde lo pone?",
+          "body": "Busca en un estante para ver los fragmentos que coinciden. Abre la fuente o pregunta en el chat sobre los resultados."
+        },
+        "meeting": {
+          "lead": "De la grabación al acta.",
+          "body": "Arrastra una grabación al chat. Lee la transcripción, escucha un momento concreto o pide a Rebost un borrador del acta."
+        },
+        "open": {
+          "lead": "Abrir con Rebost.",
+          "body": "Elige Rebost en el menú «Abrir con» de un archivo. Antes de copiarlo, decide si va a una conversación nueva o a un estante."
+        }
       }
     }
   },
@@ -854,5 +878,29 @@
     "unsupportedAudio": "Este formato de audio no es compatible. Usa MP3, M4A, WAV, FLAC u OGG.",
     "failed": "Rebost no ha podido convertir la voz en texto. Vuelve a intentarlo.",
     "off": "La voz está desactivada. Actívala en Ajustes."
+  },
+  "lookup": {
+    "placeholder": "Buscar por nombre o contenido",
+    "inFiles": "Dentro de los archivos",
+    "empty": "Sin coincidencias en el texto leído hasta ahora.",
+    "ask": "Preguntar sobre estos resultados",
+    "resultsFor": "Resultados de «%{query}»",
+    "remove": "Quitar la selección",
+    "prompt": "¿Qué dicen estos fragmentos sobre “%{query}”?",
+    "askFile": "Preguntar sobre este archivo",
+    "more": "Hay más coincidencias. Añade una palabra o usa un filtro para concretar la búsqueda.",
+    "hint": "Escribe o edita tu pregunta. Rebost usará esta selección para responder."
+  },
+  "recording": {
+    "title": "Transcribir este audio",
+    "privacy": "Rebost guarda una copia del archivo y lo transcribe en este ordenador sin usar el micrófono.",
+    "download": "Activar Voz requiere una única descarga de %{size}.",
+    "read": "Ver transcripción",
+    "minutes": "Preparar acta",
+    "listen": "Escuchar este momento",
+    "prompt": "Prepara un acta de “%{name}” en solo tres apartados. Incluye los acuerdos expresos, las tareas con los responsables y plazos mencionados, y los temas pendientes. Omite saludos y despedidas.",
+    "ready": "Tu transcripción está lista",
+    "hint": "Revisa la petición y pulsa Enviar para obtener el acta.",
+    "transcribing": "Transcribiendo la grabación…"
   }
 }

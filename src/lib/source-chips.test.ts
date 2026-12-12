@@ -14,6 +14,13 @@ function source(partial: Partial<SourcePassage> & Pick<SourcePassage, "sid">): S
 }
 
 describe("groupSourceChips", () => {
+  it("shows a recording’s time even with only one citation", () => {
+    const [chip] = groupSourceChips([
+      source({ sid: "S1", path: "interview.mp3", section: "1:20" }),
+    ]);
+    expect(chip?.showSection).toBe(true);
+    expect(sourceChipLabel(chip!)).toContain("1:20");
+  });
   it("merges two excerpts from the same page", () => {
     const chips = groupSourceChips([
       source({ sid: "S2", pageStart: 87, pageEnd: 87 }),
