@@ -1,7 +1,7 @@
 /**
  * What's new in a release line. The UI catalogs are the only source: the main
- * window reads them here, and `scripts/latest-json.mjs` copies them into
- * `latest.json` so the Update window can show them before updating.
+ * window reads them here. The updater uses the same catalog and can also
+ * show changes specific to the patch being offered.
  */
 import type { AppUpdate, WhatsNewItem } from "./api";
 import { t } from "./i18n.svelte";

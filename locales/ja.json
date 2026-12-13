@@ -199,7 +199,7 @@
   },
   "chat": {
     "dropHint": "ファイルをドロップすると、この会話で使えます",
-    "deleteConversation": "この会話を削除しますか？この操作は元に戻せません。",
+    "deleteConversation": "この会話を削除しますか？この操作は元に戻せません。この会話にのみ保存されているファイルも削除されます。",
     "delete": "削除",
     "readEarlier": "以前のメッセージを読む",
     "readMore": "続きを読む",
@@ -276,13 +276,20 @@
     "saveFormatDocx": "Word（.docx）",
     "saveFormatMd": "Markdown（.md）",
     "saveFormatTxt": "テキスト（.txt）",
+    "saveFormatHtml": "HTML (.html)",
+    "saveFormatCsv": "CSV (.csv)",
+    "saveFormatTsv": "TSV (.tsv)",
     "saving": "保存しています…",
     "savedTo": "%{file}に保存しました",
+    "saveAs": "名前を付けて保存…",
+    "copySaved": "コピーを保存しました",
+    "doubleClickOpen": "ダブルクリックで開く",
+    "onShelf": "シェルフに保存済み",
+    "inConversation": "この会話に保存済み",
+    "viewCode": "コードを表示",
     "saveOpen": "開く",
     "saveUndo": "元に戻す",
-    "saveUndone": "%{file}をシェルフから削除しました",
-    "saveShelfFull": "%{file}は保存されませんでした。このシェルフはいっぱいです。シェルフでファイル数の上限を上げてください。",
-    "saveFailedNamed": "%{file}は保存されませんでした：%{reason}",
+    "saveUndone": "%{file} を削除しました",
     "writtenByRebost": "Rebostが作成",
     "writtenByRebostTitle": "このファイルは、Rebostが以前の回答から作成したものです。独立した根拠ではありません。",
     "saveSourcesHeading": "出典",
@@ -380,6 +387,7 @@
     "syncFolderHint": "このコンピュータのフォルダを関連付けます。そのフォルダに追加されたファイルは、ここにも表示されます。",
     "emptyRegion": "空のシェルフ",
     "dropToFill": "ファイルをドロップすると、このシェルフに追加されます",
+    "syncedEmpty": "同期したフォルダに新しいファイルを追加すると、ここに表示されます。",
     "dropTypes": "PDF、Office文書、表計算、プレゼンテーション、メール、Webページ。Rebostはこのコンピュータ上で読み取ります。",
     "filterBySource": "入手元で絞り込む",
     "filterByType": "種類で絞り込む",
@@ -403,15 +411,12 @@
     "thinkLight": "軽め",
     "thinkDeep": "じっくり",
     "thinkHint": "「軽め」と「じっくり」は、その分時間がかかります。",
-    "fileLimit": "このシェルフが読むファイル数",
+    "fileLimit": "スキャンの上限",
     "fileLimitChoice": "最大%{count}件",
-    "fileLimitHint": "ファイルが多いほど、読み込みに時間がかかり、ディスクの空きも多く使います。",
-    "fileLimitOver": "このシェルフには%{count}件のファイルがあります。すべて残りますが、新しいファイルは追加されません。",
-    "capFull": "このシェルフにはすでに%{limit}件のファイルがあります。",
-    "capAddedOne": "1件のファイルを追加しました。このシェルフが読むのは最大%{limit}件までなので、残りは読み込まれていません。",
-    "capAddedMany": "%{count}件のファイルを追加しました。このシェルフが読むのは最大%{limit}件までなので、残りは読み込まれていません。",
+    "fileLimitHint": "Chat で作成したファイルはこの上限に含まれません。",
+    "fileLimitOver": "読み込み済みの %{count} 件のファイルはそのまま残ります。",
+    "scanLimit": "Rebost が読み込むのは最大 %{limit} 件です。残りは未読のままです。",
     "capRaise": "さらに読み込むには、このシェルフ上部の「%{setting}」を増やしてください。",
-    "capRemove": "追加するには、いくつかのファイルを外してください。",
     "noMatch": "この条件に合うファイルはありません",
     "tryDifferentFilter": "名前、入手元、種類を変えて試してください。",
     "colFile": "ファイル",
@@ -689,11 +694,10 @@
     "modelsFolderNoAis": "このフォルダにはAIがありません。AIがあるフォルダを選ぶか、Rebost標準のフォルダを使ってください。",
     "modelsFolderNested": "このフォルダは今のAIのフォルダの中にあるか、それを含んでいます。別のフォルダを選んでください。",
     "openFailed": "Rebost で開けませんでした。この種類のファイルを開くアプリを確認して、もう一度お試しください。",
-    "saveNeedsShelf": "文書を保存するには、この会話のシェルフを選んでください。",
     "saveEmpty": "保存するテキストがありません。",
-    "saveFailed": "Rebostはシェルフのフォルダーにファイルを書き込めませんでした。",
-    "saveUndoFailed": "その文書はここからは削除できません。",
-    "saveUndoChanged": "Rebostが保存した後にファイルが変更されたため、残しました。シェルフから削除してください。",
+    "saveIncomplete": "ファイル全体を 1 つのコードブロックにまとめて書くように AI に依頼してください。",
+    "saveFailed": "ファイルを保存できませんでした。もう一度お試しください。",
+    "saveUndoChanged": "保存後に変更されたため、ファイルはそのまま残しました。",
     "selectionChanged": "選択内容が変わりました。ファイルを開き直して最新版を確認してください。"
   },
   "pii": {
@@ -843,6 +847,20 @@
         "open": {
           "lead": "Rebost で開く。",
           "body": "ファイルの「このアプリケーションで開く」から Rebost を選びます。コピーする前に、新しい会話かシェルフを選べます。"
+        }
+      },
+      "v1_5_1": {
+        "formats": {
+          "lead": "ページや表を作成。",
+          "body": "HTML ページや CSV、TSV ファイルの作成を依頼できます。チャット内のページをダブルクリックすると開きます。"
+        },
+        "files": {
+          "lead": "会話にファイルを保存。",
+          "body": "シェルフを選ばない場合、ファイルは会話に残ります。「名前を付けて保存…」で好きな場所にコピーを保存できます。"
+        },
+        "folders": {
+          "lead": "空のフォルダから開始。",
+          "body": "空のフォルダを連携して、後からファイルを追加できます。読み込み上限に達しても、チャットでは引き続きファイルを保存できます。"
         }
       }
     }

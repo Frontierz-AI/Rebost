@@ -7,7 +7,7 @@
 //   node scripts/latest-json.mjs --bundle-dir src-tauri/target/release/bundle --triple x86_64-unknown-linux-gnu
 //   node scripts/latest-json.mjs --combine
 //
-// `whatsNew` holds the release line's What's new items per UI locale, read
+// `whatsNew` holds the update's What's new items per UI locale, read
 // from locales/*.json (src/lib/whats-new.ts reads them the same way). `notes`
 // stays plain English text, because 1.3.3 and older print it as it is; it
 // defaults to the English items unless --notes is given.
@@ -136,20 +136,17 @@ async function findPair(bundleDir, suffixes = [".app.tar.gz", ".exe"]) {
   return null;
 }
 
-// "1.4.2" → "v1_4", the catalog key under whatsNew.releases.
-function releaseKey(version) {
-  return `v${version.split(".").slice(0, 2).join("_")}`;
-}
-
 // { en: [{ lead, body }], ca: [...] } in English order, English where a
-// catalog has no translation. Empty when the release line has no items.
+// catalog has no translation. A patch can have its own update notes.
 async function whatsNewManifest(version) {
-  const key = releaseKey(version);
   const catalogs = {};
   for (const name of (await readdir(LOCALES)).filter((file) => file.endsWith(".json")).sort()) {
     catalogs[name.slice(0, -5)] = JSON.parse(await readFile(path.join(LOCALES, name), "utf8"));
   }
-  const english = Object.entries(catalogs.en?.whatsNew?.releases?.[key] ?? {});
+  const releases = catalogs.en.whatsNew.releases;
+  const exact = `v${version.replaceAll(".", "_")}`;
+  const key = releases[exact] ? exact : `v${version.split(".").slice(0, 2).join("_")}`;
+  const english = Object.entries(releases[key] ?? {});
   if (english.length === 0) return {};
   return Object.fromEntries(
     Object.entries(catalogs).map(([locale, catalog]) => {

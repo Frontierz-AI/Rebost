@@ -75,7 +75,7 @@ pub struct StoredMessage {
     /// "done" | "stopped" | "interrupted" | "error"
     #[serde(default = "default_status")]
     pub status: String,
-    /// This answer saved as a document on the Shelf (or why it was not).
+    /// File created from this answer, or why it could not be saved.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub saved: Option<super::save_doc::SavedDocument>,
     /// Files this answer moved on the Shelf, for Undo after a restart.
@@ -163,12 +163,22 @@ impl Conversations {
     }
 
     pub fn get(paths: &Paths, thread_id: &str) -> Option<ThreadMeta> {
+        Self::with_thread(paths, thread_id, |thread| thread)
+    }
+
+    /// A concurrent deletion must not leave a new file in an orphaned folder.
+    pub(super) fn with_thread<T>(
+        paths: &Paths,
+        thread_id: &str,
+        f: impl FnOnce(ThreadMeta) -> T,
+    ) -> Option<T> {
         let transaction = crate::paths::metadata_lock(&paths.threads_index());
         let _write = crate::core::mutex_lock(&transaction);
         load_threads(paths)
             .threads
             .into_iter()
             .find(|t| t.id == thread_id)
+            .map(f)
     }
 
     /// Threads `search_chats` may read: this conversation, plus others on
@@ -299,12 +309,20 @@ impl Conversations {
     }
 
     pub fn delete(paths: &Paths, thread_id: &str) -> Result<()> {
+        crate::ids::require_safe_id(thread_id)?;
         let transaction = crate::paths::metadata_lock(&paths.threads_index());
         let _write = crate::core::mutex_lock(&transaction);
+        let dir = paths.conversations_dir().join(thread_id);
+        anyhow::ensure!(!dir.is_symlink(), "errors.notAvailable");
         let mut file = read_threads(paths);
         file.threads.retain(|t| t.id != thread_id);
         write_threads(paths, &file)?;
         let _ = std::fs::remove_file(paths.thread_path(thread_id));
+        for folder in [paths.conversation_files_dir(thread_id), dir.join("images")] {
+            if folder.exists() {
+                std::fs::remove_dir_all(folder)?;
+            }
+        }
         Ok(())
     }
 
@@ -406,6 +424,18 @@ impl Conversations {
                 message
             })
             .collect()
+    }
+
+    pub fn message(paths: &Paths, thread_id: &str, message_id: &str) -> Option<StoredMessage> {
+        let mut found = None;
+        for_each_jsonl_rev(&paths.thread_path(thread_id), |message| {
+            if message.id == message_id {
+                found = Some(message);
+                return false;
+            }
+            true
+        });
+        found
     }
 
     /// Newest `limit` messages, or the `limit` immediately older than `before_id`.

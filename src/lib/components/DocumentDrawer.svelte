@@ -11,6 +11,7 @@
     type DocumentTextWindow,
   } from "$lib/api";
   import { t } from "$lib/i18n.svelte";
+  import { documentOrigin } from "$lib/shelf-label";
   import RecordingActions from "./RecordingActions.svelte";
   import { isRecording } from "$lib/recording";
   import CopyActions from "$lib/components/CopyActions.svelte";
@@ -170,9 +171,7 @@
           <div>
             <dt class="label">{t("documents.source")}</dt>
             <dd class="mt-0.5 text-ink">
-              {doc.sourceType === "imported"
-                ? t("shelves.imported")
-                : t("documents.linked", { label: doc.sourceLabel })}
+              {documentOrigin(doc)}
             </dd>
           </div>
           <div>

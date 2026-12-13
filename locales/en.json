@@ -198,7 +198,7 @@
   },
   "chat": {
     "dropHint": "Drop files to use them in this conversation",
-    "deleteConversation": "Delete this conversation? This cannot be undone.",
+    "deleteConversation": "Delete this conversation? This cannot be undone. Files kept only in this conversation will also be deleted.",
     "delete": "Delete",
     "readEarlier": "Read earlier messages",
     "readMore": "Read more",
@@ -275,13 +275,20 @@
     "saveFormatDocx": "Word (.docx)",
     "saveFormatMd": "Markdown (.md)",
     "saveFormatTxt": "Text (.txt)",
+    "saveFormatHtml": "HTML (.html)",
+    "saveFormatCsv": "CSV (.csv)",
+    "saveFormatTsv": "TSV (.tsv)",
     "saving": "Saving…",
     "savedTo": "Saved to %{file}",
+    "saveAs": "Save as…",
+    "copySaved": "Copy saved",
+    "doubleClickOpen": "Double-click to open",
+    "onShelf": "Saved to Shelf",
+    "inConversation": "Kept in this conversation",
+    "viewCode": "View code",
     "saveOpen": "Open",
     "saveUndo": "Undo",
-    "saveUndone": "Removed %{file} from the Shelf",
-    "saveShelfFull": "%{file} wasn't saved: this Shelf is full. Raise its file limit in Shelves.",
-    "saveFailedNamed": "%{file} wasn't saved: %{reason}",
+    "saveUndone": "Removed %{file}",
     "writtenByRebost": "written by Rebost",
     "writtenByRebostTitle": "Rebost wrote this file from an earlier answer. It is not independent evidence.",
     "saveSourcesHeading": "Sources",
@@ -379,6 +386,7 @@
     "syncFolderHint": "Link a folder on this computer. New files in it show up here.",
     "emptyRegion": "Empty Shelf",
     "dropToFill": "Drop files to add them to this Shelf",
+    "syncedEmpty": "New files in synced folders will appear here.",
     "dropTypes": "PDFs, Office documents, spreadsheets, presentations, email, and web pages. Rebost reads them on this computer.",
     "filterBySource": "Filter by source",
     "filterByType": "Filter by type",
@@ -402,15 +410,12 @@
     "thinkLight": "Light",
     "thinkDeep": "Deep",
     "thinkHint": "Light and Deep take longer.",
-    "fileLimit": "Files this Shelf reads",
+    "fileLimit": "Scan limit",
     "fileLimitChoice": "Up to %{count} files",
-    "fileLimitHint": "More files take longer to read and use more disk space.",
-    "fileLimitOver": "This Shelf has %{count} files. They all stay, but new files won't be added.",
-    "capFull": "This Shelf already has %{limit} files.",
-    "capAddedOne": "Added 1 file. This Shelf reads up to %{limit} files; the rest were left unread.",
-    "capAddedMany": "Added %{count} files. This Shelf reads up to %{limit} files; the rest were left unread.",
+    "fileLimitHint": "Files created in Chat don’t count towards this limit.",
+    "fileLimitOver": "The %{count} files already scanned will stay here.",
+    "scanLimit": "Rebost scans up to %{limit} files. Other files stay unread.",
     "capRaise": "To read more, raise “%{setting}” at the top of this Shelf.",
-    "capRemove": "Remove some files to add more.",
     "noMatch": "No files match these filters",
     "tryDifferentFilter": "Try a different name, source, or type.",
     "colFile": "File",
@@ -688,11 +693,10 @@
     "modelsFolderNoAis": "Your AIs aren't in that folder. Choose the folder that holds them, or use Rebost's own folder.",
     "modelsFolderNested": "That folder is inside the one your AIs are in now, or holds it. Choose a separate folder.",
     "openFailed": "Rebost couldn't open that. Check which app opens this kind of file, then try again.",
-    "saveNeedsShelf": "Choose a Shelf for this conversation to save documents.",
     "saveEmpty": "There is no text to save.",
-    "saveFailed": "Rebost couldn't write the file to the Shelf folder.",
-    "saveUndoFailed": "That document can't be removed from here.",
-    "saveUndoChanged": "The file changed after Rebost saved it, so it was kept. Remove it from Shelves instead.",
+    "saveIncomplete": "Ask the AI to write the complete file in a single code block.",
+    "saveFailed": "Rebost couldn’t save the file. Try again.",
+    "saveUndoChanged": "Rebost kept the file because it has changed since it was saved.",
     "selectionChanged": "The selection has changed. Open the files again to check the latest version."
   },
   "pii": {
@@ -842,6 +846,20 @@
         "open": {
           "lead": "Open with Rebost.",
           "body": "Choose Rebost from a file’s Open With menu. Choose a new conversation or a Shelf before a copy is made."
+        }
+      },
+      "v1_5_1": {
+        "formats": {
+          "lead": "Create pages and tables.",
+          "body": "Ask for an HTML page, a CSV or a TSV file. Double-click the page in Chat to open it."
+        },
+        "files": {
+          "lead": "Keep files in a conversation.",
+          "body": "Without a Shelf, files stay with the chat. Choose Save as to keep a copy anywhere."
+        },
+        "folders": {
+          "lead": "Start with an empty folder.",
+          "body": "Link it now and add files later. Chat can keep saving files even at the scan limit."
         }
       }
     }

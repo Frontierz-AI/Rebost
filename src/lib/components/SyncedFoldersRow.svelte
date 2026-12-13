@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { LinkedView } from "$lib/api";
   import { t } from "$lib/i18n.svelte";
-  import { linkedFolderName, linkedFolderSourceId } from "$lib/files";
+  import { linkedFolderName } from "$lib/files";
   import { focusTrap } from "$lib/focus-trap";
   import { countFittingChips, visibleSyncedFolders } from "$lib/synced-folders";
   import { FolderSymlink, X } from "@lucide/svelte";
@@ -14,7 +14,7 @@
   }: {
     folders: LinkedView[];
     filterSource: string | null;
-    onFilter: (name: string | null) => void;
+    onFilter: (sourceId: string | null) => void;
     onUnlink: (linked: LinkedView) => void;
   } = $props();
 
@@ -23,11 +23,7 @@
   let visibleCount = $state(Number.MAX_SAFE_INTEGER);
   let moreOpen = $state(false);
 
-  const folderName = (linked: LinkedView) => linkedFolderName(linked);
-  const isSelected = (linked: LinkedView) => {
-    const name = folderName(linked);
-    return filterSource === name || filterSource === linked.label;
-  };
+  const isSelected = (linked: LinkedView) => filterSource === linked.sourceId;
 
   const visibleFolders = $derived(visibleSyncedFolders(folders, visibleCount, isSelected));
   const hiddenCount = $derived(Math.max(0, folders.length - visibleFolders.length));
@@ -68,22 +64,13 @@
   });
 
   function toggleFilter(linked: LinkedView) {
-    const name = folderName(linked);
-    onFilter(isSelected(linked) ? null : name);
+    onFilter(isSelected(linked) ? null : linked.sourceId);
     moreOpen = false;
-  }
-
-  function unlink(linked: LinkedView) {
-    onUnlink({
-      sourceId: linkedFolderSourceId(linked) ?? "",
-      path: linked.path,
-      label: folderName(linked),
-    });
   }
 </script>
 
 {#snippet folderChip(linked: LinkedView)}
-  {@const name = folderName(linked)}
+  {@const name = linkedFolderName(linked)}
   {@const selected = isSelected(linked)}
   <span
     data-synced-chip
@@ -115,7 +102,7 @@
       class="rounded p-0.5 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-400/10 dark:hover:text-red-400"
       aria-label={t("shelves.removeSynced")}
       title={t("shelves.removeSyncedHint")}
-      onclick={() => unlink(linked)}
+      onclick={() => onUnlink(linked)}
     >
       <X size={11} aria-hidden="true" />
     </button>

@@ -10,9 +10,11 @@ fn short_hash(parts: &[&str], len: usize) -> String {
         hasher.update(p.as_bytes());
         hasher.update([0u8]);
     }
-    let digest = hasher.finalize();
-    let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
-    hex[..len].to_string()
+    hex(&hasher.finalize())[..len].to_string()
+}
+
+fn hex(digest: &[u8]) -> String {
+    digest.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// Stable document id derived from its shelf, source and relative path —
@@ -57,13 +59,8 @@ pub fn require_safe_id(id: &str) -> anyhow::Result<()> {
     }
 }
 
-#[cfg(test)]
-fn content_hash(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    let digest = hasher.finalize();
-    let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
-    format!("sha256:{hex}")
+pub(crate) fn content_hash(bytes: &[u8]) -> String {
+    format!("sha256:{}", hex(&Sha256::digest(bytes)))
 }
 
 /// Content hash of a file, streamed, without loading it whole into memory.
@@ -79,9 +76,7 @@ pub fn content_hash_file(path: &std::path::Path) -> std::io::Result<String> {
         }
         hasher.update(&buf[..n]);
     }
-    let digest = hasher.finalize();
-    let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
-    Ok(format!("sha256:{hex}"))
+    Ok(format!("sha256:{}", hex(&hasher.finalize())))
 }
 
 const HASH_RETRY_WAIT: Duration = Duration::from_millis(400);

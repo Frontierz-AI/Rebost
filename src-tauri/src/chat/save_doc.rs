@@ -1,17 +1,6 @@
-//! Save a Chat answer as a document on the conversation's Shelf.
-//!
-//! The `save_document` tool only carries a file name and a format. The
-//! document itself is the model's next, normal (streamed) answer; when the
-//! turn finishes cleanly, that answer is written here. The "Save to Shelf"
-//! button under an answer uses the same path.
-//!
-//! ```text
-//! answer → strip [S1] markers (+ a short Sources list)
-//!        → .docx / .md / .txt bytes
-//!        → <Shelf folder>/<Name>.<ext>   (never a subfolder, never a linked folder,
-//!                                         never overwrite: Name-1, Name-2…)
-//!        → registry entry marked "written by Rebost" → normal ingest
-//! ```
+//! Keep completed answers in the Shelf's own folder or the conversation.
+//! The model can suggest a name and a format. Rebost chooses the directory,
+//! creates a new file, and only indexes files saved to library Shelves.
 
 use std::collections::HashSet;
 use std::io::Write as _;
@@ -21,16 +10,15 @@ use std::sync::OnceLock;
 use anyhow::{anyhow, Result};
 use serde::{Deserialize, Serialize};
 
+use super::conversations::Conversations;
 use crate::core::Ctx;
 use crate::ingest::{Job, ProcessJob};
 use crate::shelf::Shelf;
-use crate::types::{DocStatus, DocumentMeta, SourcePassage, SourceType};
+use crate::types::{SourcePassage, SourceType};
 
 /// Longest file stem, in UTF-8 bytes. Leaves room for `-NN.docx` under the
 /// 255-unit file-name limit on every platform.
 const STEM_MAX_BYTES: usize = 120;
-/// Error code the UI turns into "This Shelf is full".
-pub(crate) const ERROR_SHELF_FULL: &str = "shelf-full";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -39,6 +27,9 @@ pub enum DocFormat {
     Docx,
     Md,
     Txt,
+    Html,
+    Csv,
+    Tsv,
 }
 
 impl DocFormat {
@@ -47,7 +38,14 @@ impl DocFormat {
             Self::Docx => "docx",
             Self::Md => "md",
             Self::Txt => "txt",
+            Self::Html => "html",
+            Self::Csv => "csv",
+            Self::Tsv => "tsv",
         }
+    }
+
+    pub(crate) fn literal(self) -> bool {
+        matches!(self, Self::Html | Self::Csv | Self::Tsv)
     }
 
     pub(crate) fn parse(raw: &str) -> Option<Self> {
@@ -59,6 +57,9 @@ impl DocFormat {
         {
             "docx" | "word" | "doc" | "microsoft word" => Some(Self::Docx),
             "md" | "markdown" => Some(Self::Md),
+            "html" | "htm" | "text/html" => Some(Self::Html),
+            "csv" | "text/csv" => Some(Self::Csv),
+            "tsv" | "text/tab-separated-values" => Some(Self::Tsv),
             "txt" | "text" | "plain" | "plain text" | "plaintext" => Some(Self::Txt),
             _ => None,
         }
@@ -90,7 +91,6 @@ pub struct SavedDocument {
     /// Hash of the bytes written. Undo only removes a file that still matches.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hash: Option<String>,
-    /// `shelf-full`, or a short reason the save did not happen.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
 }
@@ -110,14 +110,27 @@ impl SavedDocument {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum SaveTarget {
+    Shelf(String),
+    Conversation(String),
+}
+
+impl SaveTarget {
+    pub(crate) fn new(thread_id: &str, shelf_id: Option<&str>) -> Self {
+        match shelf_id {
+            Some(id) => Self::Shelf(id.into()),
+            None => Self::Conversation(thread_id.into()),
+        }
+    }
+}
+
 /// A save the model asked for this turn. Written only if the turn ends well.
 #[derive(Debug, Clone)]
 pub(crate) struct SaveRequest {
-    pub shelf_id: String,
+    pub target: SaveTarget,
     pub stem: String,
     pub format: DocFormat,
-    /// Set when the save cannot happen (Shelf full); the turn still answers.
-    pub refused: Option<String>,
 }
 
 impl SaveRequest {
@@ -132,13 +145,13 @@ pub(crate) fn file_label(stem: &str, format: DocFormat) -> String {
 
 /// Words that suggest the user wants a file. `save_document` is offered
 /// only then, so a plain question never tempts a small model into it. The
-/// "Save to Shelf" button covers everything else.
+/// save button covers everything else.
 ///
 /// Short words must match whole (`doc` is not `doctor`, `word` is not
 /// `password`, `file` is not `profile`).
 #[rustfmt::skip]
 const SAVE_WORDS: &[&str] = &[
-    "doc", "docx", "file", "files", "filen", "word", "txt", "md", "cv", "memo", "brief", "notes",
+    "doc", "file", "files", "filen", "cv", "memo", "brief", "notes",
     "nota", "notas", "acta", "desa", "carta", "fil", "gem", "brev", "dopis", "document",
     "documents", "documento", "documentos",
 ];
@@ -148,7 +161,7 @@ const SAVE_WORDS: &[&str] = &[
 const SAVE_STEMS: &[&str] = &[
     // en
     "report", "letter", "draft", "write", "save", "summar", "essay", "proposal",
-    "markdown", "outline", "checklist", "agenda", "template", "handout", "briefing",
+    "outline", "checklist", "agenda", "template", "handout", "briefing",
     // es / ca / pt / it
     "archivo", "fichero", "informe", "borrador", "redacta", "escrib", "escriu", "guarda", "resum",
     "propuesta", "proposta", "esquema", "plantilla", "arxiu", "fitxer", "esborrany", "arquivo",
@@ -203,20 +216,9 @@ pub(crate) fn save_intent(text: &str) -> bool {
     save_intent_re().is_match(text)
 }
 
-/// Library Shelf that may receive a saved document (not an upload Shelf).
-pub(crate) fn writable_shelf(ctx: &Ctx, shelf_id: &str) -> Option<Shelf> {
-    crate::core::read_lock(&ctx.library)
-        .shelf(shelf_id)
-        .filter(|shelf| shelf.thread_id.is_none())
-        .cloned()
-}
-
-pub(crate) fn shelf_has_room(ctx: &Ctx, shelf_id: &str) -> bool {
-    crate::ingest::remaining_file_slots(ctx, shelf_id) > 0
-}
-
 const KNOWN_EXTENSIONS: &[&str] = &[
-    "docx", "doc", "md", "markdown", "txt", "text", "pdf", "rtf", "odt", "html", "htm",
+    "docx", "doc", "md", "markdown", "txt", "text", "pdf", "rtf", "odt", "html", "htm", "csv",
+    "tsv",
 ];
 
 fn format_mentions() -> &'static [(DocFormat, regex::Regex)] {
@@ -224,6 +226,9 @@ fn format_mentions() -> &'static [(DocFormat, regex::Regex)] {
     RE.get_or_init(|| {
         let re = |p: &str| regex::Regex::new(p).expect("format mention");
         vec![
+            (DocFormat::Html, re(r"(?i)\bhtml?\b|\bweb ?page\b|\bp[áàa]gina web\b")),
+            (DocFormat::Csv, re(r"(?i)\bcsv\b")),
+            (DocFormat::Tsv, re(r"(?i)\btsv\b")),
             (DocFormat::Md, re(r"(?i)markdown|\.md\b|\bmd\b|マークダウン")),
             (
                 DocFormat::Txt,
@@ -248,7 +253,7 @@ pub(crate) fn formats_mentioned(text: &str) -> Vec<DocFormat> {
 /// named, else Word.
 pub(crate) fn choose_format(asked: Option<DocFormat>, mentioned: &[DocFormat]) -> DocFormat {
     match asked {
-        Some(format) if format == DocFormat::Docx || mentioned.contains(&format) => format,
+        Some(format) if mentioned.contains(&format) => format,
         _ if mentioned.len() == 1 => mentioned[0],
         _ => DocFormat::Docx,
     }
@@ -316,31 +321,6 @@ fn is_windows_reserved(base: &str) -> bool {
             && base[3..]
                 .chars()
                 .all(|c| c.is_ascii_digit() || matches!(c, '¹' | '²' | '³')))
-}
-
-/// First free `Name.ext`, `Name-1.ext`, `Name-2.ext`… in `dir`, compared
-/// case-insensitively (macOS and Windows folders usually are).
-pub(crate) fn unique_file_name(dir: &Path, stem: &str, ext: &str) -> String {
-    let taken: HashSet<String> = std::fs::read_dir(crate::shelf::with_long_path(dir))
-        .map(|entries| {
-            entries
-                .flatten()
-                .map(|e| e.file_name().to_string_lossy().to_lowercase())
-                .collect()
-        })
-        .unwrap_or_default();
-    let mut n = 0usize;
-    loop {
-        let name = if n == 0 {
-            format!("{stem}.{ext}")
-        } else {
-            format!("{stem}-{n}.{ext}")
-        };
-        if !taken.contains(&name.to_lowercase()) {
-            return name;
-        }
-        n += 1;
-    }
 }
 
 fn marker_re() -> &'static regex::Regex {
@@ -424,9 +404,35 @@ fn title_for(text: &str, stem: &str) -> String {
         .unwrap_or_else(|| stem.to_string())
 }
 
-/// File stem for the "Save to Shelf" button: the first heading, else the
-/// start of the first line, else `fallback`.
-pub(crate) fn default_stem(answer: &str, fallback: &str) -> String {
+/// Prefer a file name in the introduction to a code block over its prose.
+pub(crate) fn answer_stem(answer: &str, fallback: &str, format: DocFormat) -> String {
+    if format.literal() {
+        static NAME: OnceLock<regex::Regex> = OnceLock::new();
+        let names = NAME.get_or_init(|| {
+            regex::Regex::new(r"(?i)\b([\w-]+)\.(html?|csv|tsv)\b").expect("file name")
+        });
+        let intro = answer.split("```").next().unwrap_or("");
+        if let Some(name) = names
+            .captures_iter(intro)
+            .find(|m| DocFormat::parse(&m[2]) == Some(format))
+        {
+            return sanitize_stem(&name[1]);
+        }
+        if format == DocFormat::Html {
+            static TITLE: OnceLock<regex::Regex> = OnceLock::new();
+            let title = TITLE.get_or_init(|| {
+                regex::Regex::new(r"(?i)<title\b[^>]*>([^<]+)</title>").expect("page title")
+            });
+            if let Some(heading) = title.captures(answer) {
+                return sanitize_stem(&heading[1]);
+            }
+        }
+        return sanitize_stem(fallback);
+    }
+    default_stem(answer, fallback)
+}
+
+fn default_stem(answer: &str, fallback: &str) -> String {
     let line = unwrap_fence(answer.trim())
         .lines()
         .map(|line| line.trim().trim_start_matches('#').trim())
@@ -458,7 +464,9 @@ pub(crate) fn default_stem(answer: &str, fallback: &str) -> String {
 pub(crate) fn render(text: &str, format: DocFormat, stem: &str) -> Result<Vec<u8>> {
     match format {
         DocFormat::Docx => crate::docx::markdown_to_docx(text, &title_for(text, stem)),
-        DocFormat::Md => Ok(text.as_bytes().to_vec()),
+        DocFormat::Md | DocFormat::Html | DocFormat::Csv | DocFormat::Tsv => {
+            Ok(text.as_bytes().to_vec())
+        }
         DocFormat::Txt => Ok(markdown_to_plain(text).into_bytes()),
     }
 }
@@ -562,156 +570,200 @@ pub(crate) fn markdown_to_plain(markdown: &str) -> String {
     out.trim().to_string() + "\n"
 }
 
-/// Write `answer` as `<stem>.<ext>` at the root of the Shelf's own folder and
-/// register it for reading. Returns the notice for the message and, on
-/// success, the ingest job to queue.
+/// Code and data must not go through Markdown conversion, citation removal,
+/// or a Sources appendix. A reply can include prose around the actual file.
+fn literal_body(answer: &str, format: DocFormat) -> Option<&str> {
+    use pulldown_cmark::{CodeBlockKind, Event, Parser, Tag};
+
+    let mut body = answer.trim_matches(['\r', '\n']);
+    for (event, range) in Parser::new(answer).into_offset_iter() {
+        let Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(lang))) = event else {
+            continue;
+        };
+        let tag = lang.split_whitespace().next().unwrap_or("");
+        if !tag.is_empty() && DocFormat::parse(tag) != Some(format) {
+            continue;
+        }
+        let block = answer[range].trim_end();
+        let (_, inner) = block.split_once('\n')?;
+        let (contents, end) = inner.rsplit_once('\n')?;
+        if !(end.trim().starts_with("```") || end.trim().starts_with("~~~")) {
+            return None;
+        }
+        body = contents.strip_suffix('\r').unwrap_or(contents);
+        break;
+    }
+    let first = body.lines().next()?.trim_start();
+    match format {
+        DocFormat::Html => {
+            static PAGE: OnceLock<regex::Regex> = OnceLock::new();
+            let page = PAGE.get_or_init(|| {
+                regex::Regex::new(r"(?is)(?:<!doctype\s+html[^>]*>\s*)?<html\b[^>]*>.*</html\s*>")
+                    .expect("HTML page")
+            });
+            if let Some(full) = page.find(body) {
+                return Some(full.as_str());
+            }
+            if !first.starts_with('<')
+                || !body.trim_end().ends_with('>')
+                || first.to_ascii_lowercase().starts_with("<!doctype")
+                || first.to_ascii_lowercase().starts_with("<html")
+            {
+                return None;
+            }
+        }
+        DocFormat::Csv if !first.contains([',', ';']) => return None,
+        DocFormat::Tsv if !first.contains('\t') => return None,
+        _ => {}
+    }
+    Some(body)
+}
+
 pub(crate) fn save_answer(
     ctx: &Ctx,
-    shelf_id: &str,
+    target: &SaveTarget,
     stem: &str,
     format: DocFormat,
     answer: &str,
     sources: &[SourcePassage],
 ) -> (SavedDocument, Option<ProcessJob>) {
     let stem = sanitize_stem(stem);
-    let label = file_label(&stem, format);
-    let Some(shelf) = writable_shelf(ctx, shelf_id) else {
-        return (
-            SavedDocument::failed(label, format, "errors.saveNeedsShelf"),
+    let fail = |reason| {
+        (
+            SavedDocument::failed(file_label(&stem, format), format, reason),
             None,
-        );
+        )
     };
-    if !shelf_has_room(ctx, shelf_id) {
-        return (SavedDocument::failed(label, format, ERROR_SHELF_FULL), None);
+    if answer.trim().is_empty() {
+        return fail("errors.saveEmpty");
     }
-    let text = document_text(answer, sources);
+    let text = if format.literal() {
+        let Some(body) = literal_body(answer, format) else {
+            return fail("errors.saveIncomplete");
+        };
+        body.to_owned()
+    } else {
+        document_text(answer, sources)
+    };
     if text.trim().is_empty() {
-        return (
-            SavedDocument::failed(label, format, "errors.saveEmpty"),
-            None,
-        );
+        return fail("errors.saveEmpty");
     }
-    match write_into_shelf(ctx, &shelf, &stem, format, &text) {
+    let result = render(&text, format, &stem).and_then(|bytes| match target {
+        SaveTarget::Shelf(id) => write_to_shelf(ctx, id, &stem, format, &bytes),
+        SaveTarget::Conversation(id) => {
+            crate::ids::require_safe_id(id)?;
+            Conversations::with_thread(&ctx.paths, id, |_| {
+                let root = ctx.paths.conversation_files_dir(id);
+                anyhow::ensure!(
+                    !root.parent().is_some_and(Path::is_symlink),
+                    "errors.notAvailable"
+                );
+                std::fs::create_dir_all(&root)?;
+                let (saved, _) = write_file(&root, &stem, format, &bytes)?;
+                Ok((saved, None))
+            })
+            .ok_or_else(|| anyhow!("errors.notAvailable"))?
+        }
+    });
+    match result {
         Ok(done) => done,
         Err(error) => {
-            log::warn!("saving a document to {shelf_id}: {error:#}");
-            (
-                SavedDocument::failed(label, format, "errors.saveFailed"),
-                None,
-            )
+            log::warn!("saving a Chat file: {error:#}");
+            fail("errors.saveFailed")
         }
     }
 }
 
-fn write_into_shelf(
+fn write_to_shelf(
     ctx: &Ctx,
-    shelf: &Shelf,
+    id: &str,
     stem: &str,
     format: DocFormat,
-    text: &str,
+    bytes: &[u8],
 ) -> Result<(SavedDocument, Option<ProcessJob>)> {
-    let bytes = render(text, format, stem)?;
-    let root = shelf.managed_path.clone();
-    let (path, file_name) = create_unique(&root, stem, format.ext())?;
-    let rel_path = file_name.clone();
-    let doc_id = crate::ids::document_id(&shelf.id, Shelf::IMPORTED_SOURCE, &rel_path);
-    let meta = DocumentMeta {
-        id: doc_id.clone(),
-        written_by_rebost: true,
-        shelf_id: shelf.id.clone(),
-        source_id: Shelf::IMPORTED_SOURCE.into(),
-        source_type: SourceType::Imported,
-        path: path.to_string_lossy().to_string(),
-        rel_path: rel_path.clone(),
-        file_name: file_name.clone(),
-        format: format.ext().into(),
-        size_bytes: 0,
-        mtime_ms: 0,
-        hash: String::new(),
-        status: DocStatus::Reading,
-        error: None,
-        passage_count: 0,
-        pages: None,
-        pii_total: 0,
-        pii_categories: Default::default(),
-        ocr: false,
-        extraction: 0,
-        updated_at: crate::timestamps::now_string(),
-        source_label: "Imported".into(),
-        former_ids: Vec::new(),
-    };
-    // Registered before the bytes land, so the folder watcher's own job
-    // finds the "written by Rebost" mark already there.
-    {
-        let mut library = crate::core::write_lock(&ctx.library);
-        library.upsert_document(meta.clone());
-        if let Err(error) = library.save_documents(&ctx.paths, &shelf.id) {
-            log::error!("saving document registry for {}: {error:#}", shelf.id);
-        }
-    }
-    let written = std::fs::OpenOptions::new()
-        .write(true)
-        .open(crate::shelf::with_long_path(&path))
-        .and_then(|mut file| {
-            file.write_all(&bytes)?;
-            file.sync_all()
-        });
-    if let Err(error) = written {
-        let _ = std::fs::remove_file(crate::shelf::with_long_path(&path));
-        let mut library = crate::core::write_lock(&ctx.library);
-        library.remove_document(&shelf.id, &doc_id);
-        let _ = library.save_documents(&ctx.paths, &shelf.id);
-        return Err(error.into());
-    }
-    crate::ingest::emit_file_event(ctx, &meta);
-    let hash = crate::ids::content_hash_file(&path).ok();
-    let saved = SavedDocument {
-        status: SaveStatus::Saved,
-        file_name: file_name.clone(),
-        format,
-        shelf_id: Some(shelf.id.clone()),
-        document_id: Some(doc_id),
-        path: Some(path.to_string_lossy().to_string()),
-        hash,
-        error: None,
-    };
+    // The watcher sees the provenance flag as soon as the new file is visible.
+    let mut library = crate::core::write_lock(&ctx.library);
+    let shelf = library
+        .writable_shelf(id)
+        .ok_or_else(|| anyhow!("errors.notAvailable"))?;
+    let (mut saved, path) = write_file(&shelf.managed_path, stem, format, bytes)?;
+    let file_name = &saved.file_name;
+    let doc_id = crate::ids::document_id(id, Shelf::IMPORTED_SOURCE, file_name);
     let job = ProcessJob {
-        shelf_id: shelf.id.clone(),
+        shelf_id: id.to_owned(),
         source_id: Shelf::IMPORTED_SOURCE.into(),
         source_type: SourceType::Imported,
         source_label: "Imported".into(),
         abs_path: path,
-        rel_path,
+        rel_path: file_name.clone(),
         force: false,
         epoch: 0,
     };
+    let mut meta = job.metadata(doc_id.clone());
+    meta.written_by_rebost = true;
+    library.upsert_document(meta.clone());
+    if let Err(error) = library.save_documents(&ctx.paths, id) {
+        library.remove_document(id, &doc_id);
+        let _ = std::fs::remove_file(crate::shelf::with_long_path(&job.abs_path));
+        return Err(error);
+    }
+    drop(library);
+    saved.shelf_id = Some(id.to_owned());
+    saved.document_id = Some(doc_id);
+    crate::ingest::emit_file_event(ctx, &meta);
     Ok((saved, Some(job)))
 }
 
-/// Reserve a new file directly in `root`. `create_new` makes the
-/// no-overwrite rule hold even if another program races us.
-fn create_unique(root: &Path, stem: &str, ext: &str) -> Result<(PathBuf, String)> {
-    std::fs::create_dir_all(crate::shelf::with_long_path(root))?;
-    for _ in 0..64 {
-        let name = unique_file_name(root, stem, ext);
-        let path = root.join(&name);
-        if path.parent() != Some(root) {
-            return Err(anyhow!("file name left the Shelf folder"));
+/// Compare names case-insensitively on every OS. Write through the handle
+/// returned by create_new, even if another program races us for a name.
+fn write_file(
+    root: &Path,
+    stem: &str,
+    format: DocFormat,
+    bytes: &[u8],
+) -> Result<(SavedDocument, PathBuf)> {
+    anyhow::ensure!(!root.is_symlink(), "errors.notAvailable");
+    let taken: HashSet<_> = std::fs::read_dir(crate::shelf::with_long_path(root))?
+        .map(|entry| entry.map(|e| e.file_name().to_string_lossy().to_lowercase()))
+        .collect::<std::io::Result<_>>()?;
+    let ext = format.ext();
+    let mut n = 0usize;
+    loop {
+        let file_name = if n == 0 {
+            file_label(stem, format)
+        } else {
+            format!("{stem}-{n}.{ext}")
+        };
+        n += 1;
+        if taken.contains(&file_name.to_lowercase()) {
+            continue;
         }
-        if crate::shelf::dest_too_long(&path) {
-            return Err(anyhow!("file name too long"));
+        let path = root.join(&file_name);
+        if path.parent() != Some(root) || crate::shelf::dest_too_long(&path) {
+            return Err(anyhow!("errors.badFileName"));
         }
-        match std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(crate::shelf::with_long_path(&path))
-        {
-            Ok(_) => return Ok((path, name)),
+        let mut file = match std::fs::File::create_new(crate::shelf::with_long_path(&path)) {
+            Ok(file) => file,
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(error) => return Err(error.into()),
+        };
+        if let Err(error) = file.write_all(bytes).and_then(|_| file.sync_all()) {
+            drop(file);
+            let _ = std::fs::remove_file(crate::shelf::with_long_path(&path));
+            return Err(error.into());
         }
+        let saved = SavedDocument {
+            status: SaveStatus::Saved,
+            file_name,
+            format,
+            shelf_id: None,
+            document_id: None,
+            path: Some(path.to_string_lossy().into_owned()),
+            hash: Some(crate::ids::content_hash(bytes)),
+            error: None,
+        };
+        return Ok((saved, path));
     }
-    Err(anyhow!("no free file name"))
 }
 
 pub(crate) fn queue(ingestor: Option<&crate::ingest::Ingestor>, job: Option<ProcessJob>) {
@@ -722,43 +774,80 @@ pub(crate) fn queue(ingestor: Option<&crate::ingest::Ingestor>, job: Option<Proc
     tokio::spawn(async move { ingestor.enqueue(Job::Process(job)).await });
 }
 
-/// Remove a saved file and its document. Refuses a file that is no longer
-/// the one Rebost wrote (edited since, or outside the Shelf's own folder).
-pub(crate) fn undo(ctx: &std::sync::Arc<Ctx>, saved: &SavedDocument) -> Result<()> {
-    if saved.status != SaveStatus::Saved {
-        return Ok(());
-    }
-    let (Some(shelf_id), Some(doc_id), Some(path)) = (
-        saved.shelf_id.as_deref(),
-        saved.document_id.as_deref(),
-        saved.path.as_deref(),
-    ) else {
-        return Err(anyhow!("errors.saveUndoFailed"));
+/// Only the exact file associated with this message can be opened, copied
+/// or removed. The webview never supplies a source or destination path.
+pub(crate) fn saved_path(ctx: &Ctx, thread_id: &str, saved: &SavedDocument) -> Result<PathBuf> {
+    crate::ids::require_safe_id(thread_id)?;
+    let root = match (&saved.shelf_id, &saved.document_id) {
+        (Some(id), Some(doc))
+            if *doc == crate::ids::document_id(id, Shelf::IMPORTED_SOURCE, &saved.file_name) =>
+        {
+            crate::core::read_lock(&ctx.library)
+                .writable_shelf(id)
+                .ok_or_else(|| anyhow!("errors.notAvailable"))?
+                .managed_path
+                .clone()
+        }
+        (None, None) => ctx.paths.conversation_files_dir(thread_id),
+        _ => return Err(anyhow!("errors.notAvailable")),
     };
-    let path = PathBuf::from(path);
-    let root = crate::core::read_lock(&ctx.library)
-        .shelf(shelf_id)
-        .map(|s| s.managed_path.clone());
-    let inside = root.is_some_and(|root| {
-        path.parent().is_some_and(|parent| {
-            parent == root
-                || matches!(
-                    (parent.canonicalize(), root.canonicalize()),
-                    (Ok(a), Ok(b)) if a == b
-                )
-        })
-    });
-    if !inside {
-        return Err(anyhow!("errors.saveUndoFailed"));
+    let path = root.join(&saved.file_name);
+    if saved.status != SaveStatus::Saved
+        || path.parent() != Some(root.as_path())
+        || path.file_name().and_then(|n| n.to_str()) != Some(saved.file_name.as_str())
+        || path.extension().and_then(|n| n.to_str()) != Some(saved.format.ext())
+        || saved.path.as_deref().map(Path::new) != Some(path.as_path())
+        || root.is_symlink()
+        || root.parent().is_some_and(Path::is_symlink)
+        || path.is_symlink()
+    {
+        return Err(anyhow!("errors.notAvailable"));
     }
+    Ok(path)
+}
+
+pub(crate) fn export_copy(
+    source: &Path,
+    mut destination: PathBuf,
+    format: DocFormat,
+) -> Result<()> {
+    if destination.extension().is_none() {
+        destination.set_extension(format.ext());
+        if destination.exists() {
+            return Err(anyhow!("errors.badFileName"));
+        }
+    }
+    if !destination
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case(format.ext()))
+        || destination.is_symlink()
+        || destination
+            .canonicalize()
+            .is_ok_and(|d| Some(d) == source.canonicalize().ok())
+    {
+        return Err(anyhow!("errors.badFileName"));
+    }
+    let bytes = std::fs::read(crate::shelf::with_long_path(source))?;
+    crate::paths::atomic_write(&destination, bytes)?;
+    Ok(())
+}
+
+pub(crate) fn undo(
+    ctx: &std::sync::Arc<Ctx>,
+    thread_id: &str,
+    saved: &SavedDocument,
+) -> Result<()> {
+    let path = saved_path(ctx, thread_id, saved)?;
     if path.exists() {
-        let current = crate::ids::content_hash_file(&path).ok();
-        if saved.hash.is_some() && current != saved.hash {
+        let current = crate::ids::content_hash_file(&path)?;
+        if saved.hash.as_deref() != Some(&current) {
             return Err(anyhow!("errors.saveUndoChanged"));
         }
         std::fs::remove_file(crate::shelf::with_long_path(&path))?;
     }
-    crate::ingest::remove_document(ctx, shelf_id, doc_id);
+    if let (Some(shelf_id), Some(doc_id)) = (&saved.shelf_id, &saved.document_id) {
+        crate::ingest::remove_document(ctx, shelf_id, doc_id);
+    }
     Ok(())
 }
 
@@ -768,6 +857,7 @@ mod tests {
     use crate::core::NoopEvents;
     use crate::ingest::extract::ExtractorSettings;
     use crate::paths::Paths;
+    use crate::types::{DocStatus, DocumentMeta};
     use std::sync::Arc;
 
     fn setup() -> (tempfile::TempDir, Arc<Ctx>, Shelf) {
@@ -825,21 +915,16 @@ mod tests {
     #[test]
     fn names_collide_case_insensitively_and_count_up() {
         let dir = tempfile::tempdir().unwrap();
-        assert_eq!(
-            unique_file_name(dir.path(), "Report", "docx"),
-            "Report.docx"
-        );
-        std::fs::write(dir.path().join("report.DOCX"), "x").unwrap();
-        assert_eq!(
-            unique_file_name(dir.path(), "Report", "docx"),
-            "Report-1.docx"
-        );
-        std::fs::write(dir.path().join("Report-1.docx"), "x").unwrap();
-        assert_eq!(
-            unique_file_name(dir.path(), "Report", "docx"),
-            "Report-2.docx"
-        );
-        assert_eq!(unique_file_name(dir.path(), "Report", "md"), "Report.md");
+        let write = |name, format| {
+            write_file(dir.path(), name, format, b"x")
+                .unwrap()
+                .0
+                .file_name
+        };
+        assert_eq!(write("report", DocFormat::Docx), "report.docx");
+        assert_eq!(write("Report", DocFormat::Docx), "Report-1.docx");
+        assert_eq!(write("Report", DocFormat::Docx), "Report-2.docx");
+        assert_eq!(write("Report", DocFormat::Md), "Report.md");
     }
 
     #[test]
@@ -972,7 +1057,7 @@ mod tests {
         std::fs::write(&existing, "keep me").unwrap();
         let (saved, job) = save_answer(
             &ctx,
-            &shelf.id,
+            &SaveTarget::Shelf(shelf.id.clone()),
             "../Plan.docx",
             DocFormat::Md,
             "# Plan\n\nStep one [S1].",
@@ -1000,7 +1085,7 @@ mod tests {
         let (_dir, ctx, shelf) = setup();
         let (saved, job) = save_answer(
             &ctx,
-            &shelf.id,
+            &SaveTarget::Shelf(shelf.id.clone()),
             "Kitchen rota",
             DocFormat::Docx,
             "# Kitchen rota\n\n- Monday: Ana\n- Tuesday: Joan\n",
@@ -1018,7 +1103,7 @@ mod tests {
         let text = std::fs::read_to_string(ctx.paths.extracted_path(&shelf.id, &meta.id)).unwrap();
         assert!(text.contains("Tuesday: Joan"), "{text}");
 
-        undo(&ctx, &saved).unwrap();
+        undo(&ctx, "t_test", &saved).unwrap();
         assert!(!PathBuf::from(saved.path.unwrap()).exists());
         assert!(crate::core::read_lock(&ctx.library)
             .document(&shelf.id, &meta.id)
@@ -1028,10 +1113,17 @@ mod tests {
     #[test]
     fn undo_refuses_an_edited_file_and_paths_outside_the_shelf() {
         let (dir, ctx, shelf) = setup();
-        let (saved, _) = save_answer(&ctx, &shelf.id, "Memo", DocFormat::Txt, "Hello.", &[]);
+        let (saved, _) = save_answer(
+            &ctx,
+            &SaveTarget::Shelf(shelf.id.clone()),
+            "Memo",
+            DocFormat::Txt,
+            "Hello.",
+            &[],
+        );
         let path = PathBuf::from(saved.path.clone().unwrap());
         std::fs::write(&path, "Edited by hand").unwrap();
-        assert!(undo(&ctx, &saved).is_err());
+        assert!(undo(&ctx, "t_test", &saved).is_err());
         assert!(path.exists());
 
         let outside = dir.path().join("elsewhere.txt");
@@ -1039,52 +1131,220 @@ mod tests {
         let mut forged = saved.clone();
         forged.path = Some(outside.to_string_lossy().to_string());
         forged.hash = None;
-        assert!(undo(&ctx, &forged).is_err());
+        assert!(undo(&ctx, "t_test", &forged).is_err());
         assert!(outside.exists());
     }
 
     #[test]
-    fn a_full_shelf_or_an_upload_shelf_is_refused() {
+    fn user_requested_html_overrides_a_model_default() {
+        let prompt = "Crea un archivo .html con un juego simple";
+        assert!(save_intent(prompt));
+        assert_eq!(
+            choose_format(Some(DocFormat::Docx), &formats_mentioned(prompt)),
+            DocFormat::Html
+        );
+        assert_eq!(
+            choose_format(None, &formats_mentioned("Create report.CSV")),
+            DocFormat::Csv
+        );
+        assert_eq!(
+            choose_format(None, &formats_mentioned("Save it as TSV")),
+            DocFormat::Tsv
+        );
+        assert_eq!(DocFormat::parse(".HTM"), Some(DocFormat::Html));
+        assert_eq!(DocFormat::parse(".exe"), None);
+        assert_eq!(sanitize_stem("Datos.CSV"), "Datos");
+        assert_eq!(sanitize_stem("juego.html.docx"), "juego");
+    }
+
+    const GAME: &str = r#"<!doctype html>
+<html lang="es"><head><title>Mi juego</title></head>
+<body><button>Jugar</button><script>const cards = deck[S1];</script></body></html>"#;
+
+    #[test]
+    fn extract_files_from_explained_answers_without_altering_code_or_cells() {
+        let reply =
+            format!("Guárdalo como `juego.html`.\n\n```html\n{GAME}\n```\n\nAbre el archivo.");
+        assert_eq!(answer_stem(&reply, "Chat", DocFormat::Html), "juego");
+        assert_eq!(answer_stem(GAME, "Chat", DocFormat::Html), "Mi juego");
+        assert_eq!(literal_body(&reply, DocFormat::Html), Some(GAME));
+        assert_eq!(literal_body(GAME, DocFormat::Html), Some(GAME));
+        assert_eq!(
+            literal_body(
+                "Aquí está.\n```CSV\r\na,b\r\n1,[S1]\r\n```\r\n",
+                DocFormat::Csv
+            ),
+            Some("a,b\r\n1,[S1]")
+        );
+        assert_eq!(
+            literal_body("a\tb\n1\t2", DocFormat::Tsv),
+            Some("a\tb\n1\t2")
+        );
+        assert_eq!(
+            literal_body("```html\n<html>unfinished\n```", DocFormat::Html),
+            None
+        );
+        assert_eq!(literal_body("Nothing here", DocFormat::Html), None);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn scanning_and_chat_writes_have_independent_budgets_even_after_restart() {
         let (_dir, ctx, shelf) = setup();
+        let target = SaveTarget::Shelf(shelf.id.clone());
+        let cap = crate::shelf::DEFAULT_FILE_LIMIT;
+        let mut job = ProcessJob {
+            shelf_id: shelf.id.clone(),
+            source_id: Shelf::IMPORTED_SOURCE.into(),
+            source_type: SourceType::Imported,
+            source_label: "Imported".into(),
+            abs_path: shelf.managed_path.join("scan.md"),
+            rel_path: "scan.md".into(),
+            force: false,
+            epoch: 0,
+        };
         {
             let mut library = crate::core::write_lock(&ctx.library);
-            for i in 0..crate::shelf::DEFAULT_FILE_LIMIT {
-                library.upsert_document(DocumentMeta {
-                    id: format!("d_fill{i}"),
-                    written_by_rebost: false,
-                    shelf_id: shelf.id.clone(),
-                    source_id: Shelf::IMPORTED_SOURCE.into(),
-                    source_type: SourceType::Imported,
-                    path: String::new(),
-                    rel_path: format!("fill{i}.md"),
-                    file_name: format!("fill{i}.md"),
-                    format: "md".into(),
-                    size_bytes: 1,
-                    mtime_ms: 0,
-                    hash: String::new(),
-                    status: DocStatus::Ready,
-                    error: None,
-                    passage_count: 1,
-                    pages: None,
-                    pii_total: 0,
-                    pii_categories: Default::default(),
-                    ocr: false,
-                    extraction: 0,
-                    updated_at: "2026-01-01T00:00:00Z".into(),
-                    source_label: "Imported".into(),
-                    former_ids: Vec::new(),
-                });
+            for i in 0..76 {
+                library.upsert_document(job.metadata(format!("d_{i}")));
             }
         }
-        let (full, job) = save_answer(&ctx, &shelf.id, "one more", DocFormat::Txt, "x", &[]);
-        assert_eq!(full.status, SaveStatus::Failed);
-        assert_eq!(full.error.as_deref(), Some(ERROR_SHELF_FULL));
-        assert!(job.is_none());
+        for i in 76..cap {
+            assert!(ctx.ingest_queue.try_queue(
+                &shelf.id,
+                &job.source_id,
+                PathBuf::from(format!("queued{i}.md")),
+                true,
+                0
+            ));
+        }
+        assert_eq!(crate::ingest::remaining_file_slots(&ctx, &shelf.id), 0);
+        let (page, read) = save_answer(&ctx, &target, "juego.html", DocFormat::Html, GAME, &[]);
+        let path = saved_path(&ctx, "t_test", &page).unwrap();
+        assert_eq!(std::fs::read_to_string(path).unwrap(), GAME);
+        crate::ingest::process_file(&ctx, &read.unwrap())
+            .await
+            .unwrap();
+        {
+            let mut library = crate::core::write_lock(&ctx.library);
+            for i in 76..cap {
+                job.rel_path = format!("queued{i}.md");
+                library.upsert_document(job.metadata(format!("d_{i}")));
+            }
+        }
+        let (next, work) = save_answer(&ctx, &target, "juego", DocFormat::Html, GAME, &[]);
+        assert_eq!(next.file_name, "juego-1.html");
+        crate::ingest::process_file(&ctx, &work.unwrap())
+            .await
+            .unwrap();
+        let mut reopened = crate::shelf::Library::load(&ctx.paths).unwrap();
+        assert_eq!(reopened.scanned_count(&shelf.id), cap);
+        assert_eq!(reopened.document_count(&shelf.id), cap + 2);
+        for saved in [page, next] {
+            let doc = reopened
+                .document(&shelf.id, saved.document_id.as_deref().unwrap())
+                .unwrap();
+            assert!(doc.written_by_rebost);
+            assert_eq!(doc.status, DocStatus::Ready, "{doc:?}");
+            assert!(reopened.accepts_document(&shelf.id, &doc.id));
+        }
+        assert!(!reopened.accepts_document(&shelf.id, "new"));
+        reopened.remove_document(&shelf.id, "d_1");
+        assert!(reopened.accepts_document(&shelf.id, "new"));
+    }
 
+    #[test]
+    fn a_conversation_file_survives_reload_and_export_but_not_thread_deletion() {
+        let (dir, ctx, _) = setup();
+        let thread = Conversations::create(&ctx.paths, None).unwrap();
+        let target = SaveTarget::new(&thread.id, None);
+        let (saved, work) = save_answer(&ctx, &target, "Game", DocFormat::Html, GAME, &[]);
+        assert!(work.is_none());
+        assert_eq!(saved.status, SaveStatus::Saved);
+        assert!(saved.shelf_id.is_none());
+        let mut message: super::super::conversations::StoredMessage =
+            serde_json::from_value(serde_json::json!({
+                "id": "m_page", "role": "assistant", "text": GAME, "ts": "2026-01-01T00:00:00Z"
+            }))
+            .unwrap();
+        message.saved = Some(saved);
+        Conversations::append(&ctx.paths, &thread.id, &message).unwrap();
+        let saved = Conversations::message(&ctx.paths, &thread.id, "m_page")
+            .unwrap()
+            .saved
+            .unwrap();
+        let original = saved_path(&ctx, &thread.id, &saved).unwrap();
+        assert_eq!(
+            original.parent().unwrap(),
+            ctx.paths.conversation_files_dir(&thread.id)
+        );
+        assert!(saved_path(&ctx, "t_other", &saved).is_err());
+        assert!(saved_path(&ctx, "../other", &saved).is_err());
+        let copy = dir.path().join("Copy.html");
+        export_copy(&original, copy.with_extension(""), saved.format).unwrap();
+        assert!(export_copy(&original, copy.with_extension("exe"), saved.format).is_err());
+        assert!(export_copy(&original, original.clone(), saved.format).is_err());
+        assert_eq!(std::fs::read_to_string(&original).unwrap(), GAME);
+        super::super::delete_thread(&ctx, &thread.id).unwrap();
+        assert!(!original.exists());
+        assert_eq!(std::fs::read_to_string(copy).unwrap(), GAME);
+        let (late, _) = save_answer(&ctx, &target, "late", DocFormat::Html, GAME, &[]);
+        assert_eq!(late.status, SaveStatus::Failed);
+        assert!(!original.parent().unwrap().exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn conversation_files_cannot_follow_a_redirected_folder() {
+        let (dir, ctx, _) = setup();
+        let thread = Conversations::create(&ctx.paths, None).unwrap();
+        let external = dir.path().join("elsewhere");
+        std::fs::create_dir_all(external.join("files")).unwrap();
+        let keep = external.join("files/keep.txt");
+        std::fs::write(&keep, "Keep").unwrap();
+        let thread_dir = ctx.paths.conversations_dir().join(&thread.id);
+        std::os::unix::fs::symlink(&external, &thread_dir).unwrap();
+        let target = SaveTarget::new(&thread.id, None);
+        let (file, _) = save_answer(&ctx, &target, "Note", DocFormat::Txt, "Draft", &[]);
+        assert_eq!(file.status, SaveStatus::Failed);
+        assert!(!external.join("files/Note.txt").exists());
+        assert!(super::super::delete_thread(&ctx, &thread.id).is_err());
+        assert_eq!(std::fs::read_to_string(keep).unwrap(), "Keep");
+    }
+
+    #[test]
+    fn conversation_undo_never_removes_an_export_or_an_edited_file() {
+        let (dir, ctx, _) = setup();
+        let thread = Conversations::create(&ctx.paths, None).unwrap();
+        let target = SaveTarget::new(&thread.id, None);
+        let (first, _) = save_answer(&ctx, &target, "Notes", DocFormat::Txt, "Draft", &[]);
+        let (second, _) = save_answer(&ctx, &target, "Notes", DocFormat::Txt, "Final", &[]);
+        let path = saved_path(&ctx, &thread.id, &first).unwrap();
+        let edited = saved_path(&ctx, &thread.id, &second).unwrap();
+        assert_ne!(path, edited);
+        let export = dir.path().join("Notes.txt");
+        export_copy(&path, export.clone(), first.format).unwrap();
+        std::fs::write(&edited, "Personal changes").unwrap();
+        assert!(undo(&ctx, &thread.id, &second).is_err());
+        undo(&ctx, &thread.id, &first).unwrap();
+        assert!(!path.exists());
+        assert_eq!(std::fs::read_to_string(edited).unwrap(), "Personal changes");
+        assert_eq!(std::fs::read_to_string(export).unwrap().trim(), "Draft");
+    }
+
+    #[test]
+    fn a_hidden_upload_shelf_is_not_a_save_target() {
+        let (_dir, ctx, _) = setup();
         let upload = crate::core::write_lock(&ctx.library)
             .ensure_conversation_shelf(&ctx.paths, &crate::ids::thread_id())
             .unwrap();
-        let (refused, _) = save_answer(&ctx, &upload.id, "x", DocFormat::Txt, "x", &[]);
+        let (refused, _) = save_answer(
+            &ctx,
+            &SaveTarget::Shelf(upload.id.clone()),
+            "x",
+            DocFormat::Txt,
+            "x",
+            &[],
+        );
         assert_eq!(refused.status, SaveStatus::Failed);
         assert!(std::fs::read_dir(&upload.managed_path)
             .unwrap()

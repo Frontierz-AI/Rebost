@@ -100,10 +100,8 @@ the site or page title in the answer, never [S1].\n",
     }
     if save_tool {
         prompt.push_str(
-            "\nWhen the user asks you to create, write, or draft a document, report, letter, \
-summary, or notes to keep, first call the tool that saves documents, with only a short file \
-name. Then write the whole document as your answer in Markdown. Never put the document text \
-in the tool call. For anything else, just answer.\n",
+            "\nWhen the user asks you to create a file or draft a document to keep, \
+first call the tool that saves documents. For other requests, answer directly.\n",
         );
     }
     prompt

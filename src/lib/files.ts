@@ -14,14 +14,6 @@ export function linkedFolderName(linked: { label?: string; path?: string }): str
   return "this folder";
 }
 
-export function linkedFolderSourceId(linked: {
-  sourceId?: string;
-  source_id?: string;
-}): string | undefined {
-  const id = linked.sourceId || linked.source_id;
-  return id || undefined;
-}
-
 /** Name a new Shelf from a dropped folder; a lone file becomes "Files". */
 export function suggestedShelfName(paths: string[]): string {
   if (paths.length === 1) {

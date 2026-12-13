@@ -26,7 +26,8 @@
   } from "$lib/chat-reducer";
   import Markdown from "$lib/components/Markdown.svelte";
   import CopyActions from "$lib/components/CopyActions.svelte";
-  import SaveToShelf from "$lib/components/SaveToShelf.svelte";
+  import ChatFile from "$lib/components/ChatFile.svelte";
+  import { answerText } from "$lib/saved-doc";
   import MovedFiles from "$lib/components/MovedFiles.svelte";
   import ApprovalCard, { approvalTitle } from "$lib/components/ApprovalCard.svelte";
   import SourcePanel from "$lib/components/SourcePanel.svelte";
@@ -559,6 +560,7 @@
                 </div>
               </div>
             {:else}
+              {@const contents = answerText(message)}
               <div data-chat-message={message.id} class="group flex items-start gap-2.5">
                 {#if activeThread}
                   <ConversationFace avatarId={activeThread.avatarId} />
@@ -578,11 +580,21 @@
                       thinking={message.thinking}
                       activity={message.activity}
                     />
-                    <Markdown
-                      text={message.text}
-                      sources={message.sources}
-                      onCite={(s) => (openSource = s)}
-                    />
+                    {#if message.saved?.status === "saved" && message.saved.format === "html"}
+                      <details class="text-[12px] text-ink-soft">
+                        <summary class="w-fit cursor-pointer select-none">
+                          {t("chat.viewCode")}
+                        </summary>
+                        <pre
+                          class="mt-2 max-h-80 overflow-auto rounded-lg bg-paper-soft p-3 text-ink">{contents}</pre>
+                      </details>
+                    {:else}
+                      <Markdown
+                        text={message.text}
+                        sources={message.sources}
+                        onCite={(s) => (openSource = s)}
+                      />
+                    {/if}
                     {#if message.sources.length > 0}
                       <div class="mt-2.5 flex flex-wrap gap-1.5 border-t border-paper-line pt-2.5">
                         {#each groupSourceChips(message.sources) as chip (chip.key)}
@@ -639,9 +651,9 @@
                     {/if}
                   </div>
                   <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                    <CopyActions text={message.text} subtle />
+                    <CopyActions text={contents} subtle />
                     {#if chatState.activeThreadId}
-                      <SaveToShelf
+                      <ChatFile
                         threadId={chatState.activeThreadId}
                         {message}
                         shelfId={chatState.selectedShelfId}

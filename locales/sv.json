@@ -199,7 +199,7 @@
   },
   "chat": {
     "dropHint": "Släpp filer för att använda dem i det här samtalet",
-    "deleteConversation": "Ta bort det här samtalet? Det går inte att ångra.",
+    "deleteConversation": "Ta bort det här samtalet? Det går inte att ångra. Filer som bara finns i det här samtalet tas också bort.",
     "delete": "Ta bort",
     "readEarlier": "Läs tidigare meddelanden",
     "readMore": "Läs mer",
@@ -276,13 +276,20 @@
     "saveFormatDocx": "Word (.docx)",
     "saveFormatMd": "Markdown (.md)",
     "saveFormatTxt": "Text (.txt)",
+    "saveFormatHtml": "HTML (.html)",
+    "saveFormatCsv": "CSV (.csv)",
+    "saveFormatTsv": "TSV (.tsv)",
     "saving": "Sparar…",
     "savedTo": "Sparat som %{file}",
+    "saveAs": "Spara som…",
+    "copySaved": "Kopian har sparats",
+    "doubleClickOpen": "Dubbelklicka för att öppna",
+    "onShelf": "Sparad på hyllan",
+    "inConversation": "Sparad i det här samtalet",
+    "viewCode": "Visa kod",
     "saveOpen": "Öppna",
     "saveUndo": "Ångra",
-    "saveUndone": "%{file} togs bort från hyllan",
-    "saveShelfFull": "%{file} sparades inte: hyllan är full. Höj filgränsen under Hyllor.",
-    "saveFailedNamed": "%{file} sparades inte: %{reason}",
+    "saveUndone": "%{file} har tagits bort",
     "writtenByRebost": "skriven av Rebost",
     "writtenByRebostTitle": "Rebost skrev den här filen utifrån ett tidigare svar. Den är inget oberoende underlag.",
     "saveSourcesHeading": "Källor",
@@ -380,6 +387,7 @@
     "syncFolderHint": "Koppla en mapp på den här datorn. Nya filer i den dyker upp här.",
     "emptyRegion": "Tom hylla",
     "dropToFill": "Släpp filer för att lägga till dem på den här hyllan",
+    "syncedEmpty": "Nya filer i synkroniserade mappar visas här.",
     "dropTypes": "PDF, Office-dokument, kalkylblad, presentationer, e-post och webbsidor. Rebost läser dem på den här datorn.",
     "filterBySource": "Filtrera efter källa",
     "filterByType": "Filtrera efter typ",
@@ -403,15 +411,12 @@
     "thinkLight": "Lätt",
     "thinkDeep": "Grundlig",
     "thinkHint": "Nivåerna Lätt och Grundlig tar längre tid.",
-    "fileLimit": "Filer som den här hyllan läser",
+    "fileLimit": "Gräns för skanning",
     "fileLimitChoice": "Upp till %{count} filer",
-    "fileLimitHint": "Fler filer tar längre tid att läsa och tar mer diskutrymme.",
-    "fileLimitOver": "Den här hyllan har %{count} filer. Alla finns kvar, men inga nya filer läggs till.",
-    "capFull": "Den här hyllan har redan %{limit} filer.",
-    "capAddedOne": "1 fil har lagts till. Den här hyllan läser upp till %{limit} filer; resten lästes inte.",
-    "capAddedMany": "%{count} filer har lagts till. Den här hyllan läser upp till %{limit} filer; resten lästes inte.",
+    "fileLimitHint": "Filer som skapas i Chat räknas inte in i gränsen.",
+    "fileLimitOver": "De %{count} filer som redan lästs in finns kvar.",
+    "scanLimit": "Rebost läser in upp till %{limit} filer. Resten förblir olästa.",
     "capRaise": "Höj ”%{setting}” högst upp på den här hyllan för att läsa fler.",
-    "capRemove": "Ta bort några filer för att lägga till fler.",
     "noMatch": "Inga filer matchar de här filtren",
     "tryDifferentFilter": "Prova ett annat namn, en annan källa eller typ.",
     "colFile": "Fil",
@@ -689,11 +694,10 @@
     "modelsFolderNoAis": "Dina AI:er ligger inte i den mappen. Välj mappen där de ligger, eller använd Rebosts egen mapp.",
     "modelsFolderNested": "Den mappen ligger i mappen med dina AI:er, eller innehåller den. Välj en separat mapp.",
     "openFailed": "Rebost kunde inte öppna det. Kontrollera vilken app som öppnar den här filtypen och försök igen.",
-    "saveNeedsShelf": "Välj en hylla för den här konversationen för att spara dokument.",
     "saveEmpty": "Det finns ingen text att spara.",
-    "saveFailed": "Rebost kunde inte skriva filen till hyllans mapp.",
-    "saveUndoFailed": "Det dokumentet kan inte tas bort härifrån.",
-    "saveUndoChanged": "Filen ändrades efter att Rebost sparade den, så den behölls. Ta bort den under Hyllor i stället.",
+    "saveIncomplete": "Be AI:n skriva hela filen i ett enda kodblock.",
+    "saveFailed": "Rebost kunde inte spara filen. Försök igen.",
+    "saveUndoChanged": "Rebost behöll filen eftersom den har ändrats sedan den sparades.",
     "selectionChanged": "Urvalet har ändrats. Öppna filerna igen för att kontrollera den senaste versionen."
   },
   "pii": {
@@ -843,6 +847,20 @@
         "open": {
           "lead": "Öppna med Rebost.",
           "body": "Välj Rebost i filens meny Öppna med. Välj ett nytt samtal eller en hylla innan filen kopieras."
+        }
+      },
+      "v1_5_1": {
+        "formats": {
+          "lead": "Skapa sidor och tabeller.",
+          "body": "Be om en HTML-sida eller en CSV- eller TSV-fil. Dubbelklicka på sidan i chatten för att öppna den."
+        },
+        "files": {
+          "lead": "Behåll filer i samtalet.",
+          "body": "Utan en hylla stannar filerna i chatten. Välj ”Spara som…” för att spara en kopia var du vill."
+        },
+        "folders": {
+          "lead": "Börja med en tom mapp.",
+          "body": "Anslut den nu och lägg till filer senare. Chatten kan fortsätta spara filer även när gränsen för skanning har nåtts."
         }
       }
     }

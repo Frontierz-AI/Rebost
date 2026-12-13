@@ -199,7 +199,7 @@
   },
   "chat": {
     "dropHint": "Laat bestanden hier los om ze in dit gesprek te gebruiken",
-    "deleteConversation": "Dit gesprek verwijderen? Dit kan niet ongedaan worden gemaakt.",
+    "deleteConversation": "Dit gesprek verwijderen? Dit kan niet ongedaan worden gemaakt. Bestanden die alleen in dit gesprek zijn bewaard, worden ook verwijderd.",
     "delete": "Verwijderen",
     "readEarlier": "Eerdere berichten lezen",
     "readMore": "Meer lezen",
@@ -276,13 +276,20 @@
     "saveFormatDocx": "Word (.docx)",
     "saveFormatMd": "Markdown (.md)",
     "saveFormatTxt": "Tekst (.txt)",
+    "saveFormatHtml": "HTML (.html)",
+    "saveFormatCsv": "CSV (.csv)",
+    "saveFormatTsv": "TSV (.tsv)",
     "saving": "Bewaren…",
     "savedTo": "Bewaard als %{file}",
+    "saveAs": "Opslaan als…",
+    "copySaved": "Kopie opgeslagen",
+    "doubleClickOpen": "Dubbelklik om te openen",
+    "onShelf": "Op de plank bewaard",
+    "inConversation": "In dit gesprek bewaard",
+    "viewCode": "Code bekijken",
     "saveOpen": "Openen",
     "saveUndo": "Ongedaan maken",
-    "saveUndone": "%{file} is van de plank gehaald",
-    "saveShelfFull": "%{file} is niet bewaard: deze plank is vol. Verhoog de bestandslimiet bij Planken.",
-    "saveFailedNamed": "%{file} is niet bewaard: %{reason}",
+    "saveUndone": "%{file} verwijderd",
     "writtenByRebost": "geschreven door Rebost",
     "writtenByRebostTitle": "Rebost schreef dit bestand op basis van een eerder antwoord. Het is geen onafhankelijk bewijs.",
     "saveSourcesHeading": "Bronnen",
@@ -380,6 +387,7 @@
     "syncFolderHint": "Koppel een map op deze computer. Nieuwe bestanden in die map verschijnen hier.",
     "emptyRegion": "Lege plank",
     "dropToFill": "Laat bestanden los om ze aan deze plank toe te voegen",
+    "syncedEmpty": "Nieuwe bestanden in gesynchroniseerde mappen verschijnen hier.",
     "dropTypes": "PDF’s, Office-documenten, spreadsheets, presentaties, e-mails en webpagina’s. Rebost leest ze op deze computer.",
     "filterBySource": "Filteren op bron",
     "filterByType": "Filteren op type",
@@ -403,15 +411,12 @@
     "thinkLight": "Licht",
     "thinkDeep": "Grondig",
     "thinkHint": "Licht en Grondig kosten meer tijd.",
-    "fileLimit": "Bestanden die deze plank leest",
+    "fileLimit": "Scanlimiet",
     "fileLimitChoice": "Tot %{count} bestanden",
-    "fileLimitHint": "Meer bestanden kosten meer tijd om te lezen en gebruiken meer schijfruimte.",
-    "fileLimitOver": "Deze plank heeft %{count} bestanden. Ze blijven allemaal, maar er worden geen nieuwe bestanden toegevoegd.",
-    "capFull": "Deze plank heeft al %{limit} bestanden.",
-    "capAddedOne": "1 bestand toegevoegd. Deze plank leest tot %{limit} bestanden; de rest is niet gelezen.",
-    "capAddedMany": "%{count} bestanden toegevoegd. Deze plank leest tot %{limit} bestanden; de rest is niet gelezen.",
+    "fileLimitHint": "Bestanden die in Chat zijn gemaakt, tellen niet mee voor deze limiet.",
+    "fileLimitOver": "De %{count} al ingelezen bestanden blijven bewaard.",
+    "scanLimit": "Rebost leest maximaal %{limit} bestanden. De rest blijft ongelezen.",
     "capRaise": "Verhoog “%{setting}” boven aan deze plank om meer te lezen.",
-    "capRemove": "Haal een paar bestanden weg om er meer toe te voegen.",
     "noMatch": "Geen bestanden die bij deze filters passen",
     "tryDifferentFilter": "Probeer een andere naam, bron of type.",
     "colFile": "Bestand",
@@ -689,11 +694,10 @@
     "modelsFolderNoAis": "Je AI's staan niet in die map. Kies de map waarin ze staan, of gebruik de map van Rebost.",
     "modelsFolderNested": "Die map staat in de map met je AI's, of bevat die. Kies een aparte map.",
     "openFailed": "Rebost kon het niet openen. Controleer welke app dit soort bestand opent en probeer het opnieuw.",
-    "saveNeedsShelf": "Kies een plank voor dit gesprek om documenten te bewaren.",
     "saveEmpty": "Er is geen tekst om te bewaren.",
-    "saveFailed": "Rebost kon het bestand niet in de map van de plank schrijven.",
-    "saveUndoFailed": "Dat document kan hier niet worden verwijderd.",
-    "saveUndoChanged": "Het bestand is gewijzigd nadat Rebost het bewaarde, dus het is behouden. Verwijder het bij Planken.",
+    "saveIncomplete": "Vraag de AI om het hele bestand in één codeblok te schrijven.",
+    "saveFailed": "Rebost kon het bestand niet opslaan. Probeer het opnieuw.",
+    "saveUndoChanged": "Rebost heeft het bestand bewaard omdat het na het opslaan is gewijzigd.",
     "selectionChanged": "De selectie is gewijzigd. Open de bestanden opnieuw om de laatste versie te controleren."
   },
   "pii": {
@@ -843,6 +847,20 @@
         "open": {
           "lead": "Openen met Rebost.",
           "body": "Kies Rebost in het menu ‘Openen met’ van een bestand. Kies een nieuw gesprek of een plank voordat het bestand wordt gekopieerd."
+        }
+      },
+      "v1_5_1": {
+        "formats": {
+          "lead": "Maak pagina’s en tabellen.",
+          "body": "Vraag om een HTML-pagina of een CSV- of TSV-bestand. Dubbelklik in de chat op de pagina om die te openen."
+        },
+        "files": {
+          "lead": "Bewaar bestanden in een gesprek.",
+          "body": "Zonder plank blijven bestanden in de chat. Kies ‘Opslaan als…’ om een kopie te bewaren waar je wilt."
+        },
+        "folders": {
+          "lead": "Begin met een lege map.",
+          "body": "Koppel de map nu en voeg later bestanden toe. De chat kan ook na het bereiken van de scanlimiet bestanden opslaan."
         }
       }
     }

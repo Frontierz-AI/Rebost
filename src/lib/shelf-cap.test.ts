@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { importFeedback, shelfCapMessage } from "./shelf-cap";
 
 describe("shelfCapMessage", () => {
-  it("explains a full Shelf and points to the setting", () => {
+  it("explains the scan limit and points to the setting", () => {
     expect(shelfCapMessage(0)).toContain("1,000");
-    expect(shelfCapMessage(0)).toContain("Files this Shelf reads");
+    expect(shelfCapMessage(0)).toContain("Scan limit");
   });
 
   it("mentions how many were added when some fit", () => {
@@ -18,15 +18,15 @@ describe("shelfCapMessage", () => {
     expect(shelfCapMessage(12, 2_500)).toContain("up to 2,500 files");
   });
 
-  it("asks to remove files once the limit can't go higher", () => {
-    expect(shelfCapMessage(0, 10_000).toLowerCase()).toContain("remove");
-    expect(shelfCapMessage(0, 10_000)).not.toContain("Files this Shelf reads");
-    expect(shelfCapMessage(3, 10_000)).not.toContain("Files this Shelf reads");
+  it("keeps Chat available when the scan limit can't go higher", () => {
+    expect(shelfCapMessage(0, 10_000)).toContain("Chat");
+    expect(shelfCapMessage(0, 10_000)).not.toContain("Scan limit");
+    expect(shelfCapMessage(3, 10_000)).not.toContain("Scan limit");
   });
 
   it("has no setting to point to for a conversation's files", () => {
     expect(shelfCapMessage(0, 1_000, false)).toContain("conversation");
-    expect(shelfCapMessage(0, 1_000, false)).not.toContain("Files this Shelf reads");
+    expect(shelfCapMessage(0, 1_000, false)).not.toContain("Scan limit");
     expect(shelfCapMessage(5, 1_000, false)).toContain("5 files");
   });
 });

@@ -1,6 +1,6 @@
 import { dateLocale, t } from "./i18n.svelte";
 
-/** Files a Shelf reads unless its owner picks another limit. */
+/** Files to scan unless the Shelf has a different setting. */
 export const DEFAULT_FILE_LIMIT = 1_000;
 
 /** The limits a Shelf can pick. Matches `FILE_LIMIT_CHOICES` in Rust. */
@@ -13,10 +13,7 @@ export function formatCount(n: number): string {
   return n.toLocaleString(dateLocale());
 }
 
-/**
- * Toast when a Shelf hit its file limit. `adjustable` is false for a
- * conversation's attached files, which have no setting to raise.
- */
+/** Only library Shelves have an adjustable scan limit. */
 export function shelfCapMessage(
   queued: number,
   limit = DEFAULT_FILE_LIMIT,
@@ -28,13 +25,12 @@ export function shelfCapMessage(
     const added = t(queued === 1 ? "imports.addedOne" : "imports.addedMany", vars);
     return `${added} ${t("imports.capRest", vars)}`;
   }
-  const canRaise = limit < MAX_FILE_LIMIT;
-  const next = canRaise ? t("shelves.capRaise", { setting: t("shelves.fileLimit") }) : "";
-  if (queued <= 0) {
-    return `${t("shelves.capFull", vars)} ${next || t("shelves.capRemove")}`;
-  }
-  const added = t(queued === 1 ? "shelves.capAddedOne" : "shelves.capAddedMany", vars);
-  return next ? `${added} ${next}` : added;
+  const added = queued ? t(queued === 1 ? "shelves.addedOne" : "shelves.addedMany", vars) : "";
+  const next =
+    limit < MAX_FILE_LIMIT
+      ? t("shelves.capRaise", { setting: t("shelves.fileLimit") })
+      : t("shelves.fileLimitHint");
+  return [added, t("shelves.scanLimit", vars), next].filter(Boolean).join(" ");
 }
 
 /** A chat confirms successful attachments. A Shelf already shows the added files. */

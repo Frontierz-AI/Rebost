@@ -1,7 +1,6 @@
-import { t } from "./i18n.svelte";
 import { describe, expect, it } from "vitest";
-import type { SavedDocument, StoredMessage } from "./api";
-import { canSaveToShelf, savedNotice, SAVE_FORMATS, SHELF_FULL, withSaved } from "./saved-doc";
+import { SAVE_FORMATS, type SavedDocument, type StoredMessage } from "./api";
+import { answerText, canSave, suggestedFormat, withSaved } from "./saved-doc";
 
 function answer(over: Partial<StoredMessage> = {}): StoredMessage {
   return {
@@ -24,56 +23,44 @@ const saved: SavedDocument = {
   path: "/Shelves/Docs/Plan.docx",
 };
 
-describe("canSaveToShelf", () => {
-  it("offers the button on a finished answer with a Shelf", () => {
-    expect(canSaveToShelf(answer(), "s_1")).toBe(true);
+describe("save a Chat answer", () => {
+  it("offers a file after a completed answer, including retries", () => {
+    expect(canSave(answer())).toBe(true);
+    expect(canSave(answer(), true)).toBe(false);
+    expect(canSave(answer({ status: "stopped" }))).toBe(false);
+    expect(canSave(answer({ text: "  " }))).toBe(false);
+    expect(canSave(answer({ role: "user" }))).toBe(false);
+    expect(canSave(answer({ saved }))).toBe(false);
+    expect(canSave(answer({ saved: { ...saved, status: "undone" } }))).toBe(true);
+    expect(canSave(answer({ saved: { ...saved, status: "failed" } }))).toBe(true);
   });
 
-  it("hides it without a Shelf, while busy, or for unfinished, empty, or user messages", () => {
-    expect(canSaveToShelf(answer(), null)).toBe(false);
-    expect(canSaveToShelf(answer(), "s_1", true)).toBe(false);
-    expect(canSaveToShelf(answer({ status: "stopped" }), "s_1")).toBe(false);
-    expect(canSaveToShelf(answer({ text: "  " }), "s_1")).toBe(false);
-    expect(canSaveToShelf(answer({ role: "user" }), "s_1")).toBe(false);
-  });
-
-  it("hides it once saved, and offers it again after Undo or a failure", () => {
-    expect(canSaveToShelf(answer({ saved }), "s_1")).toBe(false);
-    expect(canSaveToShelf(answer({ saved: { ...saved, status: "undone" } }), "s_1")).toBe(true);
+  it("copies the file without the introduction, fences or closing notes", () => {
+    const html = "<!doctype html><html><script>cards[S1]</script></html>";
+    for (const text of [html, "Page:\n\n" + html, "Page:\n```html\n" + html + "\n```\nEnjoy."]) {
+      expect(answerText(answer({ text, saved: { ...saved, format: "html" } }))).toBe(html);
+      expect(answerText(answer({ text }))).toBe(text);
+    }
     expect(
-      canSaveToShelf(answer({ saved: { ...saved, status: "failed", error: SHELF_FULL } }), "s_1"),
-    ).toBe(true);
-  });
-});
-
-describe("savedNotice", () => {
-  it("names the file and allows Open and Undo after a save", () => {
-    expect(savedNotice(saved)).toEqual({
-      key: "chat.savedTo",
-      params: { file: "Plan.docx" },
-      tone: "ok",
-      canOpen: true,
-      canUndo: true,
-    });
+      answerText(answer({ text: "~~~csv\nx,y\n1,2\n~~~", saved: { ...saved, format: "csv" } })),
+    ).toBe("x,y\n1,2");
   });
 
-  it("explains a full Shelf and other failures", () => {
-    expect(savedNotice({ ...saved, status: "failed", error: SHELF_FULL })?.key).toBe(
-      "chat.saveShelfFull",
+  it("suggests the page in an earlier answer even after a failed Word save", () => {
+    expect(
+      suggestedFormat(
+        answer({
+          text: "Guárdalo como juego.html.\n```html\n<!doctype html><html></html>\n```\nÁbrelo.",
+          saved: { ...saved, status: "failed" },
+        }),
+      ),
+    ).toBe("html");
+    expect(suggestedFormat(answer({ text: "<HTML lang='es'><body>Hola</body></HTML>" }))).toBe(
+      "html",
     );
-    const other = savedNotice({ ...saved, status: "failed", error: "Disk is full." });
-    expect(other?.key).toBe("chat.saveFailedNamed");
-    expect(other?.params.reason).toBe(t("errors.fallback"));
-    expect(
-      savedNotice({ ...saved, status: "failed", error: "errors.saveEmpty" })?.params.reason,
-    ).toBe(t("errors.saveEmpty"));
-    expect(other?.canUndo).toBe(false);
-  });
-
-  it("says when the file was removed, and nothing when there is no save", () => {
-    expect(savedNotice({ ...saved, status: "undone" })?.key).toBe("chat.saveUndone");
-    expect(savedNotice(undefined)).toBeNull();
-    expect(savedNotice(null)).toBeNull();
+    expect(suggestedFormat(answer({ text: "```csv\n1,2\n```" }))).toBe("csv");
+    expect(suggestedFormat(answer({ text: "~~~TSV\na\tb\n~~~" }))).toBe("tsv");
+    expect(suggestedFormat(answer({ text: "What is HTML?" }))).toBe("docx");
   });
 });
 

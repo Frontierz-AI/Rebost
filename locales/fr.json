@@ -199,7 +199,7 @@
   },
   "chat": {
     "dropHint": "Déposez des fichiers pour les utiliser dans cette conversation",
-    "deleteConversation": "Supprimer cette conversation ? Cette action est irréversible.",
+    "deleteConversation": "Supprimer cette conversation ? Cette action est irréversible. Les fichiers conservés uniquement dans cette conversation seront également supprimés.",
     "delete": "Supprimer",
     "readEarlier": "Lire les messages précédents",
     "readMore": "Lire la suite",
@@ -276,13 +276,20 @@
     "saveFormatDocx": "Word (.docx)",
     "saveFormatMd": "Markdown (.md)",
     "saveFormatTxt": "Texte (.txt)",
+    "saveFormatHtml": "HTML (.html)",
+    "saveFormatCsv": "CSV (.csv)",
+    "saveFormatTsv": "TSV (.tsv)",
     "saving": "Enregistrement…",
     "savedTo": "Enregistré dans %{file}",
+    "saveAs": "Enregistrer sous…",
+    "copySaved": "Copie enregistrée",
+    "doubleClickOpen": "Double-cliquez pour ouvrir",
+    "onShelf": "Sur l’étagère",
+    "inConversation": "Dans cette conversation",
+    "viewCode": "Voir le code",
     "saveOpen": "Ouvrir",
     "saveUndo": "Annuler",
-    "saveUndone": "%{file} a été retiré de l’étagère",
-    "saveShelfFull": "%{file} n’a pas été enregistré : cette étagère est pleine. Augmentez sa limite de fichiers dans Étagères.",
-    "saveFailedNamed": "%{file} n’a pas été enregistré : %{reason}",
+    "saveUndone": "%{file} a été retiré",
     "writtenByRebost": "écrit par Rebost",
     "writtenByRebostTitle": "Rebost a écrit ce fichier à partir d’une réponse précédente. Ce n’est pas une preuve indépendante.",
     "saveSourcesHeading": "Sources",
@@ -380,6 +387,7 @@
     "syncFolderHint": "Rattachez un dossier de cet ordinateur. Ses nouveaux fichiers apparaissent ici.",
     "emptyRegion": "Étagère vide",
     "dropToFill": "Déposez des fichiers pour les ajouter à cette étagère",
+    "syncedEmpty": "Les nouveaux fichiers des dossiers synchronisés apparaîtront ici.",
     "dropTypes": "PDF, documents Office, feuilles de calcul, présentations, e-mails et pages web. Rebost les lit sur cet ordinateur.",
     "filterBySource": "Filtrer par origine",
     "filterByType": "Filtrer par type",
@@ -403,15 +411,12 @@
     "thinkLight": "Léger",
     "thinkDeep": "Approfondi",
     "thinkHint": "Léger et Approfondi prennent plus de temps.",
-    "fileLimit": "Fichiers lus par cette étagère",
+    "fileLimit": "Limite d’analyse",
     "fileLimitChoice": "Jusqu’à %{count} fichiers",
-    "fileLimitHint": "Plus il y a de fichiers, plus la lecture est longue et plus elle prend de place sur le disque.",
-    "fileLimitOver": "Cette étagère contient %{count} fichiers. Ils restent tous, mais aucun nouveau fichier ne sera ajouté.",
-    "capFull": "Cette étagère contient déjà %{limit} fichiers.",
-    "capAddedOne": "1 fichier ajouté. Cette étagère lit jusqu’à %{limit} fichiers ; les autres n’ont pas été lus.",
-    "capAddedMany": "%{count} fichiers ajoutés. Cette étagère lit jusqu’à %{limit} fichiers ; les autres n’ont pas été lus.",
+    "fileLimitHint": "Les fichiers créés dans Chat ne comptent pas dans cette limite.",
+    "fileLimitOver": "Les %{count} fichiers déjà analysés sont conservés.",
+    "scanLimit": "Rebost analyse jusqu’à %{limit} fichiers. Les autres restent en attente.",
     "capRaise": "Pour en lire plus, augmentez « %{setting} » en haut de cette étagère.",
-    "capRemove": "Retirez quelques fichiers pour en ajouter d’autres.",
     "noMatch": "Aucun fichier ne correspond à ces filtres",
     "tryDifferentFilter": "Essayez un autre nom, une autre origine ou un autre type.",
     "colFile": "Fichier",
@@ -689,11 +694,10 @@
     "modelsFolderNoAis": "Vos IA ne sont pas dans ce dossier. Choisissez celui qui les contient, ou utilisez le dossier de Rebost.",
     "modelsFolderNested": "Ce dossier se trouve dans celui de vos IA, ou le contient. Choisissez un dossier distinct.",
     "openFailed": "Rebost n'a pas pu l'ouvrir. Vérifiez quelle app ouvre ce type de fichier, puis réessayez.",
-    "saveNeedsShelf": "Choisissez une étagère pour cette conversation afin d’enregistrer des documents.",
     "saveEmpty": "Il n’y a pas de texte à enregistrer.",
-    "saveFailed": "Rebost n’a pas pu écrire le fichier dans le dossier de l’étagère.",
-    "saveUndoFailed": "Ce document ne peut pas être retiré d’ici.",
-    "saveUndoChanged": "Le fichier a changé depuis que Rebost l’a enregistré, il a donc été conservé. Retirez-le depuis Étagères.",
+    "saveIncomplete": "Demandez à l’IA d’écrire le fichier entier dans un seul bloc de code.",
+    "saveFailed": "Rebost n’a pas pu enregistrer le fichier. Réessayez.",
+    "saveUndoChanged": "Rebost a conservé le fichier car il a été modifié depuis son enregistrement.",
     "selectionChanged": "La sélection a changé. Rouvrez les fichiers pour vérifier la dernière version."
   },
   "pii": {
@@ -843,6 +847,20 @@
         "open": {
           "lead": "Ouvrir avec Rebost.",
           "body": "Choisissez Rebost dans le menu « Ouvrir avec » d’un fichier. Avant la copie, choisissez une nouvelle conversation ou une étagère."
+        }
+      },
+      "v1_5_1": {
+        "formats": {
+          "lead": "Créez des pages et des tableaux.",
+          "body": "Demandez une page HTML ou un fichier CSV ou TSV. Double-cliquez sur la page dans le chat pour l’ouvrir."
+        },
+        "files": {
+          "lead": "Gardez les fichiers dans la conversation.",
+          "body": "Sans étagère, les fichiers restent dans le chat. Choisissez « Enregistrer sous… » pour garder une copie où vous voulez."
+        },
+        "folders": {
+          "lead": "Commencez avec un dossier vide.",
+          "body": "Associez-le maintenant et ajoutez des fichiers plus tard. Le chat peut toujours enregistrer des fichiers une fois la limite d’analyse atteinte."
         }
       }
     }

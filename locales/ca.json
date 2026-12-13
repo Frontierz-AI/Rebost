@@ -198,7 +198,7 @@
   },
   "chat": {
     "dropHint": "Deixa anar fitxers en aquesta conversa",
-    "deleteConversation": "Vols eliminar aquesta conversa? Això no es pot desfer.",
+    "deleteConversation": "Vols eliminar aquesta conversa? Això no es pot desfer. També s’eliminaran els fitxers que només siguin en aquesta conversa.",
     "delete": "Elimina",
     "readEarlier": "Llegeix missatges anteriors",
     "readMore": "Llegeix-ne més",
@@ -275,13 +275,20 @@
     "saveFormatDocx": "Word (.docx)",
     "saveFormatMd": "Markdown (.md)",
     "saveFormatTxt": "Text (.txt)",
+    "saveFormatHtml": "HTML (.html)",
+    "saveFormatCsv": "CSV (.csv)",
+    "saveFormatTsv": "TSV (.tsv)",
     "saving": "Desant…",
     "savedTo": "Desat a %{file}",
+    "saveAs": "Desa com a…",
+    "copySaved": "Còpia desada",
+    "doubleClickOpen": "Doble clic per obrir",
+    "onShelf": "Desat a l’estant",
+    "inConversation": "Desat en aquesta conversa",
+    "viewCode": "Mostra el codi",
     "saveOpen": "Obre",
     "saveUndo": "Desfés",
-    "saveUndone": "S'ha tret %{file} de l'estant",
-    "saveShelfFull": "%{file} no s'ha desat: aquest estant és ple. Augmenta'n el límit de fitxers a Estants.",
-    "saveFailedNamed": "%{file} no s'ha desat: %{reason}",
+    "saveUndone": "S’ha tret %{file}",
     "writtenByRebost": "escrit per Rebost",
     "writtenByRebostTitle": "Rebost va escriure aquest fitxer a partir d'una resposta anterior. No és una prova independent.",
     "saveSourcesHeading": "Fonts",
@@ -379,6 +386,7 @@
     "syncFolderHint": "Vincula una carpeta d'aquest ordinador. Els fitxers nous que hi afegeixis apareixeran aquí.",
     "emptyRegion": "Estant buit",
     "dropToFill": "Deixa anar fitxers per afegir-los a aquest estant",
+    "syncedEmpty": "Els fitxers nous de les carpetes sincronitzades apareixeran aquí.",
     "dropTypes": "PDF, documents d'Office, fulls de càlcul, presentacions, correu i pàgines web. Rebost els llegeix en aquest ordinador.",
     "filterBySource": "Filtra per origen",
     "filterByType": "Filtra per tipus",
@@ -402,15 +410,12 @@
     "thinkLight": "Lleuger",
     "thinkDeep": "Profund",
     "thinkHint": "Els nivells Lleuger i Profund necessiten més temps.",
-    "fileLimit": "Fitxers que llegeix aquest estant",
+    "fileLimit": "Límit d’escaneig",
     "fileLimitChoice": "Fins a %{count} fitxers",
-    "fileLimitHint": "Amb més fitxers, la lectura triga més i ocupa més espai al disc.",
-    "fileLimitOver": "Aquest estant té %{count} fitxers. Es queden tots, però no se n'afegiran de nous.",
-    "capFull": "Aquest estant ja té %{limit} fitxers.",
-    "capAddedOne": "S'ha afegit 1 fitxer. Aquest estant llegeix fins a %{limit} fitxers; la resta s'han quedat sense llegir.",
-    "capAddedMany": "S'han afegit %{count} fitxers. Aquest estant llegeix fins a %{limit} fitxers; la resta s'han quedat sense llegir.",
+    "fileLimitHint": "Els fitxers creats a Chat no compten per a aquest límit.",
+    "fileLimitOver": "Es conserven els %{count} fitxers ja escanejats.",
+    "scanLimit": "Rebost escaneja fins a %{limit} fitxers. La resta queda sense llegir.",
     "capRaise": "Per llegir-ne més, puja «%{setting}» a dalt de tot d'aquest estant.",
-    "capRemove": "Treu alguns fitxers per afegir-ne més.",
     "noMatch": "Cap fitxer no coincideix amb aquests filtres",
     "tryDifferentFilter": "Prova un altre nom, origen o tipus.",
     "colFile": "Fitxer",
@@ -688,11 +693,10 @@
     "modelsFolderNoAis": "Les teves IA no són en aquesta carpeta. Tria la carpeta on són o fes servir la de Rebost.",
     "modelsFolderNested": "Aquesta carpeta és dins de la carpeta actual de les IA, o la conté. Tria'n una de separada.",
     "openFailed": "Rebost no ho ha pogut obrir. Comprova quina aplicació obre aquest tipus de fitxer i torna-ho a provar.",
-    "saveNeedsShelf": "Tria un estant per a aquesta conversa per desar documents.",
     "saveEmpty": "No hi ha text per desar.",
-    "saveFailed": "Rebost no ha pogut escriure el fitxer a la carpeta de l'estant.",
-    "saveUndoFailed": "Aquest document no es pot treure des d'aquí.",
-    "saveUndoChanged": "El fitxer ha canviat després que Rebost el desés, així que s'ha conservat. Treu-lo des d'Estants.",
+    "saveIncomplete": "Demana a la IA que escrigui el fitxer sencer en un sol bloc de codi.",
+    "saveFailed": "Rebost no ha pogut desar el fitxer. Torna-ho a provar.",
+    "saveUndoChanged": "Rebost ha conservat el fitxer perquè ha canviat des que es va desar.",
     "selectionChanged": "La selecció ha canviat. Torna a obrir els fitxers per comprovar l’última versió."
   },
   "pii": {
@@ -842,6 +846,20 @@
         "open": {
           "lead": "Obre amb el Rebost.",
           "body": "Tria Rebost al menú «Obre amb» d’un fitxer. Abans de copiar-lo, decideix si va a una conversa nova o a un estant."
+        }
+      },
+      "v1_5_1": {
+        "formats": {
+          "lead": "Crea pàgines i taules.",
+          "body": "Demana una pàgina HTML o un fitxer CSV o TSV. Fes doble clic a la pàgina al xat per obrir-la."
+        },
+        "files": {
+          "lead": "Desa fitxers en una conversa.",
+          "body": "Sense estant, els fitxers es queden al xat. Tria «Desa com a…» per desar-ne una còpia on vulguis."
+        },
+        "folders": {
+          "lead": "Comença amb una carpeta buida.",
+          "body": "Sincronitza-la ara i afegeix-hi fitxers més endavant. El xat pot continuar desant fitxers encara que s’arribi al límit d’escaneig."
         }
       }
     }

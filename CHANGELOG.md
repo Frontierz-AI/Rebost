@@ -5,6 +5,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-13
+
+### Added
+
+- Ask Chat for an HTML page, a CSV or a TSV file. Double-click an HTML file in Chat to open it in your browser. You can also save the file from an earlier answer.
+- Create files without choosing a Shelf. Rebost keeps them with the conversation. Use Save as to put a copy anywhere. Deleting the conversation leaves exported copies and Shelf files in place.
+- Filter a Shelf by Rebost to see just the files created in Chat.
+
+### Fixed
+
+- A synced folder can start empty. Rebost shows the folder right away and picks up supported files as they arrive.
+- The Shelf scan limit now applies only to scanned and imported files. Chat can keep writing files even while a large folder is still being read.
+- Asking for an HTML file could produce a Word document or hide the answer. Rebost now keeps the HTML, styles and scripts together in the requested file.
+
 ## [1.5.0] - 2026-12-12
 
 ### Added
@@ -854,7 +868,8 @@ First release. Rebost is a desktop application that runs an AI on the machine wh
 - App data on Mac and Linux is readable only by the operating-system user account that installed it.
 - Diagnostics do not send log contents into the window.
 
-[Unreleased]: https://github.com/Frontierz-AI/Rebost/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/Frontierz-AI/Rebost/compare/v1.5.1...HEAD
+[1.5.1]: https://github.com/Frontierz-AI/Rebost/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/Frontierz-AI/Rebost/compare/v1.4.1...v1.5.0
 [1.4.1]: https://github.com/Frontierz-AI/Rebost/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/Frontierz-AI/Rebost/compare/v1.3.3...v1.4.0

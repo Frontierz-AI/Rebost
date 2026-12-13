@@ -8,7 +8,7 @@ use super::shelves::{shelf_view, ShelfView};
 use super::{friendly, require_id, require_optional_id, CmdResult};
 use crate::chat::conversations::{Conversations, ThreadMeta, ThreadPage};
 use crate::chat::organize::MoveBatch;
-use crate::chat::save_doc::{self, DocFormat, SaveStatus, SavedDocument};
+use crate::chat::save_doc::{self, DocFormat, SaveStatus, SaveTarget, SavedDocument};
 use crate::chat::thread_search::{self, ThreadSearchHit};
 use crate::chat::ChatService;
 use crate::core::Ctx;
@@ -192,95 +192,131 @@ pub fn chat_send(
     Ok(())
 }
 
-/// Save one assistant answer as a document on the conversation's Shelf.
+/// Save a completed answer, using the same writer as the assistant.
 #[tauri::command]
 pub async fn chat_save_message(
     ctx: State<'_, Arc<Ctx>>,
     chat: State<'_, Arc<ChatService>>,
     thread_id: String,
     message_id: String,
-    format: Option<String>,
-    file_name: Option<String>,
+    format: DocFormat,
 ) -> CmdResult<SavedDocument> {
     require_id(&thread_id)?;
     require_id(&message_id)?;
     let thread = Conversations::get(&ctx.paths, &thread_id).ok_or("errors.notAvailable")?;
-    let shelf_id = thread
-        .shelf_id
-        .clone()
-        .filter(|id| save_doc::writable_shelf(&ctx, id).is_some())
-        .ok_or_else(|| "errors.saveNeedsShelf".to_string())?;
-    let message = Conversations::messages(&ctx.paths, &thread_id)
-        .into_iter()
-        .find(|m| m.id == message_id && m.role == "assistant")
+    let message = Conversations::message(&ctx.paths, &thread_id, &message_id)
+        .filter(|m| m.role == "assistant" && m.status == "done")
         .ok_or("errors.notAvailable")?;
-    if message.text.trim().is_empty() {
-        return Err("errors.saveEmpty".to_string());
+    if let Some(saved) = message.saved.filter(|s| s.status == SaveStatus::Saved) {
+        return Ok(saved);
     }
-    let format = format
-        .as_deref()
-        .and_then(DocFormat::parse)
-        .unwrap_or_default();
-    let stem = file_name
-        .filter(|name| !name.trim().is_empty())
-        .unwrap_or_else(|| save_doc::default_stem(&message.text, &thread.title));
-    let (saved, job) = {
-        let ctx = ctx.inner().clone();
-        let message = message.clone();
-        tokio::task::spawn_blocking(move || {
-            save_doc::save_answer(
-                &ctx,
-                &shelf_id,
-                &stem,
-                format,
-                &message.text,
-                &message.sources,
-            )
-        })
-        .await
-        .map_err(friendly)?
-    };
-    save_doc::queue(chat.ingestor(), job);
-    let stored = saved.clone();
-    Conversations::update_message(&ctx.paths, &thread_id, &message_id, move |m| {
-        m.saved = Some(stored);
+    let target = SaveTarget::new(&thread_id, thread.shelf_id.as_deref());
+    let stem = save_doc::answer_stem(&message.text, &thread.title, format);
+    let worker = ctx.inner().clone();
+    let (saved, job) = tokio::task::spawn_blocking(move || {
+        save_doc::save_answer(
+            &worker,
+            &target,
+            &stem,
+            format,
+            &message.text,
+            &message.sources,
+        )
     })
+    .await
     .map_err(friendly)?;
-    Ok(saved)
+    save_doc::queue(chat.ingestor(), job);
+    record_save(&ctx, &thread_id, &message_id, saved)
 }
 
-/// Remove a document an answer saved, and its entry on the Shelf.
+fn record_save(
+    ctx: &Ctx,
+    thread_id: &str,
+    message_id: &str,
+    saved: SavedDocument,
+) -> CmdResult<SavedDocument> {
+    Conversations::update_message(&ctx.paths, thread_id, message_id, |m| {
+        m.saved = Some(saved);
+    })
+    .map_err(friendly)?
+    .and_then(|m| m.saved)
+    .ok_or_else(|| "errors.notAvailable".into())
+}
+
+fn saved_file(ctx: &Ctx, thread_id: &str, message_id: &str) -> CmdResult<SavedDocument> {
+    require_id(thread_id)?;
+    require_id(message_id)?;
+    Conversations::message(&ctx.paths, thread_id, message_id)
+        .filter(|m| m.role == "assistant")
+        .and_then(|m| m.saved)
+        .filter(|saved| saved.status == SaveStatus::Saved)
+        .ok_or_else(|| "errors.notAvailable".into())
+}
+
+/// Open only after a gesture in Chat. HTML belongs in the system browser.
+#[tauri::command]
+pub async fn chat_open_saved(
+    app: AppHandle,
+    ctx: State<'_, Arc<Ctx>>,
+    thread_id: String,
+    message_id: String,
+) -> CmdResult<()> {
+    let saved = saved_file(&ctx, &thread_id, &message_id)?;
+    let path = save_doc::saved_path(&ctx, &thread_id, &saved).map_err(friendly)?;
+    if !path.is_file() {
+        return Err("errors.notAvailable".into());
+    }
+    crate::host::open(&app, path.to_string_lossy().into_owned()).await
+}
+
+/// Keep the original in Rebost. Only the native dialog chooses where the copy goes.
+#[tauri::command]
+pub async fn chat_export_saved(
+    app: AppHandle,
+    ctx: State<'_, Arc<Ctx>>,
+    thread_id: String,
+    message_id: String,
+) -> CmdResult<bool> {
+    let saved = saved_file(&ctx, &thread_id, &message_id)?;
+    let ext = saved.format.ext();
+    let Some(destination) = app
+        .dialog()
+        .file()
+        .set_title(rust_i18n::t!("chat.saveAs").as_ref())
+        .set_file_name(&saved.file_name)
+        .add_filter(ext.to_ascii_uppercase(), &[ext])
+        .blocking_save_file()
+    else {
+        return Ok(false);
+    };
+    let source = save_doc::saved_path(&ctx, &thread_id, &saved).map_err(friendly)?;
+    save_doc::export_copy(
+        &source,
+        destination.into_path().map_err(friendly)?,
+        saved.format,
+    )
+    .map_err(friendly)?;
+    Ok(true)
+}
+
 #[tauri::command]
 pub async fn chat_undo_save(
     ctx: State<'_, Arc<Ctx>>,
     thread_id: String,
     message_id: String,
 ) -> CmdResult<SavedDocument> {
-    require_id(&thread_id)?;
-    require_id(&message_id)?;
-    let message = Conversations::messages(&ctx.paths, &thread_id)
-        .into_iter()
-        .find(|m| m.id == message_id)
-        .ok_or("errors.notAvailable")?;
-    let mut saved = message
-        .saved
-        .filter(|saved| saved.status == SaveStatus::Saved)
-        .ok_or_else(|| "errors.saveUndoFailed".to_string())?;
+    let mut saved = saved_file(&ctx, &thread_id, &message_id)?;
     {
         let ctx = ctx.inner().clone();
         let saved = saved.clone();
-        tokio::task::spawn_blocking(move || save_doc::undo(&ctx, &saved))
+        let thread_id = thread_id.clone();
+        tokio::task::spawn_blocking(move || save_doc::undo(&ctx, &thread_id, &saved))
             .await
             .map_err(friendly)?
-            .map_err(|error| error.to_string())?;
+            .map_err(friendly)?;
     }
     saved.status = SaveStatus::Undone;
-    let stored = saved.clone();
-    Conversations::update_message(&ctx.paths, &thread_id, &message_id, move |m| {
-        m.saved = Some(stored);
-    })
-    .map_err(friendly)?;
-    Ok(saved)
+    record_save(&ctx, &thread_id, &message_id, saved)
 }
 
 /// Stop streaming the current answer.

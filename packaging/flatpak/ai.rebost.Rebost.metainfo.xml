@@ -93,6 +93,9 @@
   </keywords>
 
   <releases>
+    <release version="1.5.1" date="2026-12-13">
+      <description><p>Chat can create HTML pages and tables with or without a Shelf. Link an empty folder and keep saving files even when the Shelf has reached its scan limit.</p></description>
+    </release>
     <release version="1.5.0" date="2026-12-12">
       <description><p>Search inside a Shelf and jump to a page or a moment in a recording. Drop a recording into Chat to read the transcript or prepare meeting minutes with sources. Open files from your file manager and choose where Rebost should keep them.</p></description>
     </release>

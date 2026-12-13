@@ -33,7 +33,7 @@ Failures return stable keys for translation in the UI. Diagnostics stay in nativ
 | `shelves_list` | — | `ShelfView[]` (`linkedFolders[].available` is false when that folder is not present on the machine) |
 | `shelf_create` | `name` | `ShelfView` |
 | `shelf_remove` | `shelfId` | `()` |
-| `shelf_set_file_limit` | `shelfId`, `fileLimit` (1,000, 2,500, 5,000, or 10,000) | `ShelfView`. Raising it queues files left unread; lowering it keeps every file and only stops new ones. Library Shelves only. |
+| `shelf_set_file_limit` | `shelfId`, `fileLimit` (1,000, 2,500, 5,000, or 10,000) | `ShelfView`. Applies to scans and imports on library Shelves. Raising it queues files left unread. Lowering it keeps every file. Chat can keep writing files at any setting. |
 | `shelf_add_linked` | `shelfId` | `AddLinkedResult \| null` (`shelf`, `queued`, `atLimit`; null if the folder picker was cancelled) |
 | `shelf_remove_source` | `shelfId`, `sourceId` | `()` |
 | `pick_files` | `imagesOnly`, `documentsOnly` | `string[] \| null`. The native picker admits the chosen paths. Audio is available before Voice is installed. |
@@ -61,6 +61,10 @@ Failures return stable keys for translation in the UI. Diagnostics stay in nativ
 | `thread_export` | `threadId` | `bool` (false if the save dialog was cancelled) |
 | `thread_delete` | `threadId` | `()` |
 | `chat_send` | `threadId`, `text`, `shelfId?`, `imageIds?`, `selection?` | `()` (answer arrives on `rebost://chat`; `queued` fires immediately, then waits if another answer is in flight) |
+| `chat_save_message` | `threadId`, `messageId`, `format` (`docx`, `md`, `txt`, `html`, `csv` or `tsv`) | `SavedDocument` for a completed assistant answer, on the selected Shelf or in the conversation. |
+| `chat_open_saved` | `threadId`, `messageId` | `()`. Opens the file associated with that answer in the default app. |
+| `chat_export_saved` | `threadId`, `messageId` | `bool`. Saves a copy through the native file picker. Cancelling returns `false` and keeps the original. |
+| `chat_undo_save` | `threadId`, `messageId` | `SavedDocument`. Removes an unchanged original and its Shelf entry, preserving exported copies. |
 | `chat_cancel` | `messageId` | `()` |
 | `chat_approve` | `requestId`, `allowed` | `()` (answers a `rebost://approval` request) |
 | `chat_undo_moves` | `threadId`, `messageId` | `MoveBatch` (`undone`; `moves[].left` for files that were no longer at their new place, or whose old place was taken) |

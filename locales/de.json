@@ -199,7 +199,7 @@
   },
   "chat": {
     "dropHint": "Dateien hier ablegen, um sie in dieser Unterhaltung zu verwenden",
-    "deleteConversation": "Diese Unterhaltung löschen? Das lässt sich nicht rückgängig machen.",
+    "deleteConversation": "Diese Unterhaltung löschen? Das lässt sich nicht rückgängig machen. Dateien, die nur in dieser Unterhaltung gespeichert sind, werden ebenfalls gelöscht.",
     "delete": "Löschen",
     "readEarlier": "Frühere Nachrichten lesen",
     "readMore": "Mehr lesen",
@@ -276,13 +276,20 @@
     "saveFormatDocx": "Word (.docx)",
     "saveFormatMd": "Markdown (.md)",
     "saveFormatTxt": "Text (.txt)",
+    "saveFormatHtml": "HTML (.html)",
+    "saveFormatCsv": "CSV (.csv)",
+    "saveFormatTsv": "TSV (.tsv)",
     "saving": "Wird gespeichert…",
     "savedTo": "In %{file} gespeichert",
+    "saveAs": "Speichern unter…",
+    "copySaved": "Kopie gespeichert",
+    "doubleClickOpen": "Mit Doppelklick öffnen",
+    "onShelf": "Im Regal gespeichert",
+    "inConversation": "In dieser Unterhaltung gespeichert",
+    "viewCode": "Code anzeigen",
     "saveOpen": "Öffnen",
     "saveUndo": "Rückgängig",
-    "saveUndone": "%{file} wurde aus dem Regal entfernt",
-    "saveShelfFull": "%{file} wurde nicht gespeichert: Dieses Regal ist voll. Erhöhe das Dateilimit unter Regale.",
-    "saveFailedNamed": "%{file} wurde nicht gespeichert: %{reason}",
+    "saveUndone": "%{file} wurde entfernt",
     "writtenByRebost": "von Rebost geschrieben",
     "writtenByRebostTitle": "Rebost hat diese Datei aus einer früheren Antwort geschrieben. Sie ist kein unabhängiger Beleg.",
     "saveSourcesHeading": "Quellen",
@@ -380,6 +387,7 @@
     "syncFolderHint": "Verknüpfe einen Ordner auf diesem Computer. Neue Dateien darin erscheinen hier.",
     "emptyRegion": "Leeres Regal",
     "dropToFill": "Dateien ablegen, um sie zu diesem Regal hinzuzufügen",
+    "syncedEmpty": "Neue Dateien aus synchronisierten Ordnern erscheinen hier.",
     "dropTypes": "PDFs, Office-Dokumente, Tabellen, Präsentationen, E-Mails und Webseiten. Rebost liest sie auf diesem Computer.",
     "filterBySource": "Nach Quelle filtern",
     "filterByType": "Nach Typ filtern",
@@ -403,15 +411,12 @@
     "thinkLight": "Leicht",
     "thinkDeep": "Gründlich",
     "thinkHint": "Leicht und Gründlich dauern länger.",
-    "fileLimit": "Dateien, die dieses Regal liest",
+    "fileLimit": "Scanlimit",
     "fileLimitChoice": "Bis zu %{count} Dateien",
-    "fileLimitHint": "Mehr Dateien brauchen länger zum Lesen und belegen mehr Speicherplatz.",
-    "fileLimitOver": "Dieses Regal enthält %{count} Dateien. Alle bleiben, aber neue Dateien werden nicht hinzugefügt.",
-    "capFull": "Dieses Regal enthält bereits %{limit} Dateien.",
-    "capAddedOne": "1 Datei hinzugefügt. Dieses Regal liest bis zu %{limit} Dateien; der Rest wurde nicht gelesen.",
-    "capAddedMany": "%{count} Dateien hinzugefügt. Dieses Regal liest bis zu %{limit} Dateien; der Rest wurde nicht gelesen.",
+    "fileLimitHint": "In Chat erstellte Dateien zählen nicht für dieses Limit.",
+    "fileLimitOver": "Die %{count} bereits gelesenen Dateien bleiben erhalten.",
+    "scanLimit": "Rebost liest bis zu %{limit} Dateien ein. Die übrigen Dateien bleiben ungelesen.",
     "capRaise": "Um mehr zu lesen, erhöhe „%{setting}“ oben in diesem Regal.",
-    "capRemove": "Entferne einige Dateien, um weitere hinzuzufügen.",
     "noMatch": "Keine Dateien passen zu diesen Filtern",
     "tryDifferentFilter": "Versuche es mit einem anderen Namen, einer anderen Quelle oder einem anderen Typ.",
     "colFile": "Datei",
@@ -689,11 +694,10 @@
     "modelsFolderNoAis": "Deine KIs sind nicht in diesem Ordner. Wähle den Ordner, in dem sie liegen, oder verwende Rebosts eigenen Ordner.",
     "modelsFolderNested": "Dieser Ordner liegt im Ordner deiner KIs oder enthält ihn. Wähle einen eigenen Ordner.",
     "openFailed": "Rebost konnte das nicht öffnen. Prüfe, welche App diesen Dateityp öffnet, und versuche es erneut.",
-    "saveNeedsShelf": "Wähle für diese Unterhaltung ein Regal, um Dokumente zu speichern.",
     "saveEmpty": "Es gibt keinen Text zum Speichern.",
-    "saveFailed": "Rebost konnte die Datei nicht in den Regalordner schreiben.",
-    "saveUndoFailed": "Dieses Dokument kann hier nicht entfernt werden.",
-    "saveUndoChanged": "Die Datei wurde geändert, nachdem Rebost sie gespeichert hat, deshalb bleibt sie erhalten. Entferne sie unter Regale.",
+    "saveIncomplete": "Bitte die KI, die gesamte Datei in einem einzigen Codeblock zu schreiben.",
+    "saveFailed": "Rebost konnte die Datei nicht speichern. Versuche es erneut.",
+    "saveUndoChanged": "Rebost hat die Datei behalten, weil sie nach dem Speichern geändert wurde.",
     "selectionChanged": "Die Auswahl hat sich geändert. Öffne die Dateien erneut und prüfe die aktuelle Version."
   },
   "pii": {
@@ -843,6 +847,20 @@
         "open": {
           "lead": "Mit Rebost öffnen.",
           "body": "Wähle im Menü „Öffnen mit“ einer Datei Rebost aus. Vor dem Kopieren wählst du eine neue Unterhaltung oder ein Regal."
+        }
+      },
+      "v1_5_1": {
+        "formats": {
+          "lead": "Seiten und Tabellen erstellen.",
+          "body": "Bitte um eine HTML-Seite oder eine CSV- oder TSV-Datei. Ein Doppelklick im Chat öffnet die Seite."
+        },
+        "files": {
+          "lead": "Dateien im Gespräch behalten.",
+          "body": "Ohne Regal bleiben Dateien im Chat. Mit „Speichern unter…“ legst du eine Kopie am gewünschten Ort ab."
+        },
+        "folders": {
+          "lead": "Mit einem leeren Ordner beginnen.",
+          "body": "Verknüpfe ihn jetzt und füge später Dateien hinzu. Auch wenn das Scanlimit erreicht ist, kann der Chat weiter Dateien speichern."
         }
       }
     }
