@@ -917,7 +917,7 @@
     "read": "Näytä litterointi",
     "minutes": "Laadi muistio",
     "listen": "Kuuntele tämä kohta",
-    "prompt": "Laadi tallenteesta ”%{name}” kolmiosainen muistio. Sisällytä siihen vain nimenomaiset päätökset, tehtävät mainittuine vastuuhenkilöineen ja määräaikoineen sekä avoimet kysymykset. Jätä tervehdykset ja hyvästelyt pois.",
+    "prompt": "Laadi tallenteesta ”%{name}” kolmiosainen muistio. Sisällytä siihen vain nimenomaiset päätökset, tehtävät mainittuine vastuuhenkilöineen ja määräaikoineen sekä avoimiksi jääneet kysymykset. Kirjoita tyhjään osioon ”Ei mitään”. Jätä tervehdykset ja hyvästelyt pois, myös vain hyvästelyn yhteydessä mainitut ajankohdat.",
     "ready": "Litterointi on valmis",
     "hint": "Tarkista pyyntö ja laadi muistio painamalla Lähetä.",
     "transcribing": "Tallennetta litteroidaan…"

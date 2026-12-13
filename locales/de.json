@@ -917,7 +917,7 @@
     "read": "Transkript anzeigen",
     "minutes": "Protokoll erstellen",
     "listen": "Diese Stelle anhören",
-    "prompt": "Erstelle ein Protokoll von „%{name}“ mit genau drei Abschnitten. Gliedere es in ausdrücklich gefasste Beschlüsse, Aufgaben mit den genannten Verantwortlichen und Fristen sowie offene Punkte. Lass Begrüßungen und Verabschiedungen weg.",
+    "prompt": "Erstelle ein Protokoll von „%{name}“ mit drei Abschnitten. Nenne nur ausdrücklich gefasste Beschlüsse, Aufgaben mit den genannten Verantwortlichen und Fristen sowie offen gebliebene Fragen. Schreibe bei leeren Abschnitten „Keine“. Lass Begrüßungen und Verabschiedungen weg, auch Zeitangaben, die nur beim Abschied fallen.",
     "ready": "Dein Transkript ist fertig",
     "hint": "Prüfe die Anfrage und klicke auf Senden, um das Protokoll zu erstellen.",
     "transcribing": "Aufnahme wird transkribiert…"

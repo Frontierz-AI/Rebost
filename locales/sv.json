@@ -917,7 +917,7 @@
     "read": "Visa transkription",
     "minutes": "Skriv protokoll",
     "listen": "Lyssna här",
-    "prompt": "Skriv ett protokoll för ”%{name}” med endast tre avsnitt. Ta med uttryckliga beslut, uppgifter med nämnda ansvariga och tidsfrister samt öppna frågor. Utelämna hälsningar och avskedsfraser.",
+    "prompt": "Skriv ett protokoll för ”%{name}” med tre avsnitt. Ta bara med uttryckliga beslut, uppgifter med nämnda ansvariga och tidsfrister samt frågor som lämnats öppna. Skriv ”Inga” i tomma avsnitt. Utelämna hälsningar och avskedsfraser, även datum som bara nämndes när deltagarna tog farväl.",
     "ready": "Utskriften är klar",
     "hint": "Granska frågan och tryck på Skicka för att få protokollet.",
     "transcribing": "Transkriberar inspelningen…"

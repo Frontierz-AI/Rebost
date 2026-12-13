@@ -267,10 +267,7 @@ pub(super) async fn minutes_by_chapter(
     let read = |sources: &[SourcePassage]| {
         let mut messages = turn.messages.clone();
         let user = messages.last_mut().expect("recording has a question");
-        user.content = Some(format!(
-            "{question}\n\n{}",
-            format_retrieved_context(sources)
-        ));
+        user.content = Some(format!("{}\n{question}", format_retrieved_context(sources)));
         async move { engine.chat_once(&messages, 0., limit, cancel).await }
     };
 

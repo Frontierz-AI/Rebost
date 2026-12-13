@@ -917,7 +917,7 @@
     "read": "Transcript bekijken",
     "minutes": "Notulen maken",
     "listen": "Hier luisteren",
-    "prompt": "Maak notulen van ‘%{name}’ met alleen drie onderdelen. Vermeld expliciete besluiten, taken met de genoemde verantwoordelijken en termijnen, en openstaande vragen. Laat begroetingen en afscheidsgroeten weg.",
+    "prompt": "Maak notulen van ‘%{name}’ met drie onderdelen. Vermeld alleen expliciete besluiten, taken met de genoemde verantwoordelijken en termijnen, en vragen die open zijn gebleven. Schrijf ‘Geen’ als een onderdeel leeg is. Laat begroetingen en afscheidsgroeten weg, ook datums die alleen bij het afscheid zijn genoemd.",
     "ready": "Je transcript is klaar",
     "hint": "Controleer het verzoek en klik op Verzenden om de notulen te maken.",
     "transcribing": "Opname wordt uitgeschreven…"

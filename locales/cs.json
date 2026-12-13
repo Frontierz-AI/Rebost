@@ -917,7 +917,7 @@
     "read": "Zobrazit přepis",
     "minutes": "Připravit zápis",
     "listen": "Poslechnout tento úsek",
-    "prompt": "Připrav zápis z nahrávky „%{name}“ jen ve třech oddílech. Uveď výslovná rozhodnutí, úkoly s uvedenými odpovědnými osobami a termíny a otevřené otázky. Vynech pozdravy a rozloučení.",
+    "prompt": "Připrav zápis z nahrávky „%{name}“ ve třech oddílech. Uveď jen výslovná rozhodnutí, úkoly se zmíněnými odpovědnými osobami a termíny a otázky, které zůstaly otevřené. Do prázdného oddílu napiš „Žádné“. Vynech pozdravy a rozloučení včetně dat zmíněných jen při loučení.",
     "ready": "Přepis je připraven",
     "hint": "Zkontrolujte zadání a stiskněte Odeslat pro vytvoření zápisu.",
     "transcribing": "Přepisuji nahrávku…"

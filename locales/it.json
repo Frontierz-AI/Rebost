@@ -917,7 +917,7 @@
     "read": "Vedi trascrizione",
     "minutes": "Prepara verbale",
     "listen": "Ascolta questo punto",
-    "prompt": "Prepara il verbale di “%{name}” in tre sole sezioni. Includi le decisioni esplicite, le attività con i responsabili e le scadenze citati e le questioni aperte. Ometti i saluti iniziali e finali.",
+    "prompt": "Prepara il verbale di “%{name}” in tre sezioni. Riporta solo le decisioni esplicite, le attività con i responsabili e le scadenze indicati e le questioni rimaste aperte. Se una sezione è vuota, scrivi “Nessuna”. Ometti i saluti iniziali e finali, comprese le date citate solo al momento dei saluti.",
     "ready": "La trascrizione è pronta",
     "hint": "Controlla la richiesta e premi Invia per ottenere il verbale.",
     "transcribing": "Trascrizione della registrazione…"

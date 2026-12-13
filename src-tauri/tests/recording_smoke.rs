@@ -101,7 +101,14 @@ async fn recording_to_minutes_with_citations() {
         .contains("hasta la semana que viene")
     {
         assert!(
-            !text.contains("próxima reunión") && !text.contains("semana que viene"),
+            ![
+                "próxima reunión",
+                "semana que viene",
+                "semana siguiente",
+                "próxima semana"
+            ]
+            .iter()
+            .any(|phrase| text.contains(phrase)),
             "the closing greeting did not schedule another meeting"
         );
     }

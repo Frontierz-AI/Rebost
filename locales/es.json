@@ -916,7 +916,7 @@
     "read": "Ver transcripción",
     "minutes": "Preparar acta",
     "listen": "Escuchar este momento",
-    "prompt": "Prepara un acta de “%{name}” en solo tres apartados. Incluye los acuerdos expresos, las tareas con los responsables y plazos mencionados, y los temas pendientes. Omite saludos y despedidas.",
+    "prompt": "Prepara un acta de “%{name}” con tres apartados. Recoge solo los acuerdos explícitos, las tareas con los responsables y plazos mencionados y las cuestiones que se dejaron abiertas. Si un apartado está vacío, escribe “No consta”. Omite los saludos y las despedidas, incluidas las fechas que solo se mencionan al despedirse.",
     "ready": "Tu transcripción está lista",
     "hint": "Revisa la petición y pulsa Enviar para obtener el acta.",
     "transcribing": "Transcribiendo la grabación…"

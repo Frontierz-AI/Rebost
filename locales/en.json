@@ -916,7 +916,7 @@
     "read": "View transcript",
     "minutes": "Draft minutes",
     "listen": "Listen here",
-    "prompt": "Draft minutes for “%{name}” in just three sections. Include explicit decisions, tasks with the owners and deadlines mentioned, and open questions. Omit greetings and farewells.",
+    "prompt": "Draft minutes for “%{name}” in three sections. Include only explicit decisions, tasks with the owners and deadlines mentioned, and questions left open. If a section is empty, write “None”. Omit greetings and farewells, including any dates mentioned only when saying goodbye.",
     "ready": "Your transcript is ready",
     "hint": "Check the draft request, then press Send to get the minutes.",
     "transcribing": "Transcribing your recording…"
