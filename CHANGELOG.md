@@ -18,6 +18,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A synced folder can start empty. Rebost shows the folder right away and picks up supported files as they arrive.
 - The Shelf scan limit now applies only to scanned and imported files. Chat can keep writing files even while a large folder is still being read.
 - Asking for an HTML file could produce a Word document or hide the answer. Rebost now keeps the HTML, styles and scripts together in the requested file.
+- Meeting minutes could mistake a farewell such as “see you next week” for an agreed appointment.
 
 ## [1.5.0] - 2026-12-12
 

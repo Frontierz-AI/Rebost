@@ -917,7 +917,7 @@
     "read": "Voir la transcription",
     "minutes": "Préparer le compte rendu",
     "listen": "Écouter ce passage",
-    "prompt": "Rédige un compte rendu de “%{name}” en trois parties seulement. Présente les décisions explicites, les tâches avec les responsables et les échéances indiqués, et les questions en suspens. Omets les salutations et les formules de clôture.",
+    "prompt": "Rédige un compte rendu de “%{name}” en trois parties. Ne retiens que les décisions explicites, les tâches avec les responsables et les échéances indiqués, et les questions restées ouvertes. Si une partie est vide, écris “Néant”. Omets les salutations et les formules de clôture, y compris les dates citées uniquement au moment de se dire au revoir.",
     "ready": "La transcription est prête",
     "hint": "Vérifiez la demande et cliquez sur Envoyer pour obtenir le compte rendu.",
     "transcribing": "Transcription de l’enregistrement…"

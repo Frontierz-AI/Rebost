@@ -916,7 +916,7 @@
     "read": "Mostra la transcripció",
     "minutes": "Prepara l’acta",
     "listen": "Escolta aquest moment",
-    "prompt": "Prepara una acta de “%{name}” en només tres apartats. Inclou els acords explícits, les tasques amb els responsables i terminis esmentats i els temes pendents. Omet les salutacions i els comiats.",
+    "prompt": "Prepara una acta de “%{name}” amb tres apartats. Recull només els acords explícits, les tasques amb els responsables i terminis esmentats i les qüestions que van quedar obertes. Si un apartat queda buit, escriu “No consta”. Omet les salutacions i els comiats, incloses les dates esmentades només en acomiadar-se.",
     "ready": "La transcripció està a punt",
     "hint": "Revisa la petició i prem Envia per obtenir l’acta.",
     "transcribing": "S’està transcrivint la gravació…"

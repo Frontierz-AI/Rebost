@@ -917,7 +917,7 @@
     "read": "Vis transkripsjon",
     "minutes": "Lag referat",
     "listen": "Lytt her",
-    "prompt": "Lag et referat av “%{name}” i bare tre deler. Ta med uttrykkelige vedtak, oppgaver med oppgitte ansvarlige og frister, og åpne spørsmål. Utelat hilsener og avskjedsord.",
+    "prompt": "Lag et referat av “%{name}” i tre deler. Ta bare med uttrykkelige vedtak, oppgaver med oppgitte ansvarlige og frister, og spørsmål som står åpne. Skriv “Ingen” i tomme deler. Utelat hilsener og avskjedsord, også datoer som bare ble nevnt da deltakerne sa farvel.",
     "ready": "Utskriften er klar",
     "hint": "Se over forespørselen og trykk på Send for å få referatet.",
     "transcribing": "Transkriberer opptaket…"

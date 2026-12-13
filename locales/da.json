@@ -917,7 +917,7 @@
     "read": "Vis transskription",
     "minutes": "Lav referat",
     "listen": "Lyt her",
-    "prompt": "Lav et referat af »%{name}« i kun tre afsnit. Medtag udtrykkelige beslutninger, opgaver med de nævnte ansvarlige og frister samt åbne spørgsmål. Udelad hilsner og afskedsord.",
+    "prompt": "Lav et referat af “%{name}” i tre afsnit. Medtag kun udtrykkelige beslutninger, opgaver med de nævnte ansvarlige og frister samt spørgsmål, der står åbne. Skriv “Ingen” i tomme afsnit. Udelad hilsner og afskedsord, også datoer, der kun blev nævnt ved afskeden.",
     "ready": "Udskriften er klar",
     "hint": "Tjek anmodningen, og tryk på Send for at få referatet.",
     "transcribing": "Transskriberer optagelsen…"

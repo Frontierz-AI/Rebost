@@ -917,7 +917,7 @@
     "read": "Ver transcrição",
     "minutes": "Preparar ata",
     "listen": "Ouvir este trecho",
-    "prompt": "Prepare a ata de “%{name}” em apenas três seções. Inclua as decisões explícitas, as tarefas com os responsáveis e prazos mencionados e as questões em aberto. Omita saudações e despedidas.",
+    "prompt": "Prepare a ata de “%{name}” em três seções. Inclua apenas as decisões explícitas, as tarefas com os responsáveis e os prazos mencionados e as questões que ficaram em aberto. Se uma seção estiver vazia, escreva “Nada a registrar”. Omita saudações e despedidas, inclusive as datas mencionadas apenas na despedida.",
     "ready": "Sua transcrição está pronta",
     "hint": "Revise o pedido e clique em Enviar para obter a ata.",
     "transcribing": "Transcrevendo a gravação…"
