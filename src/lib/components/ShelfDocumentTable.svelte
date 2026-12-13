@@ -6,6 +6,7 @@
   import { popupNativeMenu } from "$lib/native-menu";
   import { virtualWindow } from "$lib/virtual-window";
   import { t } from "$lib/i18n.svelte";
+  import { documentOrigin } from "$lib/shelf-label";
 
   let {
     visibleDocs,
@@ -223,11 +224,9 @@
             </td>
             <td
               class="truncate border-b border-paper-line/70 px-2.5 py-2.5 text-ink-soft"
-              title={doc.sourceType === "imported" ? t("shelves.imported") : doc.sourceLabel}
+              title={doc.writtenByRebost ? t("chat.writtenByRebostTitle") : documentOrigin(doc)}
             >
-              {doc.sourceType === "imported"
-                ? t("shelves.imported")
-                : t("documents.linked", { label: doc.sourceLabel })}
+              {documentOrigin(doc)}
             </td>
             <td class="truncate border-b border-paper-line/70 px-2.5 py-2.5 text-ink-soft">
               {fileTypeLabel(doc)}

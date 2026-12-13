@@ -57,7 +57,7 @@ pub struct ProcessJob {
 }
 
 impl ProcessJob {
-    fn metadata(&self, id: String) -> DocumentMeta {
+    pub(crate) fn metadata(&self, id: String) -> DocumentMeta {
         let file_name = self
             .abs_path
             .file_name()
@@ -615,7 +615,7 @@ pub(crate) fn remaining_file_slots(ctx: &Ctx, shelf_id: &str) -> usize {
     let (on_shelf, limit) = {
         let library = read_lock(&ctx.library);
         (
-            library.document_count(shelf_id),
+            library.scanned_count(shelf_id),
             library.file_limit(shelf_id),
         )
     };

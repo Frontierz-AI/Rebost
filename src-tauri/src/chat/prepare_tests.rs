@@ -95,7 +95,6 @@ fn tool_ctx<'a>(
         cancel: idle_cancel(),
         open_next: HashMap::new(),
         exclude_message_ids: &[],
-        save_shelf_id: None,
         organize_shelf_id: None,
         user_formats: &[],
     }
@@ -124,7 +123,6 @@ fn tool_ctx_used<'a>(
         cancel: idle_cancel(),
         open_next: used.open_next.clone(),
         exclude_message_ids: &[],
-        save_shelf_id: None,
         organize_shelf_id: None,
         user_formats: &[],
     }
@@ -981,7 +979,6 @@ async fn search_chats_returns_notes_from_other_threads_on_the_same_shelf() {
         cancel: idle_cancel(),
         open_next: HashMap::new(),
         exclude_message_ids: &[],
-        save_shelf_id: None,
         organize_shelf_id: None,
         user_formats: &[],
     };
@@ -1045,7 +1042,6 @@ async fn search_chats_finds_earlier_turns_of_this_thread() {
         cancel: idle_cancel(),
         open_next: HashMap::new(),
         exclude_message_ids: &skip,
-        save_shelf_id: None,
         organize_shelf_id: None,
         user_formats: &[],
     };
@@ -1557,7 +1553,6 @@ async fn save_document_records_a_pending_save_and_writes_nothing_yet() {
         &used,
     );
     tool.allowed = tools::ToolSet::new(false, false, false, false, true, false, &used);
-    tool.save_shelf_id = Some(&fixture.shelf.id);
     let markdown = [save_doc::DocFormat::Md];
     tool.user_formats = &markdown;
 
@@ -1568,7 +1563,10 @@ async fn save_document_records_a_pending_save_and_writes_nothing_yet() {
     .await;
     let request = outcome.save.expect("pending save");
     assert_eq!(request.file_label(), "Move plan.md");
-    assert!(request.refused.is_none());
+    assert_eq!(
+        request.target,
+        save_doc::SaveTarget::Shelf(fixture.shelf.id.clone())
+    );
     assert!(
         outcome.message.contains("\"Move plan.md\""),
         "{}",
@@ -1576,7 +1574,7 @@ async fn save_document_records_a_pending_save_and_writes_nothing_yet() {
     );
     assert!(outcome
         .message
-        .contains("write the complete document as your answer"));
+        .contains("Write the complete document as your answer"));
     assert_eq!(
         shelf_files(&fixture.shelf),
         before,
@@ -1597,7 +1595,6 @@ async fn save_document_records_a_pending_save_and_writes_nothing_yet() {
         &used,
     );
     tool.allowed = after;
-    tool.save_shelf_id = Some(&fixture.shelf.id);
     let second = tools::run_tool(&save_call(r#"{"file_name":"Again"}"#), &tool).await;
     assert!(second.save.is_none());
     assert!(
@@ -1612,10 +1609,9 @@ async fn a_pending_save_is_written_only_when_the_turn_is_done() {
     let fixture = shelf_with_file("brief.md", "The office moves to Gràcia in March.").await;
     let before = shelf_files(&fixture.shelf);
     let request = || save_doc::SaveRequest {
-        shelf_id: fixture.shelf.id.clone(),
+        target: save_doc::SaveTarget::Shelf(fixture.shelf.id.clone()),
         stem: "Move plan".into(),
         format: save_doc::DocFormat::Docx,
-        refused: None,
     };
     for status in ["stopped", "interrupted", "error"] {
         let saved = save_after_turn(&fixture.ctx, None, Some(request()), status, "# Plan", &[]);
@@ -1638,16 +1634,10 @@ async fn a_pending_save_is_written_only_when_the_turn_is_done() {
     let path = std::path::PathBuf::from(saved.path.unwrap());
     assert_eq!(path.parent().unwrap(), fixture.shelf.managed_path);
     assert!(path.exists());
-
-    let mut full = request();
-    full.refused = Some(save_doc::ERROR_SHELF_FULL.into());
-    let refused = save_after_turn(&fixture.ctx, None, Some(full), "done", "# Plan", &[]).unwrap();
-    assert_eq!(refused.status, save_doc::SaveStatus::Failed);
-    assert_eq!(refused.error.as_deref(), Some(save_doc::ERROR_SHELF_FULL));
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn save_is_offered_for_a_document_request_on_a_library_shelf_only() {
+async fn save_is_offered_for_file_requests_with_or_without_a_shelf() {
     let fixture = shelf_with_file("brief.md", "The office moves to Gràcia in March.").await;
     let ask = |text: &str, shelf: Option<&str>, upload: Option<&str>| {
         prepare_turn(
@@ -1669,7 +1659,7 @@ async fn save_is_offered_for_a_document_request_on_a_library_shelf_only() {
         Some(&fixture.shelf.id),
         None,
     );
-    assert_eq!(turn.save_shelf.as_deref(), Some(fixture.shelf.id.as_str()));
+    assert!(turn.allow_save);
     let system = turn.messages[0].as_text();
     assert!(system.contains("tool that saves documents"), "{system}");
     assert!(
@@ -1678,22 +1668,22 @@ async fn save_is_offered_for_a_document_request_on_a_library_shelf_only() {
     );
 
     let plain = ask("When does the office move?", Some(&fixture.shelf.id), None);
-    assert!(plain.save_shelf.is_none());
+    assert!(!plain.allow_save);
     assert!(!plain.messages[0]
         .as_text()
         .contains("tool that saves documents"));
 
     let no_shelf = ask("Write a short report", None, None);
-    assert!(no_shelf.save_shelf.is_none());
+    assert!(no_shelf.allow_save);
 
     let upload = crate::core::write_lock(&fixture.ctx.library)
         .ensure_conversation_shelf(&fixture.ctx.paths, "t_offer")
         .unwrap();
     let upload_only = ask("Write a short report", None, Some(&upload.id));
-    assert!(
-        upload_only.save_shelf.is_none(),
-        "never into an upload Shelf"
-    );
+    assert!(upload_only.allow_save);
+    let page = ask("Crea un archivo .html con un juego simple", None, None);
+    assert!(page.allow_save);
+    assert_eq!(page.user_formats, [save_doc::DocFormat::Html]);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1701,7 +1691,7 @@ async fn a_document_rebost_wrote_is_labelled_in_the_prompt() {
     let fixture = shelf_with_file("brief.md", "The office moves to Gràcia in March.").await;
     let (saved, job) = save_doc::save_answer(
         &fixture.ctx,
-        &fixture.shelf.id,
+        &save_doc::SaveTarget::Shelf(fixture.shelf.id.clone()),
         "Move summary",
         save_doc::DocFormat::Md,
         "# Move summary\n\nThe kitchen opens in April.",

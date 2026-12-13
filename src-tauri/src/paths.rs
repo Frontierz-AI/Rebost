@@ -13,7 +13,7 @@
 //! │       └── documents.json  per-shelf document registry
 //! ├── search/tantivy/         the one application-level index
 //! ├── conversations/          threads.json + one JSONL per thread
-//! │                           + <thread-id>/uploads/ for chat attachments
+//! │                           + <thread-id>/{uploads,images,files}/
 //! ├── models/                 GGUF files (default; Settings can choose
 //! │                           another folder, kept as `modelsFolder`)
 //! ├── engine/                 pinned llama.cpp build
@@ -141,6 +141,11 @@ impl Paths {
     /// Copies of files attached in a conversation (deleted with the thread).
     pub fn conversation_uploads_dir(&self, thread_id: &str) -> PathBuf {
         self.conversations_dir().join(thread_id).join("uploads")
+    }
+
+    /// Answers saved outside a library Shelf. Deleted with the conversation.
+    pub fn conversation_files_dir(&self, thread_id: &str) -> PathBuf {
+        self.conversations_dir().join(thread_id).join("files")
     }
 
     /// `<app-data>/models`, where AI models live unless another folder was chosen.

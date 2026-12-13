@@ -343,6 +343,8 @@ pub fn run() {
             commands::model_enable_vision,
             commands::chat_cancel,
             commands::chat_save_message,
+            commands::chat_open_saved,
+            commands::chat_export_saved,
             commands::chat_undo_save,
             commands::chat_approve,
             commands::chat_undo_moves,

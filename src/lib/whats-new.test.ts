@@ -49,6 +49,16 @@ describe("What's new", () => {
     expect(await whatsNewManifest("0.1.0")).toEqual({});
   });
 
+  it("shows this patch's changes in the updater, keeping the release line for earlier versions", async () => {
+    const manifest = await whatsNewManifest("1.5.1");
+    for (const locale of APP_LOCALES) {
+      await applyLocale(locale);
+      expect(manifest[locale], locale).toEqual(whatsNewItems("1.5.1"));
+      expect(manifest[locale]?.[0]?.body).toContain("HTML");
+    }
+    expect(await whatsNewManifest("1.4.1")).toEqual(await whatsNewManifest("1.4.0"));
+  });
+
   it("shows the update's items in the UI locale, then English, then nothing", () => {
     const update = {
       version: "1.4.0",

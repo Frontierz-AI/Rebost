@@ -199,7 +199,7 @@
   },
   "chat": {
     "dropHint": "Largue ficheiros para os usar nesta conversa",
-    "deleteConversation": "Eliminar esta conversa? Esta ação não pode ser anulada.",
+    "deleteConversation": "Eliminar esta conversa? Esta ação não pode ser anulada. Os ficheiros guardados apenas nesta conversa também serão eliminados.",
     "delete": "Eliminar",
     "readEarlier": "Ler mensagens anteriores",
     "readMore": "Ler mais",
@@ -276,13 +276,20 @@
     "saveFormatDocx": "Word (.docx)",
     "saveFormatMd": "Markdown (.md)",
     "saveFormatTxt": "Texto (.txt)",
+    "saveFormatHtml": "HTML (.html)",
+    "saveFormatCsv": "CSV (.csv)",
+    "saveFormatTsv": "TSV (.tsv)",
     "saving": "A guardar…",
     "savedTo": "Guardado em %{file}",
+    "saveAs": "Guardar como…",
+    "copySaved": "Cópia guardada",
+    "doubleClickOpen": "Duplo clique para abrir",
+    "onShelf": "Guardado na estante",
+    "inConversation": "Guardado nesta conversa",
+    "viewCode": "Ver código",
     "saveOpen": "Abrir",
     "saveUndo": "Anular",
-    "saveUndone": "%{file} foi retirado da estante",
-    "saveShelfFull": "%{file} não foi guardado: esta estante está cheia. Aumente o limite de ficheiros em Estantes.",
-    "saveFailedNamed": "%{file} não foi guardado: %{reason}",
+    "saveUndone": "%{file} foi removido",
     "writtenByRebost": "escrito pelo Rebost",
     "writtenByRebostTitle": "O Rebost escreveu este ficheiro a partir de uma resposta anterior. Não é uma prova independente.",
     "saveSourcesHeading": "Fontes",
@@ -380,6 +387,7 @@
     "syncFolderHint": "Associe uma pasta deste computador. Os ficheiros novos aparecem aqui.",
     "emptyRegion": "Estante vazia",
     "dropToFill": "Largue ficheiros para os adicionar a esta estante",
+    "syncedEmpty": "Os novos ficheiros das pastas sincronizadas aparecerão aqui.",
     "dropTypes": "PDF, documentos do Office, folhas de cálculo, apresentações, e-mail e páginas web. O Rebost lê-os neste computador.",
     "filterBySource": "Filtrar por origem",
     "filterByType": "Filtrar por tipo",
@@ -403,15 +411,12 @@
     "thinkLight": "Ligeiro",
     "thinkDeep": "Profundo",
     "thinkHint": "Ligeiro e Profundo demoram mais.",
-    "fileLimit": "Ficheiros que esta estante lê",
+    "fileLimit": "Limite de leitura",
     "fileLimitChoice": "Até %{count} ficheiros",
-    "fileLimitHint": "Mais ficheiros demoram mais a ler e ocupam mais espaço no disco.",
-    "fileLimitOver": "Esta estante tem %{count} ficheiros. Ficam todos, mas não serão adicionados ficheiros novos.",
-    "capFull": "Esta estante já tem %{limit} ficheiros.",
-    "capAddedOne": "1 ficheiro adicionado. Esta estante lê até %{limit} ficheiros; os restantes ficaram por ler.",
-    "capAddedMany": "%{count} ficheiros adicionados. Esta estante lê até %{limit} ficheiros; os restantes ficaram por ler.",
+    "fileLimitHint": "Os ficheiros criados no Chat não contam para este limite.",
+    "fileLimitOver": "Os %{count} ficheiros já lidos são mantidos.",
+    "scanLimit": "O Rebost lê até %{limit} ficheiros. Os restantes ficam por ler.",
     "capRaise": "Para ler mais, aumente «%{setting}» no topo desta estante.",
-    "capRemove": "Remova alguns ficheiros para adicionar mais.",
     "noMatch": "Nenhum ficheiro corresponde a estes filtros",
     "tryDifferentFilter": "Experimente outro nome, origem ou tipo.",
     "colFile": "Ficheiro",
@@ -689,11 +694,10 @@
     "modelsFolderNoAis": "As suas IA não estão nessa pasta. Escolha a pasta onde estão ou use a pasta do Rebost.",
     "modelsFolderNested": "Essa pasta está dentro da pasta atual das suas IA, ou contém-na. Escolha uma pasta à parte.",
     "openFailed": "O Rebost não conseguiu abrir. Verifique qual aplicação abre este tipo de ficheiro e tente novamente.",
-    "saveNeedsShelf": "Escolha uma estante para esta conversa para guardar documentos.",
     "saveEmpty": "Não há texto para guardar.",
-    "saveFailed": "O Rebost não conseguiu escrever o ficheiro na pasta da estante.",
-    "saveUndoFailed": "Esse documento não pode ser retirado a partir daqui.",
-    "saveUndoChanged": "O ficheiro mudou depois de o Rebost o guardar, por isso foi mantido. Retire-o em Estantes.",
+    "saveIncomplete": "Peça à IA que escreva o ficheiro completo num único bloco de código.",
+    "saveFailed": "O Rebost não conseguiu guardar o ficheiro. Tente novamente.",
+    "saveUndoChanged": "O Rebost manteve o ficheiro porque foi alterado depois de guardado.",
     "selectionChanged": "A seleção mudou. Abra os arquivos de novo para conferir a última versão."
   },
   "pii": {
@@ -843,6 +847,20 @@
         "open": {
           "lead": "Abrir com o Rebost.",
           "body": "Escolha Rebost no menu «Abrir com» de um arquivo. Antes de copiá-lo, escolha uma nova conversa ou uma estante."
+        }
+      },
+      "v1_5_1": {
+        "formats": {
+          "lead": "Crie páginas e tabelas.",
+          "body": "Peça uma página HTML ou um ficheiro CSV ou TSV. Faça duplo clique na página no chat para a abrir."
+        },
+        "files": {
+          "lead": "Guarde ficheiros na conversa.",
+          "body": "Sem uma estante, os ficheiros ficam na conversa. Escolha «Guardar como…» para guardar uma cópia onde quiser."
+        },
+        "folders": {
+          "lead": "Comece com uma pasta vazia.",
+          "body": "Associe a pasta agora e adicione ficheiros mais tarde. O chat pode continuar a guardar ficheiros mesmo depois de atingir o limite de leitura."
         }
       }
     }

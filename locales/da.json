@@ -199,7 +199,7 @@
   },
   "chat": {
     "dropHint": "Slip filer for at bruge dem i denne samtale",
-    "deleteConversation": "Slet denne samtale? Det kan ikke fortrydes.",
+    "deleteConversation": "Slet denne samtale? Det kan ikke fortrydes. Filer, der kun er gemt i denne samtale, slettes også.",
     "delete": "Slet",
     "readEarlier": "Læs tidligere beskeder",
     "readMore": "Læs mere",
@@ -276,13 +276,20 @@
     "saveFormatDocx": "Word (.docx)",
     "saveFormatMd": "Markdown (.md)",
     "saveFormatTxt": "Tekst (.txt)",
+    "saveFormatHtml": "HTML (.html)",
+    "saveFormatCsv": "CSV (.csv)",
+    "saveFormatTsv": "TSV (.tsv)",
     "saving": "Gemmer…",
     "savedTo": "Gemt som %{file}",
+    "saveAs": "Gem som…",
+    "copySaved": "Kopien er gemt",
+    "doubleClickOpen": "Dobbeltklik for at åbne",
+    "onShelf": "Gemt på hylden",
+    "inConversation": "Gemt i denne samtale",
+    "viewCode": "Vis kode",
     "saveOpen": "Åbn",
     "saveUndo": "Fortryd",
-    "saveUndone": "%{file} blev fjernet fra hylden",
-    "saveShelfFull": "%{file} blev ikke gemt: hylden er fuld. Hæv filgrænsen under Hylder.",
-    "saveFailedNamed": "%{file} blev ikke gemt: %{reason}",
+    "saveUndone": "%{file} er fjernet",
     "writtenByRebost": "skrevet af Rebost",
     "writtenByRebostTitle": "Rebost skrev denne fil ud fra et tidligere svar. Den er ikke et uafhængigt belæg.",
     "saveSourcesHeading": "Kilder",
@@ -380,6 +387,7 @@
     "syncFolderHint": "Tilknyt en mappe på denne computer. Nye filer i den vises her.",
     "emptyRegion": "Tom hylde",
     "dropToFill": "Slip filer for at føje dem til denne hylde",
+    "syncedEmpty": "Nye filer i synkroniserede mapper vises her.",
     "dropTypes": "PDF'er, Office-dokumenter, regneark, præsentationer, e-mails og websider. Rebost læser dem på denne computer.",
     "filterBySource": "Filtrer efter kilde",
     "filterByType": "Filtrer efter type",
@@ -403,15 +411,12 @@
     "thinkLight": "Let",
     "thinkDeep": "Grundig",
     "thinkHint": "Niveauerne Let og Grundig tager længere tid.",
-    "fileLimit": "Filer, som denne hylde læser",
+    "fileLimit": "Grænse for scanning",
     "fileLimitChoice": "Op til %{count} filer",
-    "fileLimitHint": "Flere filer tager længere tid at læse og bruger mere diskplads.",
-    "fileLimitOver": "Denne hylde har %{count} filer. De bliver alle, men nye filer bliver ikke tilføjet.",
-    "capFull": "Denne hylde har allerede %{limit} filer.",
-    "capAddedOne": "1 fil er tilføjet. Denne hylde læser op til %{limit} filer; resten blev ikke læst.",
-    "capAddedMany": "%{count} filer er tilføjet. Denne hylde læser op til %{limit} filer; resten blev ikke læst.",
+    "fileLimitHint": "Filer oprettet i Chat tæller ikke med i denne grænse.",
+    "fileLimitOver": "De %{count} filer, der allerede er læst, bliver her.",
+    "scanLimit": "Rebost læser op til %{limit} filer. Resten forbliver ulæste.",
     "capRaise": "Hæv »%{setting}« øverst på denne hylde for at læse flere.",
-    "capRemove": "Fjern nogle filer for at tilføje flere.",
     "noMatch": "Ingen filer passer til disse filtre",
     "tryDifferentFilter": "Prøv et andet navn, en anden kilde eller en anden type.",
     "colFile": "Fil",
@@ -689,11 +694,10 @@
     "modelsFolderNoAis": "Dine AI'er ligger ikke i den mappe. Vælg mappen, de ligger i, eller brug Rebosts egen mappe.",
     "modelsFolderNested": "Den mappe ligger inde i mappen med dine AI'er, eller indeholder den. Vælg en separat mappe.",
     "openFailed": "Rebost kunne ikke åbne det. Tjek, hvilket program der åbner denne filtype, og prøv igen.",
-    "saveNeedsShelf": "Vælg en hylde til denne samtale for at gemme dokumenter.",
     "saveEmpty": "Der er ingen tekst at gemme.",
-    "saveFailed": "Rebost kunne ikke skrive filen til hyldens mappe.",
-    "saveUndoFailed": "Det dokument kan ikke fjernes herfra.",
-    "saveUndoChanged": "Filen blev ændret, efter Rebost gemte den, så den blev bevaret. Fjern den under Hylder i stedet.",
+    "saveIncomplete": "Bed AI’en om at skrive hele filen i én kodeblok.",
+    "saveFailed": "Rebost kunne ikke gemme filen. Prøv igen.",
+    "saveUndoChanged": "Rebost beholdt filen, fordi den er blevet ændret efter at være gemt.",
     "selectionChanged": "Udvalget er ændret. Åbn filerne igen for at tjekke den nyeste version."
   },
   "pii": {
@@ -843,6 +847,20 @@
         "open": {
           "lead": "Åbn med Rebost.",
           "body": "Vælg Rebost i filens menu Åbn med. Vælg en ny samtale eller en hylde, før filen kopieres."
+        }
+      },
+      "v1_5_1": {
+        "formats": {
+          "lead": "Opret sider og tabeller.",
+          "body": "Bed om en HTML-side eller en CSV- eller TSV-fil. Dobbeltklik på siden i chatten for at åbne den."
+        },
+        "files": {
+          "lead": "Gem filer i en samtale.",
+          "body": "Uden en hylde bliver filerne i chatten. Vælg »Gem som…« for at gemme en kopi, hvor du vil."
+        },
+        "folders": {
+          "lead": "Start med en tom mappe.",
+          "body": "Tilknyt den nu, og tilføj filer senere. Chatten kan stadig gemme filer, når grænsen for scanning er nået."
         }
       }
     }

@@ -128,11 +128,33 @@ struct DocumentsFile<T = Vec<DocumentMeta>> {
     documents: T,
 }
 
+/// A scan reserves a slot for each new file. Answers saved by Chat are
+/// registered directly and never spend a slot, even after a restart.
+#[derive(Default)]
+struct ShelfDocuments {
+    by_id: BTreeMap<String, DocumentMeta>,
+    scanned: usize,
+}
+
+impl ShelfDocuments {
+    fn insert(&mut self, doc: DocumentMeta) {
+        self.scanned += usize::from(!doc.written_by_rebost);
+        if let Some(old) = self.by_id.insert(doc.id.clone(), doc) {
+            self.scanned -= usize::from(!old.written_by_rebost);
+        }
+    }
+
+    fn remove(&mut self, id: &str) -> Option<DocumentMeta> {
+        let doc = self.by_id.remove(id)?;
+        self.scanned -= usize::from(!doc.written_by_rebost);
+        Some(doc)
+    }
+}
+
 /// All shelves plus their document registries.
 pub struct Library {
     shelves: Vec<Shelf>,
-    /// shelf_id → (document_id → meta)
-    documents: BTreeMap<String, BTreeMap<String, DocumentMeta>>,
+    documents: BTreeMap<String, ShelfDocuments>,
 }
 
 impl Library {
@@ -194,13 +216,11 @@ impl Library {
                 read_json(&paths.documents_registry(&shelf.id))
             }
             .unwrap_or_default();
-            documents.insert(
-                shelf.id.clone(),
-                docs.documents
-                    .into_iter()
-                    .map(|d| (d.id.clone(), d))
-                    .collect(),
-            );
+            let mut registry = ShelfDocuments::default();
+            for doc in docs.documents {
+                registry.insert(doc);
+            }
+            documents.insert(shelf.id.clone(), registry);
             let shelf = coerce_upload_think(shelf);
             shelves.push(shelf);
         }
@@ -218,6 +238,11 @@ impl Library {
 
     pub fn shelf(&self, id: &str) -> Option<&Shelf> {
         self.shelves.iter().find(|s| s.id == id)
+    }
+
+    /// Only library Shelves can receive files created in Chat.
+    pub(crate) fn writable_shelf(&self, id: &str) -> Option<&Shelf> {
+        self.shelf(id).filter(|s| s.thread_id.is_none())
     }
 
     pub fn conversation_shelf(&self, thread_id: &str) -> Option<&Shelf> {
@@ -278,7 +303,8 @@ impl Library {
         write_shelf_config(&shelf)?;
         std::fs::create_dir_all(paths.cards_dir(&shelf.id))?;
         std::fs::create_dir_all(paths.extracted_dir(&shelf.id))?;
-        self.documents.insert(shelf.id.clone(), BTreeMap::new());
+        self.documents
+            .insert(shelf.id.clone(), ShelfDocuments::default());
         self.shelves.push(shelf.clone());
         self.save_registry(paths)?;
         Ok(shelf)
@@ -320,7 +346,8 @@ impl Library {
         write_shelf_config(&shelf)?;
         std::fs::create_dir_all(paths.cards_dir(&shelf.id))?;
         std::fs::create_dir_all(paths.extracted_dir(&shelf.id))?;
-        self.documents.insert(shelf.id.clone(), BTreeMap::new());
+        self.documents
+            .insert(shelf.id.clone(), ShelfDocuments::default());
         self.shelves.push(shelf.clone());
         self.save_registry(paths)?;
         Ok(shelf)
@@ -341,7 +368,7 @@ impl Library {
         let doc_ids: Vec<String> = self
             .documents
             .remove(shelf_id)
-            .map(|docs| docs.keys().cloned().collect())
+            .map(|docs| docs.by_id.into_keys().collect())
             .unwrap_or_default();
         let _ = std::fs::remove_dir_all(paths.shelf_data_dir(shelf_id));
         if purge_copies {
@@ -391,6 +418,7 @@ impl Library {
         write_shelf_config(&shelf_snapshot)?;
         let docs = self.documents.entry(shelf_id.to_string()).or_default();
         let ids: Vec<String> = docs
+            .by_id
             .values()
             .filter(|d| {
                 d.source_id == source_id
@@ -476,7 +504,7 @@ impl Library {
         self.documents
             .get(shelf_id)
             .into_iter()
-            .flat_map(|m| m.values())
+            .flat_map(|docs| docs.by_id.values())
     }
 
     pub fn documents(&self, shelf_id: &str) -> Vec<DocumentMeta> {
@@ -484,19 +512,20 @@ impl Library {
     }
 
     pub fn document_count(&self, shelf_id: &str) -> usize {
-        self.documents.get(shelf_id).map(|m| m.len()).unwrap_or(0)
+        self.documents
+            .get(shelf_id)
+            .map_or(0, |docs| docs.by_id.len())
     }
 
-    /// True when this file is already on the Shelf, or there is still room
-    /// under the Shelf's file limit.
+    pub(crate) fn scanned_count(&self, shelf_id: &str) -> usize {
+        self.documents.get(shelf_id).map_or(0, |docs| docs.scanned)
+    }
+
+    /// Existing documents can always be read again.
     pub fn accepts_document(&self, shelf_id: &str, doc_id: &str) -> bool {
-        let Some(shelf) = self.shelf(shelf_id) else {
-            return false;
-        };
-        if self.document(shelf_id, doc_id).is_some() {
-            return true;
-        }
-        self.document_count(shelf_id) < shelf.file_limit
+        self.documents.get(shelf_id).is_some_and(|docs| {
+            docs.by_id.contains_key(doc_id) || docs.scanned < self.file_limit(shelf_id)
+        })
     }
 
     /// True while this source still belongs to the Shelf (imported, or a
@@ -515,7 +544,7 @@ impl Library {
     }
 
     pub fn document(&self, shelf_id: &str, doc_id: &str) -> Option<DocumentMeta> {
-        self.documents.get(shelf_id)?.get(doc_id).cloned()
+        self.documents.get(shelf_id)?.by_id.get(doc_id).cloned()
     }
 
     /// A reused path may refer to both a new document and an earlier citation.
@@ -536,9 +565,7 @@ impl Library {
 
     pub fn find_document_by_path(&self, shelf_id: &str, path: &Path) -> Option<DocumentMeta> {
         let path = path.to_string_lossy();
-        self.documents
-            .get(shelf_id)?
-            .values()
+        self.document_refs(shelf_id)
             .find(|d| d.path == path)
             .cloned()
     }
@@ -550,7 +577,7 @@ impl Library {
         self.documents
             .entry(meta.shelf_id.clone())
             .or_default()
-            .insert(meta.id.clone(), meta);
+            .insert(meta);
     }
 
     /// Turn Reading files older than [`STALE_READING_SECS`] into Error,
@@ -566,7 +593,7 @@ impl Library {
             return 0;
         };
         let mut changed = 0usize;
-        for doc in docs.values_mut() {
+        for doc in docs.by_id.values_mut() {
             if doc.status != DocStatus::Reading {
                 continue;
             }
@@ -615,11 +642,8 @@ impl Library {
     /// Shelf overview numbers.
     pub fn stats(&self, shelf_id: &str) -> ShelfStats {
         let mut stats = ShelfStats::default();
-        let Some(docs) = self.documents.get(shelf_id) else {
-            return stats;
-        };
         let mut categories: BTreeMap<String, u32> = BTreeMap::new();
-        for doc in docs.values() {
+        for doc in self.document_refs(shelf_id) {
             stats.files += 1;
             match doc.status {
                 DocStatus::Ready => stats.searchable += 1,

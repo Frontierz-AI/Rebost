@@ -13,7 +13,7 @@
 //!     The AI may search the Shelf again, read more around a citation,
 //!     open a named file (one window at a time), or search earlier turns
 //!     of this conversation and others on the same Shelf, or ask to save
-//!     the answer as a document on the Shelf (written after the turn ends)
+//!     the answer in this conversation or on its Shelf when the turn ends
 //!   → streamed answer with citations
 //! ```
 //!
@@ -359,7 +359,15 @@ impl ChatService {
         // The model may cite only the source ids it received.
         let sources = prepared.map(|p| p.sources).unwrap_or_default();
         let valid_ids: Vec<String> = sources.iter().map(|s| s.sid.clone()).collect();
-        let cleaned = sanitize_citations(&answer_text, &valid_ids);
+        // An array index like [S1] inside a script is part of the file.
+        let cleaned = if save_request
+            .as_ref()
+            .is_some_and(|request| request.format.literal())
+        {
+            answer_text
+        } else {
+            sanitize_citations(&answer_text, &valid_ids)
+        };
         let mut cited: Vec<SourcePassage> = sources
             .into_iter()
             .filter(|s| cleaned.contains(&format!("[{}]", s.sid)))
@@ -429,16 +437,9 @@ fn save_after_turn(
     sources: &[SourcePassage],
 ) -> Option<save_doc::SavedDocument> {
     let request = request.filter(|_| status == "done")?;
-    if let Some(reason) = request.refused.as_deref() {
-        return Some(save_doc::SavedDocument::failed(
-            request.file_label(),
-            request.format,
-            reason,
-        ));
-    }
     let (saved, job) = save_doc::save_answer(
         ctx,
-        &request.shelf_id,
+        &request.target,
         &request.stem,
         request.format,
         answer,
@@ -552,8 +553,7 @@ async fn generate_with_tools(
     let files = &turn.files;
     let shelf_ok = !files.is_empty();
     let file_labels = tools::labels_for_schema(files);
-    let save_shelf = turn.save_shelf.clone();
-    let save_ok = save_shelf.is_some();
+    let save_ok = turn.allow_save;
     let organize_shelf = turn.organize_shelf.clone();
     let organize_ok = organize_shelf.is_some();
     let chats_ok = !turn.focused
@@ -695,7 +695,6 @@ async fn generate_with_tools(
                         cancel: cancel.as_ref(),
                         open_next: used.open_next.clone(),
                         exclude_message_ids: &turn.history_ids,
-                        save_shelf_id: save_shelf.as_deref(),
                         organize_shelf_id: organize_shelf.as_deref(),
                         user_formats: &turn.user_formats,
                     },
@@ -797,6 +796,10 @@ async fn generate_with_tools(
         .map(|source| source.sid.clone())
         .collect();
     if turn.requires_citations
+        && !turn
+            .save
+            .as_ref()
+            .is_some_and(|request| request.format.literal())
         && !valid.is_empty()
         && !has_valid_citation(&collected.answer, &valid)
         && !cancel.load(Ordering::Relaxed)
@@ -905,14 +908,10 @@ fn emit_tool_status(emit: &impl Fn(&str, serde_json::Value), hint: &tools::Statu
     }
 }
 
-/// Delete a conversation and any hidden upload Shelf tied to it.
+/// Delete a conversation, its local files and its hidden upload Shelf.
 pub fn delete_thread(ctx: &Arc<Ctx>, thread_id: &str) -> Result<()> {
     let meta = Conversations::get(&ctx.paths, thread_id);
     Conversations::delete(&ctx.paths, thread_id)?;
-    let image_dir = ctx.paths.conversations_dir().join(thread_id).join("images");
-    if image_dir.exists() {
-        std::fs::remove_dir_all(image_dir)?;
-    }
     if let Err(error) = ctx.search.remove_thread(thread_id) {
         log::warn!("remove thread from index: {error:#}");
     }
@@ -950,8 +949,7 @@ struct PreparedTurn {
     /// Message ids already in the standing prompt (including this user turn).
     history_ids: Vec<String>,
     history_images: Vec<Vec<images::ChatImage>>,
-    /// Library Shelf `save_document` may write to this turn.
-    save_shelf: Option<String>,
+    allow_save: bool,
     /// File formats the user's message names.
     user_formats: Vec<save_doc::DocFormat>,
     /// A save the model asked for. Written only if the turn completes.
@@ -1312,12 +1310,16 @@ fn prepare_turn(
         }
     }
     let named_notes = focus::format_named_file_notes(ctx, &named_files);
-    let save_shelf = library_id
-        .filter(|id| save_doc::writable_shelf(ctx, id).is_some())
-        .filter(|_| save_doc::save_intent(text))
-        .map(str::to_string);
-    let organize_shelf = library_id
-        .filter(|id| save_doc::writable_shelf(ctx, id).is_some())
+    let user_formats = save_doc::formats_mentioned(text);
+    let writable = library_id.filter(|id| {
+        crate::core::read_lock(&ctx.library)
+            .writable_shelf(id)
+            .is_some()
+    });
+    let allow_save = selection.is_none()
+        && (library_id.is_none() || writable.is_some())
+        && (!user_formats.is_empty() || save_doc::save_intent(text));
+    let organize_shelf = writable
         .filter(|id| organize::organize_intent(text) && !organize::organizable(ctx, id).is_empty())
         .map(str::to_string);
     let online = selection.is_none() && crate::core::read_lock(&ctx.settings).allow_online_research;
@@ -1332,7 +1334,7 @@ fn prepare_turn(
         stuffed,
         (library_id.is_some() || upload_id.is_some()) && !stuffed,
         online,
-        save_shelf.is_some(),
+        allow_save,
         &avatar_name,
     );
     if let Some(id) = organize_shelf.as_deref() {
@@ -1371,8 +1373,8 @@ fn prepare_turn(
         cited,
         history_ids,
         history_images: history.into_iter().map(|message| message.images).collect(),
-        save_shelf,
-        user_formats: save_doc::formats_mentioned(text),
+        allow_save,
+        user_formats,
         save: None,
         organize_shelf,
         moved: None,
@@ -1390,7 +1392,7 @@ fn history_message_text(message: &StoredMessage) -> String {
         .filter(|saved| saved.status == save_doc::SaveStatus::Saved)
     {
         text.push_str(&format!(
-            "\n\n(Rebost saved this answer on the Shelf as {}.)",
+            "\n\n(Rebost saved this answer as {}.)",
             saved.file_name
         ));
     }

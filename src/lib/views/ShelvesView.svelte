@@ -11,7 +11,7 @@
     bindLibraryShelfIfUnset,
     refreshShelves,
   } from "$lib/stores.svelte";
-  import { linkedFolderName, linkedFolderSourceId, listenFileDrop } from "$lib/files";
+  import { linkedFolderName, listenFileDrop } from "$lib/files";
   import {
     LibraryBig,
     Plus,
@@ -38,7 +38,8 @@
   import { t } from "$lib/i18n.svelte";
   import { shot } from "$lib/shot-control.svelte";
   import { importIntoShelf } from "$lib/file-import";
-  import { importFeedback } from "$lib/shelf-cap";
+  import { shelfCapMessage } from "$lib/shelf-cap";
+  import { documentOrigin, sourceKey } from "$lib/shelf-label";
   import { shelfListStatus, shelfListStatusClass, shelfListStatusLabel } from "$lib/shelf-status";
 
   let creating = $state(app.createShelf || import.meta.env.VITE_START_CREATE_SHELF === "1");
@@ -107,20 +108,23 @@
   });
 
   const fileTypes = $derived([...new Set(documents.map((d) => d.format.toUpperCase()))].sort());
-  const sourceLabels = $derived(
-    [
-      ...new Set([
-        ...documents.map((d) => d.sourceLabel),
-        ...(shelf?.linkedFolders.map((linked) => linkedFolderName(linked)) ?? []),
-      ]),
-    ].sort(),
-  );
+  const sources = $derived.by(() => {
+    const labels = new Map<string, string>();
+    for (const folder of shelf?.linkedFolders ?? []) {
+      labels.set(folder.sourceId, linkedFolderName(folder));
+    }
+    for (const doc of documents) {
+      const key = sourceKey(doc);
+      if (!labels.has(key)) labels.set(key, documentOrigin(doc));
+    }
+    return [...labels].sort((a, b) => a[1].localeCompare(b[1]));
+  });
 
   const filteredDocs = $derived(
     documents.filter((doc) => {
       if (filterPii === "any" && doc.piiTotal === 0) return false;
       if (filterPii && filterPii !== "any" && !(doc.piiCategories?.[filterPii] ?? 0)) return false;
-      if (filterSource && doc.sourceLabel !== filterSource) return false;
+      if (filterSource && sourceKey(doc) !== filterSource) return false;
       if (filterType && doc.format.toUpperCase() !== filterType) return false;
       return true;
     }),
@@ -197,9 +201,8 @@
   }
 
   async function unlinkSource(shelfView: ShelfView, linked: LinkedView) {
-    const path = linked.path;
+    const { path, sourceId } = linked;
     const label = linkedFolderName(linked);
-    const sourceId = linkedFolderSourceId(linked);
     const ok = await confirmDanger(
       t("shelves.removeFolder", { name: label }),
       t("shelves.removeFolderTitle"),
@@ -207,7 +210,7 @@
     if (!ok) return;
     try {
       await api.shelfRemoveSource(shelfView.id, { sourceId, path });
-      if (filterSource === label) filterSource = null;
+      if (filterSource === sourceId) filterSource = null;
       if (sourceId && openDoc?.sourceId === sourceId) openDoc = null;
       forgetShelfDocuments(shelfView.id);
       await refreshShelves();
@@ -277,8 +280,7 @@
       const result = await countingFiles(api.shelfAddLinked(target.id));
       if (!result) return;
       await refreshShelves();
-      const message = importFeedback(result.queued, result.atLimit, 0, result.shelf.fileLimit);
-      if (message) notify(message);
+      if (result.atLimit) notify(shelfCapMessage(result.queued, result.shelf.fileLimit));
       if (stillHere()) await bindLibraryShelfIfUnset(target.id);
     } catch (error) {
       notifyInvokeError(error);
@@ -552,11 +554,109 @@
             <ThinkLevelSlider shelfId={shelf.id} value={shelf.thinkLevel ?? "off"} />
           </div>
           <div class="w-fit max-w-xs">
-            <FileLimitSelect shelfId={shelf.id} value={shelf.fileLimit} files={shelf.stats.files} />
+            <FileLimitSelect
+              shelfId={shelf.id}
+              value={shelf.fileLimit}
+              files={documents.filter((doc) => !doc.writtenByRebost).length}
+            />
           </div>
         </div>
       </div>
     </header>
+
+    {#if documents.length || shelf.linkedFolders.length}
+      <div
+        class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-paper-line px-4 py-2.5 min-[900px]:pr-8 min-[900px]:pl-[29px]"
+      >
+        {#if documents.length > 0}
+          <div class="flex min-w-0 flex-wrap items-center gap-2">
+            <div class="relative min-w-0">
+              <Search
+                size={13}
+                class="pointer-events-none absolute top-1/2 left-2.5 shrink-0 -translate-y-1/2 text-ink-faint"
+                aria-hidden="true"
+              />
+              <label class="sr-only" for="shelf-filter-name">{t("lookup.placeholder")}</label>
+              <input
+                id="shelf-filter-name"
+                name="filter-files"
+                type="search"
+                maxlength={256}
+                onkeydown={(event) => {
+                  if (event.key === "Escape") searchText = "";
+                }}
+                autocomplete="off"
+                class="input w-72 max-w-full py-1.5 pl-8 text-[12.5px]"
+                placeholder={t("lookup.placeholder")}
+                bind:value={searchText}
+              />
+            </div>
+            {#if filterSource || sources.length > 1}
+              <label class="sr-only" for="shelf-filter-source">{t("shelves.filterBySource")}</label>
+              <span class="select-wrap">
+                <select
+                  id="shelf-filter-source"
+                  name="filter-source"
+                  class="input select !w-auto !py-1.5 !text-[12.5px]"
+                  bind:value={filterSource}
+                >
+                  <option value={null}>{t("shelves.allSources")}</option>
+                  {#each sources as [id, label]}<option value={id}>{label}</option>{/each}
+                </select>
+                <svg
+                  viewBox="0 0 8 5"
+                  width="8"
+                  height="5"
+                  fill="none"
+                  class="pointer-events-none col-start-2 row-start-1 place-self-center text-ink-faint"
+                  aria-hidden="true"
+                >
+                  <path d="M.5.5 4 4 7.5.5" stroke="currentcolor" stroke-linecap="round" />
+                </svg>
+              </span>
+            {/if}
+            {#if filterType || fileTypes.length > 1}
+              <label class="sr-only" for="shelf-filter-type">{t("shelves.filterByType")}</label>
+              <span class="select-wrap">
+                <select
+                  id="shelf-filter-type"
+                  name="filter-type"
+                  class="input select !w-auto !py-1.5 !text-[12.5px]"
+                  bind:value={filterType}
+                >
+                  <option value={null}>{t("shelves.allTypes")}</option>
+                  {#each fileTypes as type}<option value={type}>{type}</option>{/each}
+                </select>
+                <svg
+                  viewBox="0 0 8 5"
+                  width="8"
+                  height="5"
+                  fill="none"
+                  class="pointer-events-none col-start-2 row-start-1 place-self-center text-ink-faint"
+                  aria-hidden="true"
+                >
+                  <path d="M.5.5 4 4 7.5.5" stroke="currentcolor" stroke-linecap="round" />
+                </svg>
+              </span>
+            {/if}
+            {#if filtersOn}
+              <button type="button" class="btn-ghost !py-1 !text-[12px]" onclick={clearFilters}>
+                <X size={12} class="shrink-0" aria-hidden="true" />
+                {t("shelves.clearFilters")}
+              </button>
+            {/if}
+          </div>
+        {/if}
+        {#if shelf.linkedFolders.length > 0}
+          <SyncedFoldersRow
+            folders={shelf.linkedFolders}
+            {filterSource}
+            onFilter={(id) => (filterSource = id)}
+            onUnlink={(linked) => unlinkSource(shelf, linked)}
+          />
+        {/if}
+      </div>
+    {/if}
 
     {#if documents.length === 0}
       <div class="flex min-h-48 flex-1 flex-col px-4 pb-4 min-[900px]:px-8">
@@ -569,7 +669,9 @@
         >
           <FolderPlus size={24} class="shrink-0 text-navy-500" aria-hidden="true" />
           <div class="flex flex-col items-center gap-1">
-            <p class="text-[0.9375rem] font-medium text-ink">{t("shelves.dropToFill")}</p>
+            <p class="text-[0.9375rem] font-medium text-ink">
+              {t(shelf.linkedFolders.length ? "shelves.syncedEmpty" : "shelves.dropToFill")}
+            </p>
             <p class="max-w-[42ch] text-[13px] text-pretty text-ink-soft">
               {t("shelves.dropTypes")}
             </p>
@@ -592,96 +694,6 @@
         </div>
       </div>
     {:else}
-      <div
-        class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-paper-line px-4 py-2.5 min-[900px]:pr-8 min-[900px]:pl-[29px]"
-      >
-        <div class="flex min-w-0 flex-wrap items-center gap-2">
-          <div class="relative min-w-0">
-            <Search
-              size={13}
-              class="pointer-events-none absolute top-1/2 left-2.5 shrink-0 -translate-y-1/2 text-ink-faint"
-              aria-hidden="true"
-            />
-            <label class="sr-only" for="shelf-filter-name">{t("lookup.placeholder")}</label>
-            <input
-              id="shelf-filter-name"
-              name="filter-files"
-              type="search"
-              maxlength={256}
-              onkeydown={(event) => {
-                if (event.key === "Escape") searchText = "";
-              }}
-              autocomplete="off"
-              class="input w-72 max-w-full py-1.5 pl-8 text-[12.5px]"
-              placeholder={t("lookup.placeholder")}
-              bind:value={searchText}
-            />
-          </div>
-          {#if filterSource || sourceLabels.length > 1}
-            <label class="sr-only" for="shelf-filter-source">{t("shelves.filterBySource")}</label>
-            <span class="select-wrap">
-              <select
-                id="shelf-filter-source"
-                name="filter-source"
-                class="input select !w-auto !py-1.5 !text-[12.5px]"
-                bind:value={filterSource}
-              >
-                <option value={null}>{t("shelves.allSources")}</option>
-                {#each sourceLabels as label}<option value={label}>{label}</option>{/each}
-              </select>
-              <svg
-                viewBox="0 0 8 5"
-                width="8"
-                height="5"
-                fill="none"
-                class="pointer-events-none col-start-2 row-start-1 place-self-center text-ink-faint"
-                aria-hidden="true"
-              >
-                <path d="M.5.5 4 4 7.5.5" stroke="currentcolor" stroke-linecap="round" />
-              </svg>
-            </span>
-          {/if}
-          {#if filterType || fileTypes.length > 1}
-            <label class="sr-only" for="shelf-filter-type">{t("shelves.filterByType")}</label>
-            <span class="select-wrap">
-              <select
-                id="shelf-filter-type"
-                name="filter-type"
-                class="input select !w-auto !py-1.5 !text-[12.5px]"
-                bind:value={filterType}
-              >
-                <option value={null}>{t("shelves.allTypes")}</option>
-                {#each fileTypes as type}<option value={type}>{type}</option>{/each}
-              </select>
-              <svg
-                viewBox="0 0 8 5"
-                width="8"
-                height="5"
-                fill="none"
-                class="pointer-events-none col-start-2 row-start-1 place-self-center text-ink-faint"
-                aria-hidden="true"
-              >
-                <path d="M.5.5 4 4 7.5.5" stroke="currentcolor" stroke-linecap="round" />
-              </svg>
-            </span>
-          {/if}
-          {#if filtersOn}
-            <button type="button" class="btn-ghost !py-1 !text-[12px]" onclick={clearFilters}>
-              <X size={12} class="shrink-0" aria-hidden="true" />
-              {t("shelves.clearFilters")}
-            </button>
-          {/if}
-        </div>
-        {#if shelf.linkedFolders.length > 0}
-          <SyncedFoldersRow
-            folders={shelf.linkedFolders}
-            {filterSource}
-            onFilter={(name) => (filterSource = name)}
-            onUnlink={(linked) => unlinkSource(shelf, linked)}
-          />
-        {/if}
-      </div>
-
       <div class="min-h-40 flex-1 overflow-y-auto {query ? '' : 'flex flex-col'}">
         {#if query}
           {#key JSON.stringify([filterType, filterSource, filterPii])}

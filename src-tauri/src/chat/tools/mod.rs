@@ -1,6 +1,6 @@
 //! OpenAI-style tools for Chat: search this Shelf, look around a citation,
 //! open a named file, search earlier conversations, (when allowed) the web,
-//! save the next answer as a document on the Shelf, and move files in the
+//! save the next answer as a file, and move files in the
 //! Shelf's folder.
 
 mod open;
@@ -327,7 +327,7 @@ impl ToolSet {
                 "type": "function",
                 "function": {
                     "name": SAVE_DOCUMENT,
-                    "description": "Save a document to this Shelf as a file. Use when the user asks you to create, write, or draft a document, report, letter, summary, or notes to keep. Pass only a short file name and the format, never the document text. After this call, write the whole document as your answer in Markdown.",
+                    "description": "Create a file from your next answer. Pass only a short file name and the format, never the document text.",
                     "parameters": {
                         "type": "object",
                         "properties": {
@@ -337,8 +337,8 @@ impl ToolSet {
                             },
                             "format": {
                                 "type": "string",
-                                "enum": ["docx", "md", "txt"],
-                                "description": "Leave this out for a Word file (docx). Use md or txt only when the user asks for Markdown or plain text.",
+                                "enum": ["docx", "md", "txt", "html", "csv", "tsv"],
+                                "description": "The format requested by the user. Defaults to Word (docx).",
                             }
                         },
                         "required": ["file_name"]
@@ -411,11 +411,9 @@ pub(crate) struct ToolCtx<'a> {
     pub open_next: HashMap<String, usize>,
     /// Message ids already in the standing prompt. `search_chats` skips them.
     pub exclude_message_ids: &'a [String],
-    /// Library Shelf that `save_document` writes to.
-    pub save_shelf_id: Option<&'a str>,
     /// Library Shelf whose linked folders `organize_files` may change.
     pub organize_shelf_id: Option<&'a str>,
-    /// File formats the user's message names (Markdown, plain text, Word).
+    /// File formats named in the current request.
     pub user_formats: &'a [DocFormat],
 }
 
@@ -567,36 +565,25 @@ pub(crate) async fn run_tool(call: &ToolCall, tool: &ToolCtx<'_>) -> ToolOutcome
 
 /// Record the save; the document itself is the next answer.
 fn save_document(tool: &ToolCtx<'_>, call: &ToolCall) -> ToolOutcome {
-    let Some(shelf_id) = tool.save_shelf_id else {
-        return ToolOutcome::reply("Saving needs a Shelf. Answer normally.");
-    };
     let (raw, asked) = save_args(call);
     let format = save_doc::choose_format(asked, tool.user_formats);
-    let stem = save_doc::sanitize_stem(&raw);
-    let label = save_doc::file_label(&stem, format);
-    let room = save_doc::shelf_has_room(tool.ctx, shelf_id);
-    let message = if room {
-        format!(
-            "Rebost will save your next answer as \"{label}\" on this Shelf when it is complete. \
-Now write the complete document as your answer, in Markdown, starting with a # title. \
-Write only the document: no tool calls, no notes about saving, no preamble."
-        )
-    } else {
-        format!(
-            "This Shelf is full, so \"{label}\" cannot be saved. Tell the user the Shelf has \
-reached its file limit, then write the document as your answer so they can copy it."
-        )
+    let request = SaveRequest {
+        target: save_doc::SaveTarget::new(tool.thread_id, tool.shelf_id),
+        stem: save_doc::sanitize_stem(&raw),
+        format,
+    };
+    let label = request.file_label();
+    let instructions = match format {
+        DocFormat::Html => "Write one complete, self-contained HTML page in a single html code block. Include all CSS and JavaScript inline.",
+        DocFormat::Csv => "Write the CSV in a single csv code block, with comma-separated columns.",
+        DocFormat::Tsv => "Write the TSV in a single tsv code block, with a tab between columns.",
+        _ => "Write the complete document as your answer in Markdown, starting with a # title.",
     };
     ToolOutcome {
-        message,
+        message: format!("Rebost will save your next answer as \"{label}\". {instructions} Output only the file contents."),
         change: SourceChange::None,
         file: Some(clip_label(&label)),
-        save: Some(SaveRequest {
-            shelf_id: shelf_id.to_string(),
-            stem,
-            format,
-            refused: (!room).then(|| save_doc::ERROR_SHELF_FULL.to_string()),
-        }),
+        save: Some(request),
         moved: None,
     }
 }
@@ -870,7 +857,7 @@ impl AnswerHoldback {
 
     pub(crate) fn is_toolish(text: &str) -> bool {
         let t = text.trim_start();
-        if Self::fenced_prose(t) == Some(true) {
+        if Self::fenced_prose(t) == Some(true) || Self::starts_html(t) {
             return false;
         }
         t.starts_with('{')
@@ -889,17 +876,20 @@ impl AnswerHoldback {
             || t.starts_with("call:")
     }
 
-    /// Whether text opening with a code fence is a document rather than a
-    /// tool dump. A ```markdown fence is always a document. A bare or
-    /// ```text fence (the ones `save_doc::unwrap_fence` also unwraps) is a
-    /// document unless its first line inside looks like a tool call. `None`
-    /// means not decided yet: the fence line or its first content is still
-    /// streaming in, or the text is not a fence.
+    fn starts_html(text: &str) -> bool {
+        ["<!doctype html", "<html>", "<html "].iter().any(|prefix| {
+            text.get(..prefix.len())
+                .is_some_and(|start| start.eq_ignore_ascii_case(prefix))
+        })
+    }
+
+    /// Keep a partial fence hidden until its language or first line
+    /// distinguishes a document from a serialized tool call.
     fn fenced_prose(t: &str) -> Option<bool> {
         let rest = t.strip_prefix("```")?;
         let newline = rest.find(['\n', '\r'])?;
         match rest[..newline].trim().to_ascii_lowercase().as_str() {
-            "markdown" | "md" => Some(true),
+            "markdown" | "md" | "html" | "htm" | "csv" | "tsv" => Some(true),
             "" | "text" => {
                 let inner = rest[newline..].trim_start();
                 if inner.is_empty() {
@@ -914,7 +904,7 @@ impl AnswerHoldback {
 
     fn looks_like_prose(text: &str) -> bool {
         let t = text.trim_start();
-        if Self::fenced_prose(t) == Some(true) {
+        if Self::fenced_prose(t) == Some(true) || Self::starts_html(t) {
             return true;
         }
         if t.is_empty() || Self::is_toolish(t) {
@@ -1037,7 +1027,10 @@ mod tests {
             ["file_name", "format"],
             "no field for the document text"
         );
-        assert_eq!(props["format"]["enum"], json!(["docx", "md", "txt"]));
+        assert_eq!(
+            props["format"]["enum"],
+            json!(["docx", "md", "txt", "html", "csv", "tsv"])
+        );
         assert!(function["description"]
             .as_str()
             .unwrap()
@@ -1073,6 +1066,25 @@ mod tests {
         let mut gate = AnswerHoldback::new(true);
         assert!(gate.push("```json\n{\"name\":\"save_document\"}").is_none());
         assert!(!gate.released());
+    }
+
+    #[test]
+    fn file_contents_stream_without_releasing_tool_calls() {
+        for document in [
+            "```html\n<html>",
+            "```CSV\na,b",
+            "```tsv\na\tb",
+            "<!DOCTYPE html>",
+            "<html lang=\"ca\">",
+        ] {
+            let mut gate = AnswerHoldback::new(true);
+            assert!(gate.push(&document[..2]).is_none());
+            assert_eq!(gate.push(&document[2..]).as_deref(), Some(document));
+        }
+        assert!(AnswerHoldback::is_toolish("<save_document>"));
+        assert!(AnswerHoldback::is_toolish(
+            "```json\n{\"name\":\"save_document\"}"
+        ));
     }
 
     #[test]

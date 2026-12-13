@@ -37,7 +37,7 @@ export interface ShelfView {
   stats: ShelfStats;
   threadId?: string | null;
   thinkLevel: ThinkLevel;
-  /** How many files this Shelf reads. New files past it are left unread. */
+  /** Scan budget for imported and synced files. Chat outputs do not use it. */
   fileLimit: number;
 }
 
@@ -161,9 +161,10 @@ export interface ChatActivityStep {
   file?: string | null;
 }
 
-export type SaveFormat = "docx" | "md" | "txt";
+export const SAVE_FORMATS = ["docx", "md", "txt", "html", "csv", "tsv"] as const;
+export type SaveFormat = (typeof SAVE_FORMATS)[number];
 
-/** An answer saved as a file on the Shelf, or why it was not. */
+/** A file kept with the conversation or saved to a Shelf. */
 export interface SavedDocument {
   status: "saved" | "failed" | "undone";
   fileName: string;
@@ -172,7 +173,6 @@ export interface SavedDocument {
   documentId?: string;
   path?: string;
   hash?: string;
-  /** `shelf-full`, or a short reason. */
   error?: string;
 }
 
@@ -605,6 +605,10 @@ export const api = {
   chatCancel: (messageId: string) => invoke<void>("chat_cancel", { messageId }),
   chatSaveMessage: (threadId: string, messageId: string, format: SaveFormat) =>
     invoke<SavedDocument>("chat_save_message", { threadId, messageId, format }),
+  chatOpenSaved: (threadId: string, messageId: string) =>
+    invoke<void>("chat_open_saved", { threadId, messageId }),
+  chatExportSaved: (threadId: string, messageId: string) =>
+    invoke<boolean>("chat_export_saved", { threadId, messageId }),
   chatUndoSave: (threadId: string, messageId: string) =>
     invoke<SavedDocument>("chat_undo_save", { threadId, messageId }),
   warmEngine: () => invoke<void>("warm_engine"),

@@ -10,7 +10,7 @@
   }: {
     shelfId: string;
     value: number;
-    /** Files on the Shelf now. */
+    /** Files counted against the scan limit. */
     files: number;
   } = $props();
 

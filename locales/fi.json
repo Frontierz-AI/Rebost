@@ -199,7 +199,7 @@
   },
   "chat": {
     "dropHint": "Pudota tiedostot tähän keskusteluun",
-    "deleteConversation": "Poistetaanko tämä keskustelu? Tätä ei voi perua.",
+    "deleteConversation": "Poistetaanko tämä keskustelu? Tätä ei voi perua. Myös vain tähän keskusteluun tallennetut tiedostot poistetaan.",
     "delete": "Poista",
     "readEarlier": "Lue aiemmat viestit",
     "readMore": "Lue lisää",
@@ -276,13 +276,20 @@
     "saveFormatDocx": "Word (.docx)",
     "saveFormatMd": "Markdown (.md)",
     "saveFormatTxt": "Teksti (.txt)",
+    "saveFormatHtml": "HTML (.html)",
+    "saveFormatCsv": "CSV (.csv)",
+    "saveFormatTsv": "TSV (.tsv)",
     "saving": "Tallennetaan…",
     "savedTo": "Tallennettu: %{file}",
+    "saveAs": "Tallenna nimellä…",
+    "copySaved": "Kopio tallennettu",
+    "doubleClickOpen": "Avaa kaksoisnapsauttamalla",
+    "onShelf": "Tallennettu hyllylle",
+    "inConversation": "Tallennettu tähän keskusteluun",
+    "viewCode": "Näytä koodi",
     "saveOpen": "Avaa",
     "saveUndo": "Kumoa",
-    "saveUndone": "%{file} poistettiin hyllyltä",
-    "saveShelfFull": "%{file} jäi tallentamatta: hylly on täynnä. Nosta tiedostorajaa Hyllyt-näkymässä.",
-    "saveFailedNamed": "%{file} jäi tallentamatta: %{reason}",
+    "saveUndone": "%{file} poistettu",
     "writtenByRebost": "Rebostin kirjoittama",
     "writtenByRebostTitle": "Rebost kirjoitti tämän tiedoston aiemman vastauksen pohjalta. Se ei ole riippumaton lähde.",
     "saveSourcesHeading": "Lähteet",
@@ -380,6 +387,7 @@
     "syncFolderHint": "Liitä kansio tältä tietokoneelta. Sinne tulevat uudet tiedostot näkyvät täällä.",
     "emptyRegion": "Tyhjä hylly",
     "dropToFill": "Pudota tiedostot tälle hyllylle",
+    "syncedEmpty": "Synkronoitujen kansioiden uudet tiedostot näkyvät tässä.",
     "dropTypes": "PDF-tiedostot, Office-asiakirjat, laskentataulukot, esitykset, sähköpostit ja verkkosivut. Rebost lukee ne tällä tietokoneella.",
     "filterBySource": "Suodata lähteen mukaan",
     "filterByType": "Suodata tyypin mukaan",
@@ -403,15 +411,12 @@
     "thinkLight": "Kevyt",
     "thinkDeep": "Perusteellinen",
     "thinkHint": "Kevyt ja Perusteellinen vievät enemmän aikaa.",
-    "fileLimit": "Montako tiedostoa tämä hylly lukee",
+    "fileLimit": "Lukuraja",
     "fileLimitChoice": "Enintään %{count} tiedostoa",
-    "fileLimitHint": "Useamman tiedoston lukeminen kestää kauemmin ja vie enemmän levytilaa.",
-    "fileLimitOver": "Tällä hyllyllä on %{count} tiedostoa. Ne kaikki säilyvät, mutta uusia tiedostoja ei lisätä.",
-    "capFull": "Tällä hyllyllä on jo %{limit} tiedostoa.",
-    "capAddedOne": "Lisättiin 1 tiedosto. Tämä hylly lukee enintään %{limit} tiedostoa; loput jäivät lukematta.",
-    "capAddedMany": "Lisättiin %{count} tiedostoa. Tämä hylly lukee enintään %{limit} tiedostoa; loput jäivät lukematta.",
+    "fileLimitHint": "Chatissa luotuja tiedostoja ei lasketa mukaan tähän rajaan.",
+    "fileLimitOver": "Kaikki %{count} jo luettua tiedostoa säilyvät.",
+    "scanLimit": "Rebost lukee enintään %{limit} tiedostoa. Muut jäävät lukematta.",
     "capRaise": "Jos haluat lukea lisää, nosta kohtaa ”%{setting}” tämän hyllyn yläosassa.",
-    "capRemove": "Poista joitakin tiedostoja, jotta voit lisätä uusia.",
     "noMatch": "Yksikään tiedosto ei vastaa näitä suodattimia",
     "tryDifferentFilter": "Kokeile toista nimeä, lähdettä tai tyyppiä.",
     "colFile": "Tiedosto",
@@ -689,11 +694,10 @@
     "modelsFolderNoAis": "Tekoälysi eivät ole siinä kansiossa. Valitse kansio, jossa ne ovat, tai käytä Rebostin omaa kansiota.",
     "modelsFolderNested": "Kansio on nykyisen tekoälykansiosi sisällä tai sisältää sen. Valitse erillinen kansio.",
     "openFailed": "Rebost ei voinut avata sitä. Tarkista, mikä sovellus avaa tämän tiedostotyypin, ja yritä uudelleen.",
-    "saveNeedsShelf": "Valitse tälle keskustelulle hylly, niin voit tallentaa asiakirjoja.",
     "saveEmpty": "Tallennettavaa tekstiä ei ole.",
-    "saveFailed": "Rebost ei voinut kirjoittaa tiedostoa hyllyn kansioon.",
-    "saveUndoFailed": "Asiakirjaa ei voi poistaa täältä.",
-    "saveUndoChanged": "Tiedosto muuttui sen jälkeen, kun Rebost tallensi sen, joten se säilytettiin. Poista se Hyllyt-näkymässä.",
+    "saveIncomplete": "Pyydä tekoälyä kirjoittamaan koko tiedosto yhteen koodilohkoon.",
+    "saveFailed": "Rebost ei voinut tallentaa tiedostoa. Yritä uudelleen.",
+    "saveUndoChanged": "Rebost säilytti tiedoston, koska sitä on muutettu tallennuksen jälkeen.",
     "selectionChanged": "Valinta on muuttunut. Tarkista uusin versio avaamalla tiedostot uudelleen."
   },
   "pii": {
@@ -843,6 +847,20 @@
         "open": {
           "lead": "Avaa Rebostilla.",
           "body": "Valitse tiedoston Avaa sovelluksessa -valikosta Rebost. Valitse uusi keskustelu tai hylly ennen kopiointia."
+        }
+      },
+      "v1_5_1": {
+        "formats": {
+          "lead": "Luo sivuja ja taulukoita.",
+          "body": "Pyydä HTML-sivu tai CSV- tai TSV-tiedosto. Avaa sivu kaksoisnapsauttamalla sitä keskustelussa."
+        },
+        "files": {
+          "lead": "Säilytä tiedostoja keskustelussa.",
+          "body": "Jos et valitse hyllyä, tiedostot jäävät keskusteluun. Valitse Tallenna nimellä… ja tallenna kopio haluamaasi paikkaan."
+        },
+        "folders": {
+          "lead": "Aloita tyhjästä kansiosta.",
+          "body": "Yhdistä kansio nyt ja lisää tiedostot myöhemmin. Keskustelussa voi tallentaa tiedostoja myös lukurajan täytyttyä."
         }
       }
     }

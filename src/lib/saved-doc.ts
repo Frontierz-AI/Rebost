@@ -1,26 +1,18 @@
-import { userFacingError, type SavedDocument, type SaveFormat, type StoredMessage } from "./api";
-
-/** Formats the Save to Shelf menu offers, default first. */
-export const SAVE_FORMATS: readonly SaveFormat[] = ["docx", "md", "txt"];
-
-/** Error code the backend uses when the Shelf has reached its file limit. */
-export const SHELF_FULL = "shelf-full";
+import { marked } from "marked";
+import type { SavedDocument, SaveFormat, StoredMessage } from "./api";
 
 export const SAVE_FORMAT_LABEL_KEYS: Record<SaveFormat, string> = {
   docx: "chat.saveFormatDocx",
   md: "chat.saveFormatMd",
   txt: "chat.saveFormatTxt",
+  html: "chat.saveFormatHtml",
+  csv: "chat.saveFormatCsv",
+  tsv: "chat.saveFormatTsv",
 };
 
-/** The button shows on a finished answer when the conversation has a library Shelf. */
-export function canSaveToShelf(
-  message: StoredMessage,
-  shelfId: string | null | undefined,
-  busy = false,
-): boolean {
+export function canSave(message: StoredMessage, busy = false): boolean {
   return (
     !busy &&
-    !!shelfId &&
     message.role === "assistant" &&
     message.status === "done" &&
     message.text.trim().length > 0 &&
@@ -28,56 +20,26 @@ export function canSaveToShelf(
   );
 }
 
-export interface SavedNotice {
-  key: string;
-  params: Record<string, string>;
-  tone: "ok" | "muted" | "error";
-  canOpen: boolean;
-  canUndo: boolean;
+const htmlPage = /(?:<!doctype\s+html[^>]*>\s*)?<html\b[^>]*>[\s\S]*<\/html\s*>/i;
+
+/** View code and Copy use the file contents, without the surrounding reply. */
+export function answerText({ saved, text }: StoredMessage): string {
+  if (saved?.status !== "saved" || !["html", "csv", "tsv"].includes(saved.format)) return text;
+  for (const token of marked.lexer(text)) {
+    if (token.type !== "code") continue;
+    const lang = token.lang?.toLowerCase().split(/\s/)[0];
+    if (!lang || lang === saved.format || (lang === "htm" && saved.format === "html"))
+      return token.text;
+  }
+  return saved.format === "html" ? (text.match(htmlPage)?.[0] ?? text) : text;
 }
 
-/** What to say under an answer about its saved file. */
-export function savedNotice(saved: SavedDocument | null | undefined): SavedNotice | null {
-  if (!saved) return null;
-  const file = saved.fileName;
-  switch (saved.status) {
-    case "saved":
-      return {
-        key: "chat.savedTo",
-        params: { file },
-        tone: "ok",
-        canOpen: !!saved.path,
-        canUndo: !!saved.path,
-      };
-    case "undone":
-      return {
-        key: "chat.saveUndone",
-        params: { file },
-        tone: "muted",
-        canOpen: false,
-        canUndo: false,
-      };
-    case "failed":
-      return saved.error === SHELF_FULL
-        ? {
-            key: "chat.saveShelfFull",
-            params: { file },
-            tone: "error",
-            canOpen: false,
-            canUndo: false,
-          }
-        : {
-            key: "chat.saveFailedNamed",
-            params: { file, reason: userFacingError(saved.error ?? "errors.saveFailed") },
-            tone: "error",
-            canOpen: false,
-            canUndo: false,
-          };
-    default: {
-      const _exhaustive: never = saved.status;
-      return _exhaustive;
-    }
-  }
+/** Answers already in the conversation can contain a complete file too. */
+export function suggestedFormat(message: StoredMessage): SaveFormat {
+  const block = message.text.match(/^\s*(?:```|~~~)(html?|csv|tsv)\s*$/im)?.[1]?.toLowerCase();
+  if (block === "csv" || block === "tsv") return block;
+  if (block || htmlPage.test(message.text)) return "html";
+  return message.saved?.format ?? "docx";
 }
 
 /** Messages with one answer's saved file replaced. */

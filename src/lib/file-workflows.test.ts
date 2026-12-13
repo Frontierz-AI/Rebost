@@ -1,8 +1,16 @@
 /** @vitest-environment jsdom */
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { flushSync, mount, tick, unmount } from "svelte";
-import { api, events, type DocumentMeta, type ShelfHit, type ShelfView } from "./api";
-import { app, chatState, closeConversation } from "./stores.svelte";
+import {
+  api,
+  events,
+  type DocumentMeta,
+  type ShelfHit,
+  type ShelfView,
+  type StoredMessage,
+  type SavedDocument,
+} from "./api";
+import { app, chatState, closeConversation, setNotifier } from "./stores.svelte";
 import { applyLocale } from "./i18n.svelte";
 import { popupNativeMenu } from "./native-menu";
 import ChatComposer from "./components/ChatComposer.svelte";
@@ -12,6 +20,9 @@ import ShelfMatches from "./components/ShelfMatches.svelte";
 import RecordingActions from "./components/RecordingActions.svelte";
 import ShelfDocumentTable from "./components/ShelfDocumentTable.svelte";
 import OpenFiles from "./components/OpenFiles.svelte";
+import ChatFile from "./components/ChatFile.svelte";
+import ShelvesView from "./views/ShelvesView.svelte";
+import * as files from "./files";
 
 vi.mock("./platform", () => ({
   isMac: () => true,
@@ -74,6 +85,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   if (mounted) await unmount(mounted);
+  setNotifier(() => {});
   app.shelves = [];
   app.openShelfId = null;
   app.view = "chat";
@@ -300,4 +312,156 @@ it("keeps the Shelf opened while an Open With copy finishes in the background", 
   await vi.waitFor(() => expect(pending).toHaveBeenCalledTimes(2));
   expect(copy).toHaveBeenCalledWith("contracts", paths);
   expect(app.openShelfId).toBe("clients");
+});
+
+const page: SavedDocument = {
+  status: "saved",
+  fileName: "Juego.html",
+  format: "html",
+  path: "/test/Juego.html",
+};
+const reply: StoredMessage = {
+  id: "m_page",
+  role: "assistant",
+  status: "done",
+  ts: "2026-01-01T00:00:00Z",
+  text: "Aquí tienes el código.\n```html\n<html>Juego</html>\n```",
+  sources: [],
+};
+
+it("keeps an empty linked folder visible and ready for the first file", async () => {
+  const toast = vi.fn();
+  setNotifier(toast);
+  const empty: ShelfView = {
+    id: "s",
+    name: "Desde cero",
+    managedPath: "/test/s",
+    thinkLevel: "off",
+    fileLimit: 1000,
+    linkedFolders: [],
+    stats: {
+      files: 0,
+      waiting: 0,
+      searchable: 0,
+      reading: 0,
+      errors: 0,
+      filesWithPii: 0,
+      pii: { total: 0, categories: {} },
+    },
+  };
+  const linked = {
+    ...empty,
+    linkedFolders: [{ sourceId: "l_1", path: "/test/Nueva", label: "Nueva" }],
+  };
+  vi.spyOn(files, "listenFileDrop").mockReturnValue(() => {});
+  vi.spyOn(api, "shelfAddLinked").mockResolvedValue({ shelf: linked, queued: 0, atLimit: false });
+  vi.spyOn(api, "shelvesList").mockResolvedValue([linked]);
+  vi.spyOn(api, "shelfDocuments").mockResolvedValue([]);
+  app.view = "shelves";
+  app.openShelfId = "s";
+  app.shelves = [empty];
+  chatState.selectedShelfId = null;
+  mounted = mount(ShelvesView, { target });
+  flushSync();
+  const button = [...target.querySelectorAll("button")].find((b) =>
+    b.textContent?.includes("Sincronizar carpeta"),
+  );
+  expect(button).toBeTruthy();
+  button!.click();
+  await vi.waitFor(() => expect(target.textContent).toContain("Nueva"));
+  expect(target.textContent).toContain("aparecerán aquí");
+  expect(chatState.selectedShelfId).toBe("s");
+  expect(toast).not.toHaveBeenCalled();
+  app.documents.s = [{ ...doc, sourceId: "l_1", sourceType: "linked", sourceLabel: "Nueva" }];
+  await tick();
+  expect(target.textContent).toContain("meeting.mp3");
+  expect(target.textContent).toContain("Nueva");
+  app.documents.s = [
+    ...app.documents.s,
+    {
+      ...doc,
+      id: "d_game",
+      fileName: "Juego.html",
+      sourceId: "imported",
+      format: "html",
+      writtenByRebost: true,
+    },
+  ];
+  await tick();
+  const filter = target.querySelector<HTMLSelectElement>("#shelf-filter-source")!;
+  expect(filter.textContent).toContain("Rebost");
+  filter.value = "chat";
+  filter.dispatchEvent(new Event("change"));
+  await tick();
+  expect(target.textContent).toContain("Juego.html");
+  expect(target.textContent).not.toContain("meeting.mp3");
+  target.querySelector<HTMLButtonElement>("[data-synced-chip] button")!.click();
+  await tick();
+  expect(target.textContent).toContain("meeting.mp3");
+  expect(target.textContent).not.toContain("Juego.html");
+});
+
+it("opens a saved HTML file only on double-click or explicit Open", async () => {
+  const open = vi.spyOn(api, "chatOpenSaved").mockResolvedValue(undefined);
+  const copy = vi.spyOn(api, "chatExportSaved").mockResolvedValue(false);
+  mounted = mount(ChatFile, {
+    target,
+    props: { message: { ...reply, saved: page }, threadId: "t_a", shelfId: null },
+  });
+  flushSync();
+  expect(target.textContent).toContain("Guardado en esta conversación");
+  const file = target.querySelector('button[aria-label="Abrir Juego.html"]')!;
+  file.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+  expect(open).not.toHaveBeenCalled();
+  file.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, detail: 2 }));
+  await tick();
+  expect(open).toHaveBeenCalledExactlyOnceWith("t_a", "m_page");
+  const button = (text: string) =>
+    [...target.querySelectorAll("button")].find((b) => b.textContent?.trim() === text)!;
+  await vi.waitFor(() => expect(button("Abrir").disabled).toBe(false));
+  button("Abrir").click();
+  await tick();
+  expect(open).toHaveBeenCalledTimes(2);
+  await vi.waitFor(() => expect(button("Guardar como…").disabled).toBe(false));
+  button("Guardar como…").click();
+  await tick();
+  expect(copy).toHaveBeenCalledExactlyOnceWith("t_a", "m_page");
+  expect(target.textContent).toContain("Juego.html");
+});
+
+it("keeps the file in the conversation even if Save As is cancelled", async () => {
+  chatState.activeThreadId = "t_a";
+  chatState.messages = [reply];
+  const create = vi.spyOn(api, "chatSaveMessage").mockResolvedValue(page);
+  const copy = vi.spyOn(api, "chatExportSaved").mockResolvedValue(false);
+  mounted = mount(ChatFile, { target, props: { message: reply, threadId: "t_a", shelfId: null } });
+  flushSync();
+  expect(target.querySelector("select")!.value).toBe("html");
+  target.querySelector("button")!.click();
+  await vi.waitFor(() => expect(copy).toHaveBeenCalledExactlyOnceWith("t_a", "m_page"));
+  expect(create).toHaveBeenCalledExactlyOnceWith("t_a", "m_page", "html");
+  expect(chatState.messages[0]?.saved).toEqual(page);
+});
+
+it("recovers a fenced page on a Shelf without opening a chooser or changing another chat", async () => {
+  chatState.activeThreadId = "t_a";
+  const failed = {
+    ...reply,
+    saved: { ...page, fileName: "game.docx", format: "docx", status: "failed" },
+  } as StoredMessage;
+  const save = vi.spyOn(api, "chatSaveMessage").mockImplementation(async () => {
+    chatState.activeThreadId = "t_b";
+    chatState.messages = [reply];
+    return { ...page, shelfId: "s", documentId: "d_game" };
+  });
+  const copy = vi.spyOn(api, "chatExportSaved");
+  mounted = mount(ChatFile, { target, props: { message: failed, threadId: "t_a", shelfId: "s" } });
+  flushSync();
+  expect(target.querySelector("select")!.value).toBe("html");
+  expect(target.textContent).toContain("Guardar en el estante");
+  target.querySelector("button")!.click();
+  await tick();
+  expect(save).toHaveBeenCalledExactlyOnceWith("t_a", "m_page", "html");
+  expect(copy).not.toHaveBeenCalled();
+  expect(chatState.messages[0]?.saved).toBeUndefined();
 });

@@ -199,7 +199,7 @@
   },
   "chat": {
     "dropHint": "Přetažením sem přidáš soubory do této konverzace",
-    "deleteConversation": "Smazat tuto konverzaci? Tohle nejde vrátit.",
+    "deleteConversation": "Smazat tuto konverzaci? Tohle nejde vrátit. Smažou se i soubory uložené jen v této konverzaci.",
     "delete": "Smazat",
     "readEarlier": "Zobrazit starší zprávy",
     "readMore": "Číst dál",
@@ -276,13 +276,20 @@
     "saveFormatDocx": "Word (.docx)",
     "saveFormatMd": "Markdown (.md)",
     "saveFormatTxt": "Text (.txt)",
+    "saveFormatHtml": "HTML (.html)",
+    "saveFormatCsv": "CSV (.csv)",
+    "saveFormatTsv": "TSV (.tsv)",
     "saving": "Ukládá se…",
     "savedTo": "Uloženo jako %{file}",
+    "saveAs": "Uložit jako…",
+    "copySaved": "Kopie uložena",
+    "doubleClickOpen": "Otevřete dvojklikem",
+    "onShelf": "Uloženo na polici",
+    "inConversation": "Uloženo v této konverzaci",
+    "viewCode": "Zobrazit kód",
     "saveOpen": "Otevřít",
     "saveUndo": "Zpět",
-    "saveUndone": "%{file} byl odebrán z police",
-    "saveShelfFull": "%{file} nebyl uložen: tato police je plná. Zvyšte limit souborů v Policích.",
-    "saveFailedNamed": "%{file} nebyl uložen: %{reason}",
+    "saveUndone": "Soubor %{file} byl odebrán",
     "writtenByRebost": "napsal Rebost",
     "writtenByRebostTitle": "Tento soubor napsal Rebost z dřívější odpovědi. Není to nezávislý důkaz.",
     "saveSourcesHeading": "Zdroje",
@@ -380,6 +387,7 @@
     "syncFolderHint": "Propoj složku z tohoto počítače. Nové soubory v ní se objeví i tady.",
     "emptyRegion": "Prázdná police",
     "dropToFill": "Přetažením sem přidáš soubory na tuto polici",
+    "syncedEmpty": "Zde se zobrazí nové soubory v synchronizovaných složkách.",
     "dropTypes": "PDF, dokumenty Office, tabulky, prezentace, e-maily a webové stránky. Rebost je čte na tomto počítači.",
     "filterBySource": "Filtrovat podle zdroje",
     "filterByType": "Filtrovat podle typu",
@@ -403,15 +411,12 @@
     "thinkLight": "Zběžně",
     "thinkDeep": "Do hloubky",
     "thinkHint": "Režimy Zběžně a Do hloubky potřebují více času.",
-    "fileLimit": "Kolik souborů tato police čte",
+    "fileLimit": "Limit načítání",
     "fileLimitChoice": "Až %{count} souborů",
-    "fileLimitHint": "Více souborů se čte déle a zabere víc místa na disku.",
-    "fileLimitOver": "Tato police má %{count} souborů. Všechny zůstanou, ale nové soubory se už nepřidají.",
-    "capFull": "Tato police už má %{limit} souborů.",
-    "capAddedOne": "Přidán 1 soubor. Tato police čte až %{limit} souborů; zbytek zůstal nepřečtený.",
-    "capAddedMany": "Přidané soubory: %{count}. Tato police čte až %{limit} souborů; zbytek zůstal nepřečtený.",
+    "fileLimitHint": "Soubory vytvořené v Chat se do limitu nezapočítávají.",
+    "fileLimitOver": "Všech %{count} načtených souborů zůstane zachováno.",
+    "scanLimit": "Rebost načte až %{limit} souborů. Ostatní zůstanou nepřečtené.",
     "capRaise": "Chcete-li číst víc, zvyšte „%{setting}“ nahoře na této polici.",
-    "capRemove": "Chcete-li přidat další, odeberte některé soubory.",
     "noMatch": "Těmto filtrům neodpovídá žádný soubor",
     "tryDifferentFilter": "Zkus jiný název, zdroj nebo typ.",
     "colFile": "Soubor",
@@ -689,11 +694,10 @@
     "modelsFolderNoAis": "Tvé AI v té složce nejsou. Vyber složku, kde jsou, nebo použij složku Rebostu.",
     "modelsFolderNested": "Ta složka je uvnitř složky, kde teď máš AI, nebo ji obsahuje. Vyber samostatnou složku.",
     "openFailed": "Rebost to nemohl otevřít. Zkontrolujte, která aplikace otevírá tento typ souboru, a zkuste to znovu.",
-    "saveNeedsShelf": "Pro ukládání dokumentů vyberte pro tuto konverzaci polici.",
     "saveEmpty": "Není co uložit.",
-    "saveFailed": "Rebost nemohl zapsat soubor do složky police.",
-    "saveUndoFailed": "Tento dokument odsud nelze odebrat.",
-    "saveUndoChanged": "Soubor se změnil poté, co ho Rebost uložil, proto zůstal zachován. Odeberte ho v Policích.",
+    "saveIncomplete": "Požádejte AI, aby celý soubor napsala do jednoho bloku kódu.",
+    "saveFailed": "Rebost nemohl soubor uložit. Zkuste to znovu.",
+    "saveUndoChanged": "Rebost soubor zachoval, protože byl po uložení změněn.",
     "selectionChanged": "Výběr se změnil. Otevřete soubory znovu a ověřte aktuální verzi."
   },
   "pii": {
@@ -843,6 +847,20 @@
         "open": {
           "lead": "Otevřít v aplikaci Rebost.",
           "body": "V nabídce souboru zvolte Otevřít v aplikaci a vyberte Rebost. Před kopírováním vyberte nový rozhovor nebo polici."
+        }
+      },
+      "v1_5_1": {
+        "formats": {
+          "lead": "Vytvářejte stránky a tabulky.",
+          "body": "Požádejte o stránku HTML nebo soubor CSV či TSV. Stránku otevřete dvojklikem v chatu."
+        },
+        "files": {
+          "lead": "Ukládejte soubory v konverzaci.",
+          "body": "Bez police zůstanou soubory v chatu. Pomocí volby „Uložit jako…“ si kopii uložíte kamkoli."
+        },
+        "folders": {
+          "lead": "Začněte s prázdnou složkou.",
+          "body": "Propojte ji teď a soubory přidejte později. Chat může dál ukládat soubory i po dosažení limitu načítání."
         }
       }
     }

@@ -1,6 +1,19 @@
-/** Visible name for a conversation-only upload Shelf. */
+import type { DocumentMeta } from "./api";
 import { t } from "./i18n.svelte";
 
+/** Chat files share the managed folder with imports but have a distinct origin. */
+export function sourceKey(doc: DocumentMeta): string {
+  return doc.writtenByRebost ? "chat" : doc.sourceId;
+}
+
+export function documentOrigin(doc: DocumentMeta): string {
+  if (doc.writtenByRebost) return t("appName");
+  return doc.sourceType === "imported"
+    ? t("shelves.imported")
+    : t("documents.linked", { label: doc.sourceLabel });
+}
+
+/** Visible name for a conversation-only upload Shelf. */
 export function uploadedFilesLabel(): string {
   return t("shelves.uploadedFiles");
 }
