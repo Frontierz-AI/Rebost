@@ -5,6 +5,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.5.2] - 2026-12-15
+
+This is a maintenance release. It adds no new features.
+
+### Changed
+
+- Updated Tauri 2.13.1, Svelte 5.61, Lucide 1.91 and current Rust packages.
+
 ## [1.5.1] - 2026-12-13
 
 ### Added
@@ -869,7 +877,8 @@ First release. Rebost is a desktop application that runs an AI on the machine wh
 - App data on Mac and Linux is readable only by the operating-system user account that installed it.
 - Diagnostics do not send log contents into the window.
 
-[Unreleased]: https://github.com/Frontierz-AI/Rebost/compare/v1.5.1...HEAD
+[Unreleased]: https://github.com/Frontierz-AI/Rebost/compare/v1.5.2...HEAD
+[1.5.2]: https://github.com/Frontierz-AI/Rebost/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/Frontierz-AI/Rebost/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/Frontierz-AI/Rebost/compare/v1.4.1...v1.5.0
 [1.4.1]: https://github.com/Frontierz-AI/Rebost/compare/v1.4.0...v1.4.1
