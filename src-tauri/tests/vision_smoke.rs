@@ -120,6 +120,7 @@ async fn images_reach_the_model_and_survive_reopening() {
         .push(images::data_url(&app.ctx.paths, &thread.id, &image.id, false).unwrap());
     let direct = engine
         .chat_once(
+            rebost::engine::Round::Answer,
             &[probe],
             0.0,
             64,

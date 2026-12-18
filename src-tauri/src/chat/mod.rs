@@ -43,7 +43,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use crate::core::Ctx;
-use crate::engine::{ChatMessage, ChatOptions, ChatOutput, ChatThinking, Engine, StreamEvent};
+use crate::engine::{
+    ChatMessage, ChatOptions, ChatOutput, ChatThinking, Engine, Round, StreamEvent,
+};
 use crate::search::{fold_ws, gate};
 use crate::shelf::ThinkLevel;
 use crate::types::{DocStatus, DocumentMeta, SourcePassage};
@@ -569,6 +571,7 @@ async fn generate_with_tools(
     let mut answer_only = turn.focused;
     let mut did_answer_retry = false;
     let mut continued_once = false;
+    let mut offered_tools = false;
     let prompt_len = turn.messages.len();
     let mut thinking = match think {
         ThinkLevel::Deep => ChatThinking::Deep,
@@ -600,7 +603,13 @@ async fn generate_with_tools(
         let offer_tools = !answer_only && rounds < max_rounds && allowed.any();
         // Use the same sampling for a short meeting and each chapter of a longer one.
         let temperature = if turn.chapters.is_empty() { 0.7 } else { 0.0 };
-        let mut options = ChatOptions::stream(temperature, answer_token_budget(ctx));
+        let round = if offered_tools && !offer_tools {
+            Round::ForcedAnswer
+        } else {
+            Round::Answer
+        };
+        offered_tools |= offer_tools;
+        let mut options = ChatOptions::stream(round, temperature, answer_token_budget(ctx));
         options.thinking = thinking;
         if offer_tools {
             options.tools = Some(allowed.schema(&file_labels));
@@ -668,6 +677,11 @@ async fn generate_with_tools(
                 if cancel.load(Ordering::Relaxed) {
                     break;
                 }
+                log::info!(
+                    "tool call: {}",
+                    tools::ToolName::parse(&call.function.name)
+                        .map_or("unknown", tools::ToolName::as_str)
+                );
                 let hint = tools::status_hint(call, &turn.sources);
                 emit_tool_status(&emit, &hint);
                 let online = crate::core::read_lock(&ctx.settings).allow_online_research;
@@ -814,15 +828,22 @@ async fn generate_with_tools(
             )),
         ];
         match engine
-            .chat_once(&review, 0.0, answer_token_budget(ctx), cancel)
+            .chat_once(
+                Round::CitationReview,
+                &review,
+                0.0,
+                answer_token_budget(ctx),
+                cancel,
+            )
             .await
         {
             Ok(reviewed) if citation_only_revision(&collected.answer, &reviewed.answer, &valid) => {
+                log::info!("citation review: revision kept");
                 collected.answer = reviewed.answer;
                 emit("clear", json!({}));
                 emit("delta", json!({ "text": collected.answer }));
             }
-            Ok(_) => {}
+            Ok(_) => log::info!("citation review: revision discarded"),
             Err(error) => log::warn!("citation verification did not complete: {error:#}"),
         }
     }

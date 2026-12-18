@@ -54,6 +54,7 @@ impl Engine {
     /// One-shot completion that must not pollute the KV cache used by Chat.
     pub async fn chat_once(
         self: &Arc<Self>,
+        round: super::Round,
         messages: &[super::ChatMessage],
         temperature: f32,
         max_tokens: u32,
@@ -61,7 +62,7 @@ impl Engine {
     ) -> Result<ChatOutput> {
         self.complete(
             messages,
-            super::ChatOptions::once(temperature, max_tokens),
+            super::ChatOptions::once(round, temperature, max_tokens),
             cancel,
             |_| {},
         )
@@ -209,6 +210,18 @@ inlining tool turns and trying again: {text}"
                         if recover_misfiled_answer(&mut output, options.thinking) {
                             on_event(StreamEvent::Answer(&output.answer));
                         }
+                        if let Some(timings) = &output.timings {
+                            log::info!(
+                                "engine round {}: prompt_n={} cache_n={} prompt_ms={:.0} \
+predicted_n={} predicted_per_second={:.1}",
+                                options.round,
+                                timings.prompt_n,
+                                timings.cache_n,
+                                timings.prompt_ms,
+                                timings.predicted_n,
+                                timings.predicted_per_second,
+                            );
+                        }
                         return Ok(output);
                     }
                     Err(error) => {
@@ -260,11 +273,7 @@ inlining tool turns and trying again: {text}"
             .await?
             .error_for_status()?;
         let value: serde_json::Value = response.json().await?;
-        let timings = &value["timings"];
-        Ok(super::Timings {
-            prompt_per_second: timings["prompt_per_second"].as_f64().unwrap_or(0.0),
-            predicted_per_second: timings["predicted_per_second"].as_f64().unwrap_or(0.0),
-        })
+        Ok(super::Timings::from_json(&value["timings"]))
     }
 }
 
@@ -370,6 +379,9 @@ where
             if let Some(error) = value["error"].as_str() {
                 stream_error = Some(error.to_string());
                 break 'outer;
+            }
+            if value["timings"].is_object() {
+                output.timings = Some(super::Timings::from_json(&value["timings"]));
             }
             let choice = &value["choices"][0];
             if let Some(reason) = choice["finish_reason"].as_str() {
@@ -641,6 +653,33 @@ mod tests {
             "{\"file\":\"notes.md\"}"
         );
         assert!(output.answer.is_empty(), "{:?}", output.answer);
+    }
+
+    #[tokio::test]
+    async fn sse_keeps_the_timings_of_the_final_chunk() {
+        let cancel = Arc::new(AtomicBool::new(false));
+        let stream = stream::iter([
+            Ok::<_, std::io::Error>(delta("Blue.")),
+            Ok(Bytes::from(
+                "data: {\"choices\":[{\"finish_reason\":\"stop\",\"index\":0,\"delta\":{}}],\
+\"timings\":{\"cache_n\":34,\"prompt_n\":4,\"prompt_ms\":39.128,\
+\"prompt_per_token_ms\":9.782,\"prompt_per_second\":102.2,\"predicted_n\":7,\
+\"predicted_ms\":187.636,\"predicted_per_token_ms\":31.27,\
+\"predicted_per_second\":31.97}}\n\ndata: [DONE]\n\n",
+            )),
+        ]);
+        let output = consume_sse(stream, &cancel, &mut |_| {}).await.unwrap();
+        assert_eq!(
+            output.timings,
+            Some(crate::engine::Timings {
+                prompt_n: 4,
+                cache_n: 34,
+                prompt_ms: 39.128,
+                prompt_per_second: 102.2,
+                predicted_n: 7,
+                predicted_per_second: 31.97,
+            })
+        );
     }
 
     #[test]

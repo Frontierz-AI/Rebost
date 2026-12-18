@@ -3,7 +3,7 @@
 
 use super::{
     answer_token_budget, focus, format_retrieved_context, gate, sanitize_citations, ChatOutput,
-    Engine, PreparedTurn,
+    Engine, PreparedTurn, Round,
 };
 use crate::core::{read_lock, Ctx};
 use crate::search::shelf::{MAX_QUERY, MAX_RESULTS};
@@ -268,7 +268,11 @@ pub(super) async fn minutes_by_chapter(
         let mut messages = turn.messages.clone();
         let user = messages.last_mut().expect("recording has a question");
         user.content = Some(format!("{}\n{question}", format_retrieved_context(sources)));
-        async move { engine.chat_once(&messages, 0., limit, cancel).await }
+        async move {
+            engine
+                .chat_once(Round::Chapter, &messages, 0., limit, cancel)
+                .await
+        }
     };
 
     while let Some(range) = turn.chapters.get(sections.len()) {
