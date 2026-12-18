@@ -28,7 +28,7 @@ Optional downloads (app data, not the installer):
 
 | Host | When | Archive | Extra |
 |------|------|---------|-------|
-| Windows x64 | NVIDIA driver (`nvcuda.dll`) | `win-cuda-12.4-x64.zip` (~372 MiB) | `cudart-llama-bin-win-cuda-12.4-x64.zip` (~373 MiB), because llama.cpp does not ship `cudart`/`cublas` in the CUDA zip |
+| Windows x64 | NVIDIA driver (`nvcuda.dll`) | `win-cuda-12.4-x64.zip` (~386 MiB) | `cudart-llama-bin-win-cuda-12.4-x64.zip` (~383 MiB), because llama.cpp does not ship `cudart`/`cublas` in the CUDA zip |
 | Windows x64 | The bundled Vulkan build would not start | `win-cpu-x64.zip` (~26 MiB) | — |
 | Windows x64 copy on an ARM PC | Always (native ARM64 under x64 emulation) | `win-cpu-arm64.zip` (~15 MiB), the ARM installer's own pin | — |
 | Windows arm64 | Snapdragon / Adreno | `win-opencl-adreno-arm64.zip` (~16 MiB) | — |

@@ -104,7 +104,7 @@ pub const ENGINE_OPTIONAL_PINS: &[EnginePin] = &[
         arch: "aarch64",
         accelerator: "CUDA",
         url: "https://github.com/Frontierz-AI/Rebost/releases/download/engine-b13368/llama-b13368-bin-win-cuda-13.5-arm64.zip",
-        sha256: "c7e2f47615f8590ac90be98232af95145e1af24a7ea81623c9a2222642537b79",
+        sha256: "b361e6ccc8c9228e006215724e09b0749b8e3e0e58b84af874aa117d18cb343c",
         file_name: "llama-b13368-bin-win-cuda-13.5-arm64.zip",
     },
     EnginePin {
@@ -127,7 +127,7 @@ pub const ENGINE_OPTIONAL_PINS: &[EnginePin] = &[
         os: "windows",
         arch: "x86_64",
         url: "https://github.com/Frontierz-AI/Rebost/releases/download/engine-b13368/llama-b13368-bin-win-cuda-12.4-x64.zip",
-        sha256: "143ff755a321f289aec7dc2bc80a84f9a18c2eb92420533db33e1097c75523f7",
+        sha256: "d15356e1961c74916254281853d93836da60d5fedbd75615065f571c1a27555d",
         file_name: "llama-b13368-bin-win-cuda-12.4-x64.zip",
         accelerator: "CUDA",
     },
@@ -181,7 +181,7 @@ EngineRuntimePin {
     arch: "x86_64",
     accelerator: "CUDA",
     url: "https://github.com/Frontierz-AI/Rebost/releases/download/engine-b13368/cudart-llama-bin-win-cuda-12.4-x64.zip",
-        sha256: "95983c8a868f6b6b3676641445dfe418b23650d99c57b3542e0ec72b4d359db8",
+        sha256: "95a9143ccc9efd6d40d47d99465b3dfcc2a65e0b2a36002e04cac5f56773b60c",
         file_name: "cudart-llama-bin-win-cuda-12.4-x64.zip",
     sidecar: "cudart64_12.dll",
 }];
