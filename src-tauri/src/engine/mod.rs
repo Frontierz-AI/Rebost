@@ -205,9 +205,33 @@ pub enum ChatThinking {
     Deep,
 }
 
+/// The part of a turn a completion serves. Names the round in the timings log.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Round {
+    Answer,
+    /// An answer round without the tools an earlier round of the turn offered.
+    ForcedAnswer,
+    ExtraQueries,
+    CitationReview,
+    Chapter,
+}
+
+impl std::fmt::Display for Round {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Answer => "answer",
+            Self::ForcedAnswer => "forced-answer",
+            Self::ExtraQueries => "extra-queries",
+            Self::CitationReview => "citation-review",
+            Self::Chapter => "chapter",
+        })
+    }
+}
+
 /// Options for one `/v1/chat/completions` round.
 #[derive(Debug, Clone)]
 pub struct ChatOptions {
+    pub round: Round,
     pub temperature: f32,
     pub max_tokens: u32,
     pub cache_prompt: bool,
@@ -217,8 +241,9 @@ pub struct ChatOptions {
 }
 
 impl ChatOptions {
-    pub fn stream(temperature: f32, max_tokens: u32) -> Self {
+    pub fn stream(round: Round, temperature: f32, max_tokens: u32) -> Self {
         Self {
+            round,
             temperature,
             max_tokens,
             cache_prompt: true,
@@ -228,8 +253,9 @@ impl ChatOptions {
         }
     }
 
-    pub fn once(temperature: f32, max_tokens: u32) -> Self {
+    pub fn once(round: Round, temperature: f32, max_tokens: u32) -> Self {
         Self {
+            round,
             temperature,
             max_tokens,
             cache_prompt: false,
@@ -240,9 +266,32 @@ impl ChatOptions {
     }
 }
 
+/// llama-server's `timings` for one completion.
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Timings {
+    /// Prompt tokens evaluated for this request.
+    pub prompt_n: u64,
+    /// Prompt tokens reused from the KV cache.
+    pub cache_n: u64,
+    pub prompt_ms: f64,
     pub prompt_per_second: f64,
+    pub predicted_n: u64,
     pub predicted_per_second: f64,
+}
+
+impl Timings {
+    fn from_json(timings: &serde_json::Value) -> Self {
+        let count = |key: &str| timings[key].as_u64().unwrap_or(0);
+        let number = |key: &str| timings[key].as_f64().unwrap_or(0.0);
+        Self {
+            prompt_n: count("prompt_n"),
+            cache_n: count("cache_n"),
+            prompt_ms: number("prompt_ms"),
+            prompt_per_second: number("prompt_per_second"),
+            predicted_n: count("predicted_n"),
+            predicted_per_second: number("predicted_per_second"),
+        }
+    }
 }
 
 impl Engine {
@@ -420,4 +469,5 @@ pub struct ChatOutput {
     pub thinking: String,
     pub tool_calls: Vec<ToolCall>,
     pub finish_reason: Option<String>,
+    pub timings: Option<Timings>,
 }

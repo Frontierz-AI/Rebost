@@ -3,7 +3,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-use crate::engine::{ChatMessage, Engine};
+use crate::engine::{ChatMessage, Engine, Round};
 use crate::search::fold_ws;
 
 pub(crate) async fn extra_search_queries(
@@ -22,7 +22,10 @@ pub(crate) async fn extra_search_queries(
         ),
         ChatMessage::text("user", extra_query_prompt(question, count)),
     ];
-    match engine.chat_once(&messages, 0.3, 200, cancel).await {
+    match engine
+        .chat_once(Round::ExtraQueries, &messages, 0.3, 200, cancel)
+        .await
+    {
         Ok(output) => {
             if cancel.load(Ordering::Relaxed) {
                 return Vec::new();
