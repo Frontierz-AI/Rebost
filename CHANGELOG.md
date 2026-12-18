@@ -5,13 +5,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-18
+
 ### Changed
 
 - Updated the AI engine to llama.cpp 1.2.0 (build b13368). Windows PCs with NVIDIA graphics download newly signed CUDA packages for it.
+- Updated Svelte 5.61.1, Vite 8.4.4, Lucide 1.94 and current Rust packages.
 
 ### Removed
 
 - Intel Macs. Rebost now needs a Mac with an Apple chip, because llama.cpp no longer publishes its engine for Intel Macs. Rebost 1.5.2 is the last version for them: it keeps working and does not offer this update.
+
+### Fixed
+
+- With thinking off, AIs that only offer thinking levels, such as gpt-oss and Inkling 2, now think as little as they can instead of at their default level, so answers start sooner.
 
 ## [1.5.2] - 2026-12-15
 
@@ -885,7 +892,8 @@ First release. Rebost is a desktop application that runs an AI on the machine wh
 - App data on Mac and Linux is readable only by the operating-system user account that installed it.
 - Diagnostics do not send log contents into the window.
 
-[Unreleased]: https://github.com/Frontierz-AI/Rebost/compare/v1.5.2...HEAD
+[Unreleased]: https://github.com/Frontierz-AI/Rebost/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/Frontierz-AI/Rebost/compare/v1.5.2...v1.6.0
 [1.5.2]: https://github.com/Frontierz-AI/Rebost/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/Frontierz-AI/Rebost/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/Frontierz-AI/Rebost/compare/v1.4.1...v1.5.0

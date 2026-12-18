@@ -93,6 +93,9 @@
   </keywords>
 
   <releases>
+    <release version="1.6.0" date="2026-12-18">
+      <description><p>Rebost runs on llama.cpp 1.2.0. With thinking off, AIs that only offer thinking levels answer sooner.</p></description>
+    </release>
     <release version="1.5.2" date="2026-12-15">
       <description><p>A maintenance release that updates the components inside Rebost. It adds no new features.</p></description>
     </release>
