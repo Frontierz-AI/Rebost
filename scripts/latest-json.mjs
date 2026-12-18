@@ -30,7 +30,6 @@ const DIST_MERGED = path.join(ROOT, "dist/latest.json");
 
 const TRIPLE_TO_PLATFORM = {
   "aarch64-apple-darwin": "darwin-aarch64",
-  "x86_64-apple-darwin": "darwin-x86_64",
   "x86_64-pc-windows-msvc": "windows-x86_64",
   "aarch64-pc-windows-msvc": "windows-aarch64",
   "x86_64-unknown-linux-gnu": "linux-x86_64",
@@ -75,8 +74,6 @@ function publicUpdaterFilename(version, platform) {
   switch (platform) {
     case "darwin-aarch64":
       return `Rebost-${version}-darwin-aarch64.app.tar.gz`;
-    case "darwin-x86_64":
-      return `Rebost-${version}-darwin-x86_64.app.tar.gz`;
     case "windows-x86_64":
       return `Rebost-${version}-Windows-x64.exe`;
     case "windows-aarch64":

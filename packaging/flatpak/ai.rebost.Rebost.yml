@@ -100,14 +100,14 @@ modules:
         cp -P build/bin/llama-server build/bin/*.so* "$stage/"
         dest=/app/lib/Rebost/resources/engine
         mkdir -p "$dest"
-        tar -czf "$dest/llama-b12977-bin-ubuntu-vulkan-$suffix.tar.gz" -C stage build
+        tar -czf "$dest/llama-b13368-bin-ubuntu-vulkan-$suffix.tar.gz" -C stage build
         rm "$stage"/libggml-vulkan.so*
-        tar -czf "$dest/llama-b12977-bin-ubuntu-$suffix.tar.gz" -C stage build
+        tar -czf "$dest/llama-b13368-bin-ubuntu-$suffix.tar.gz" -C stage build
     sources:
       - type: git
         url: https://github.com/ggml-org/llama.cpp.git
-        tag: b12977
-        commit: 1579b02545274244eb159d204218d8dfab37baf0
+        tag: b13368
+        commit: 7b923e60af99239b876f33c192b736623ab573cf
 
   - name: rebost
     buildsystem: simple
