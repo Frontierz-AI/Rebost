@@ -5,7 +5,6 @@ this `tauri build` is targeting). Archives are not committed.
 
 ```bash
 node scripts/fetch-engine.mjs                 # this machine
-node scripts/fetch-engine.mjs --triple=x86_64-apple-darwin
 node scripts/fetch-engine.mjs --all           # cache macOS + Windows
 ```
 

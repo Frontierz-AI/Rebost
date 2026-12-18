@@ -14,7 +14,7 @@ The JSON report records platform, architecture, model size, engine warmup, inges
 
 Defaults are first visible answer under 30 seconds per warm query, ingestion of the synthetic long Markdown file under 30 seconds, and cancellation under 250 ms. Override with positive `REBOST_MAX_TTFT_MS`, `REBOST_MAX_INGEST_MS`, and `REBOST_MAX_CANCEL_MS` for a documented device/model baseline. Do not loosen a threshold merely to make a regression pass. Compare the same model, engine, power mode, device and corpus across builds; three language cases are a smoke sample, not a statistically useful p95.
 
-Before a download-button release, run on Apple Silicon, Intel macOS, Windows x64 and Windows ARM64, including the actual GPU/CPU fallback used on that machine. Save the report alongside the release validation. CI's macOS and Windows runners complement this hardware check; they do not certify every accelerator or architecture.
+Before a download-button release, run on Apple Silicon, Windows x64 and Windows ARM64, including the actual GPU/CPU fallback used on that machine. Save the report alongside the release validation. CI's macOS and Windows runners complement this hardware check; they do not certify every accelerator or architecture.
 
 Manual acceptance checks:
 

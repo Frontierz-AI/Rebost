@@ -27,7 +27,6 @@ The current release is **1.5.2**. Installers are published on [GitHub Releases](
 | Machine                               | Installer                                  |
 | ------------------------------------- | ------------------------------------------ |
 | Mac with an Apple chip, macOS 13.3+   | Mac (Apple chip)                           |
-| Intel Mac, macOS 13.3+                | Mac (Intel)                                |
 | Windows 10/11 (Intel, AMD or ARM64)   | Windows                                    |
 | Ubuntu 22.04+, Debian 12+ (Intel/AMD) | Linux (.deb)                               |
 | Fedora 43+ (Intel/AMD)                | Linux (.rpm)                               |
@@ -35,7 +34,7 @@ The current release is **1.5.2**. Installers are published on [GitHub Releases](
 | Other Linux distributions (Intel/AMD) | Linux (AppImage), or Flathub (coming soon) |
 | Linux on ARM (64-bit)                 | Linux ARM (.deb), (.rpm), or (AppImage)    |
 
-The Mac download is a disk image: open it and drag Rebost into Applications. It needs macOS 13.3 Ventura or later. The Windows installer selects the native app and includes CPU, Vulkan or Snapdragon Adreno support. It installs Microsoft WebView2 if missing. On NVIDIA PCs, Rebost downloads its signed CUDA engine on first use. The [1.1.1 offline Windows installer](https://github.com/Frontierz-AI/Rebost/releases/download/v1.1.1/Rebost-1.1.1-Windows.exe) includes WebView2 and CUDA for offline setups.
+The Mac download is a disk image: open it and drag Rebost into Applications. It needs a Mac with an Apple chip and macOS 13.3 Ventura or later; [Rebost 1.5.2](https://github.com/Frontierz-AI/Rebost/releases/tag/v1.5.2) is the last version for Intel Macs. The Windows installer selects the native app and includes CPU, Vulkan or Snapdragon Adreno support. It installs Microsoft WebView2 if missing. On NVIDIA PCs, Rebost downloads its signed CUDA engine on first use. The [1.1.1 offline Windows installer](https://github.com/Frontierz-AI/Rebost/releases/download/v1.1.1/Rebost-1.1.1-Windows.exe) includes WebView2 and CUDA for offline setups.
 
 On Linux, the .deb and .rpm packages install Rebost with the distribution's own WebKitGTK and add it to the applications menu. Open them with the software installer, or from a terminal:
 
@@ -139,7 +138,7 @@ A team works the same way, one install per person. Each person runs Rebost on th
 
 **Which AI does it run?** The first launch suggests one sized for the machine's memory and hides any that will not run on it. A different AI can be installed later from Settings. Each AI carries its own license, shown before the download starts.
 
-**What hardware is needed?** A Mac with an Apple chip or an Intel processor and macOS 13.3 Ventura or later, a Windows 10/11 PC including Windows on ARM, or a 64-bit Linux computer (Intel/AMD or ARM) with a graphical desktop. Running an AI locally also needs several GB of free disk space for the download.
+**What hardware is needed?** A Mac with an Apple chip and macOS 13.3 Ventura or later, a Windows 10/11 PC including Windows on ARM, or a 64-bit Linux computer (Intel/AMD or ARM) with a graphical desktop. Running an AI locally also needs several GB of free disk space for the download.
 
 **Are phones or Linux supported?** Linux is, on Ubuntu 22.04 or newer, Debian 12 or newer, Fedora 43 or newer, and other distributions with glibc 2.35 or newer through the AppImage. Phones are not: Rebost is a desktop application.
 
@@ -161,7 +160,7 @@ Anything that looks like local files leaking belongs in [SECURITY.md](SECURITY.m
 
 ### Requirements
 
-- macOS (Apple Silicon or Intel), Windows 10/11 (x64 with Vulkan, or ARM64), or Linux (x86_64 or aarch64; Ubuntu 22.04+, Debian 12+, Fedora 43+)
+- macOS (Apple Silicon), Windows 10/11 (x64 with Vulkan, or ARM64), or Linux (x86_64 or aarch64; Ubuntu 22.04+, Debian 12+, Fedora 43+)
 - Disk space for a GGUF model (several GB)
 - Rust 1.100.1, Node 22.22.2+ on the 22.x line, pnpm 12 (`rust-toolchain.toml` and `.nvmrc`)
 - macOS: Xcode Command Line Tools
@@ -188,7 +187,7 @@ pnpm test                          # Vitest
 pnpm tauri build                   # unsigned DMG / NSIS / AppImage, deb, rpm
 ```
 
-`pnpm tauri build` writes a DMG under `src-tauri/target/release/bundle/dmg/` (Apple Silicon or Intel, matching the build host unless `--target` is passed), an NSIS installer under `src-tauri/target/release/bundle/nsis/`, or on Linux an AppImage, .deb, and .rpm under `src-tauri/target/release/bundle/`. Without signing credentials the installer is unsigned, and Gatekeeper will warn on macOS. See [docs/signing.md](docs/signing.md).
+`pnpm tauri build` writes a DMG under `src-tauri/target/release/bundle/dmg/`, an NSIS installer under `src-tauri/target/release/bundle/nsis/`, or on Linux an AppImage, .deb, and .rpm under `src-tauri/target/release/bundle/`. Without signing credentials the installer is unsigned, and Gatekeeper will warn on macOS. See [docs/signing.md](docs/signing.md).
 
 `./scripts/reset.sh` (macOS and Linux) or `./scripts/reset.ps1` (Windows) returns the app to first-run state, keeping Shelf folders on disk. Settings → Reset Rebost does the same from the running app. `cargo run --manifest-path src-tauri/Cargo.toml --example seed` loads demo data.
 

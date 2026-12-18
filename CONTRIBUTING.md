@@ -1,6 +1,6 @@
 # Contributing to Rebost
 
-Rebost is a Tauri 2 + Svelte 5 + Rust desktop app. Supported platforms: macOS (Apple Silicon and Intel), Windows 10/11 (x64 with Vulkan, ARM64), and Linux (x86_64 and aarch64: Ubuntu 22.04+, Debian 12+, Fedora 43+, AppImage elsewhere).
+Rebost is a Tauri 2 + Svelte 5 + Rust desktop app. Supported platforms: macOS (Apple Silicon), Windows 10/11 (x64 with Vulkan, ARM64), and Linux (x86_64 and aarch64: Ubuntu 22.04+, Debian 12+, Fedora 43+, AppImage elsewhere).
 
 Issues, pull requests, and discussions here are covered by the [Code of Conduct](CODE_OF_CONDUCT.md).
 

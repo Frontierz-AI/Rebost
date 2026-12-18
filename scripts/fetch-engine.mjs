@@ -20,7 +20,6 @@ const KEEP_IN_STAGE = new Set(["README.md", ".gitkeep"]);
 
 const TRIPLES = {
   "aarch64-apple-darwin": ["macos", "aarch64"],
-  "x86_64-apple-darwin": ["macos", "x86_64"],
   "x86_64-pc-windows-msvc": ["windows", "x86_64"],
   "aarch64-pc-windows-msvc": ["windows", "aarch64"],
   "x86_64-unknown-linux-gnu": ["linux", "x86_64"],

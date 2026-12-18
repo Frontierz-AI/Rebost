@@ -3,10 +3,9 @@
 # type the notary password each time.
 #
 #   ./scripts/release-macos.sh
-#   ./scripts/release-macos.sh x86_64-apple-darwin
 #
 # First codesign may show a Keychain prompt — choose Always Allow.
-# beforeBuildCommand fetches only the llama.cpp pin for this target.
+# beforeBuildCommand fetches the llama.cpp pin for this Mac.
 
 set -euo pipefail
 
@@ -38,23 +37,12 @@ cleanup() { rm -f "$UPDATER_CONFIG"; }
 trap cleanup EXIT
 printf '%s\n' '{"bundle":{"createUpdaterArtifacts":true}}' > "$UPDATER_CONFIG"
 
-HOST_TRIPLE="$(rustc -vV | sed -n 's/^host: //p')"
-TARGET="${1:-}"
-TRIPLE="${TARGET:-$HOST_TRIPLE}"
-if [[ -n "$TARGET" ]]; then
-  rustup target add "$TARGET"
-  echo "Staging engine pin for ${TARGET}…"
-  node scripts/fetch-engine.mjs --triple="$TARGET"
-  echo "Building signed DMG for ${TARGET}…"
-  pnpm tauri build --target "$TARGET" --bundles app,dmg --config "$UPDATER_CONFIG"
-  PREFIX="src-tauri/target/${TARGET}/release/bundle"
-else
-  echo "Staging engine pin for this Mac…"
-  node scripts/fetch-engine.mjs
-  echo "Building signed DMG for this Mac…"
-  pnpm tauri build --bundles app,dmg --config "$UPDATER_CONFIG"
-  PREFIX="src-tauri/target/release/bundle"
-fi
+TRIPLE="$(rustc -vV | sed -n 's/^host: //p')"
+echo "Staging engine pin for this Mac…"
+node scripts/fetch-engine.mjs
+echo "Building signed DMG for this Mac…"
+pnpm tauri build --bundles app,dmg --config "$UPDATER_CONFIG"
+PREFIX="src-tauri/target/release/bundle"
 
 echo
 echo "Artifacts:"

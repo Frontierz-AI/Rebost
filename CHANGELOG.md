@@ -5,6 +5,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Updated the AI engine to llama.cpp 1.2.0 (build b13368). Windows PCs with NVIDIA graphics download newly signed CUDA packages for it.
+
+### Removed
+
+- Intel Macs. Rebost now needs a Mac with an Apple chip, because llama.cpp no longer publishes its engine for Intel Macs. Rebost 1.5.2 is the last version for them: it keeps working and does not offer this update.
+
 ## [1.5.2] - 2026-12-15
 
 This is a maintenance release. It adds no new features.

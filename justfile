@@ -30,9 +30,6 @@ _compress-dmg-background:
 release-macos:
     ./scripts/release-macos.sh
 
-release-macos-intel:
-    ./scripts/release-macos.sh x86_64-apple-darwin
-
 # Signed NSIS. Needs Windows and gitignored .env.signing.
 release-windows:
     pwsh scripts/release-windows.ps1

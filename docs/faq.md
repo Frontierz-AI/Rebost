@@ -18,7 +18,7 @@ The first launch suggests one sized for the machine's memory and hides any that 
 
 ## What hardware is needed?
 
-A Mac with an Apple chip or an Intel processor, a Windows 10/11 PC including Windows on ARM, or a 64-bit Linux computer (Intel/AMD or ARM) with a graphical desktop. Running an AI locally also needs several GB of free disk space for the download.
+A Mac with an Apple chip, a Windows 10/11 PC including Windows on ARM, or a 64-bit Linux computer (Intel/AMD or ARM) with a graphical desktop. Running an AI locally also needs several GB of free disk space for the download.
 
 ## Are phones or Linux supported?
 

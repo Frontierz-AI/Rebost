@@ -2,38 +2,39 @@
 
 The language model is llama.cpp `llama-server`, managed as a child process. It is not a Tauri `externalBin` sidecar: official builds ship dylibs (macOS), DLLs (Windows), and `.so` files (Linux), so Rebost bundles the **pinned archive** as a resource and unpacks it into app data.
 
-Each installer contains **one** archive for that OS/arch. There is no universal Mac, Windows, or Linux binary. llama.cpp does not ship fat libraries, and a universal `.app` would carry two engines.
+Each installer contains **one** archive for that OS/arch.
 
 ## Pin
 
-Rebost follows official llama.cpp `v*` releases, not nightlies. The `v*` tag does not attach OS archives; those live on the nightly tag named in that release. [v1.1.1](https://github.com/ggml-org/llama.cpp/releases/tag/v1.1.1) names `b12977` in its [`nightly-tag.txt`](https://github.com/ggml-org/llama.cpp/releases/download/v1.1.1/nightly-tag.txt). The archive SHA-256 values come from the `digest` fields in the [official build's release metadata](https://api.github.com/repos/ggml-org/llama.cpp/releases/tags/b12977).
+Rebost follows official llama.cpp `v*` releases, not nightlies. The `v*` tag does not attach OS archives; those live on the nightly tag named in that release. [v1.2.0](https://github.com/ggml-org/llama.cpp/releases/tag/v1.2.0) names `b13368` in its [`nightly-tag.txt`](https://github.com/ggml-org/llama.cpp/releases/download/v1.2.0/nightly-tag.txt). The archive SHA-256 values come from the `digest` fields in the [official build's release metadata](https://api.github.com/repos/ggml-org/llama.cpp/releases/tags/b13368).
+
+llama.cpp stopped publishing a macOS x64 archive after 1.1.1 ([ggml-org/llama.cpp#34402](https://github.com/ggml-org/llama.cpp/pull/34402)), and its last one was a CPU build without Metal. Rebost has no Intel Mac pin: 1.5.2, on llama.cpp 1.1.1, is the last version for Intel Macs, and its updater finds no `darwin-x86_64` entry in later releases and stays on 1.5.2.
 
 `src-tauri/src/engine/pin.rs`:
 
-- `ENGINE_RELEASE` (e.g. `1.1.1`) — official semver; Settings diagnostics and extract folders use this
-- `ENGINE_BUILD` (e.g. `b12977`) — GitHub tag that hosts the archives
+- `ENGINE_RELEASE` (e.g. `1.2.0`) — official semver; Settings diagnostics and extract folders use this
+- `ENGINE_BUILD` (e.g. `b13368`) — GitHub tag that hosts the archives
 - `ENGINE_PINS`: one GitHub archive URL + SHA-256 per OS/arch (what the installer ships)
 - `ENGINE_OPTIONAL_PINS`: faster GPU archives downloaded at first warmup when the hardware matches. Not bundled.
 
 | Host | Archive | Accelerator | Typical archive size |
 |------|---------|-------------|----------------------|
-| macOS arm64 | `macos-arm64.tar.gz` | Metal | ~12 MiB |
-| macOS x64 | `macos-x64.tar.gz` | Metal | ~11 MiB |
-| Windows x64 | `win-vulkan-x64.zip` | Vulkan | ~31 MiB |
-| Windows arm64 | `win-cpu-arm64.zip` | CPU | ~12 MiB |
-| Linux x64 / arm64 | `ubuntu-vulkan-*.tar.gz` | Vulkan | ~23–29 MiB |
+| macOS arm64 | `macos-arm64.tar.gz` | Metal | ~17 MiB |
+| Windows x64 | `win-vulkan-x64.zip` | Vulkan | ~29 MiB |
+| Windows arm64 | `win-cpu-arm64.zip` | CPU | ~15 MiB |
+| Linux x64 / arm64 | `ubuntu-vulkan-*.tar.gz` | Vulkan | ~23–28 MiB |
 
 Optional downloads (app data, not the installer):
 
 | Host | When | Archive | Extra |
 |------|------|---------|-------|
-| Windows x64 | NVIDIA driver (`nvcuda.dll`) | `win-cuda-12.4-x64.zip` (~254 MiB) | `cudart-llama-bin-win-cuda-12.4-x64.zip` (~373 MiB), because llama.cpp does not ship `cudart`/`cublas` in the CUDA zip |
-| Windows x64 | The bundled Vulkan build would not start | `win-cpu-x64.zip` (~19 MiB) | — |
-| Windows x64 copy on an ARM PC | Always (native ARM64 under x64 emulation) | `win-cpu-arm64.zip` (~12 MiB), the ARM installer's own pin | — |
-| Windows arm64 | Snapdragon / Adreno | `win-opencl-adreno-arm64.zip` (~13 MiB) | — |
+| Windows x64 | NVIDIA driver (`nvcuda.dll`) | `win-cuda-12.4-x64.zip` (~386 MiB) | `cudart-llama-bin-win-cuda-12.4-x64.zip` (~383 MiB), because llama.cpp does not ship `cudart`/`cublas` in the CUDA zip |
+| Windows x64 | The bundled Vulkan build would not start | `win-cpu-x64.zip` (~26 MiB) | — |
+| Windows x64 copy on an ARM PC | Always (native ARM64 under x64 emulation) | `win-cpu-arm64.zip` (~15 MiB), the ARM installer's own pin | — |
+| Windows arm64 | Snapdragon / Adreno | `win-opencl-adreno-arm64.zip` (~16 MiB) | — |
 | Windows arm64 | NVIDIA display driver | `win-cuda-13.5-arm64.zip` | CUDA 13.5 ARM64 runtime ZIP |
 | Linux arm64 | NVIDIA driver device exposed to the process | `ubuntu-cuda-13.5-arm64.tar.gz` | CUDA 13.5 ARM64 runtime tarball |
-| Linux x64 / arm64 | The bundled Vulkan build would not start | `ubuntu-x64.tar.gz` (~17 MiB) / `ubuntu-arm64.tar.gz` (~13 MiB) | — |
+| Linux x64 / arm64 | The bundled Vulkan build would not start | `ubuntu-x64.tar.gz` (~23 MiB) / `ubuntu-arm64.tar.gz` (~19 MiB) | — |
 
 Windows x64 uses CUDA 12.4 for older drivers. Native ARM64 uses CUDA 13.5 on Windows and Linux. Rebost checks that the engine lists the expected GPU and generates a short completion before using it for chat. If the optional download fails, or llama-server **exits or never becomes healthy** (missing DLL, wrong GPU, hung driver), Rebost uses the bundled Vulkan or CPU build and skips the optional pin for the rest of that session. A slow load of the *bundled* pin is still a timeout, not a reason to fetch CUDA.
 
@@ -46,8 +47,8 @@ CI HEAD-checks every URL. `node scripts/fetch-engine.mjs` downloads the **bundle
 Cross-compile:
 
 ```bash
-node scripts/fetch-engine.mjs --triple=x86_64-apple-darwin
-pnpm tauri build --target x86_64-apple-darwin
+node scripts/fetch-engine.mjs --triple=aarch64-pc-windows-msvc
+pnpm tauri build --target aarch64-pc-windows-msvc
 ```
 
 Signed Mac installers **codesign every Mach-O inside the archive** (notary unpacks `.tar.gz`), then notarize. llama.cpp still unpacks on first chat; it is not a Tauri sidecar.
@@ -68,7 +69,7 @@ Spawn flags follow the machine and the loaded file (`src-tauri/src/engine/tune.r
 
 The pinned release includes the [upstream fix for older Metal toolchains](https://github.com/ggml-org/llama.cpp/pull/31360).
 
-Extracted binaries live in `engine/<release>-<accelerator>/` (for example `1.1.1-metal`, `1.1.1-cuda`). An older `engine/<release>/` folder is still used for the bundled pin.
+Extracted binaries live in `engine/<release>-<accelerator>/` (for example `1.2.0-metal`, `1.2.0-cuda`). An older `engine/<release>/` folder is still used for the bundled pin.
 
 ## First run
 
