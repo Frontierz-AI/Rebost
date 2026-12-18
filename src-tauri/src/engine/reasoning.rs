@@ -64,9 +64,12 @@ fn has_think_markup(template: &str) -> bool {
 
 /// Set thinking fields on a `/v1/chat/completions` body.
 pub fn apply_to_body(body: &mut Value, thinking: ChatThinking, caps: &ReasoningCaps) {
+    // Effort levels with no toggle cannot be switched off (gpt-oss, Inkling 2):
+    // the lowest level is the least such a model thinks.
+    let effort_only = !caps.toggle && !caps.efforts.is_empty();
     match thinking {
-        ChatThinking::Off => apply_off(body),
-        ChatThinking::Deep => apply_deep(body, caps),
+        ChatThinking::Off if !effort_only => apply_off(body),
+        ChatThinking::Off | ChatThinking::Deep => apply_deep(body, caps),
     }
 }
 
@@ -225,7 +228,19 @@ mod tests {
     }
 
     #[test]
-    fn off_always_disables_thinking() {
+    fn effort_only_template_gets_its_lowest_effort_when_off() {
+        let template = r#"{%- set effort_map = {'none': 0.0, 'minimal': 0.1, 'low': 0.2, 'medium': 0.7, 'high': 0.9} %}
+{%- set reasoning_effort = reasoning_effort | default('high') %}"#;
+        let caps = ReasoningCaps::sniff(template);
+        assert!(!caps.toggle);
+        let mut body = json!({});
+        apply_to_body(&mut body, ChatThinking::Off, &caps);
+        assert_eq!(kwargs(&body), &json!({ "reasoning_effort": "minimal" }));
+        assert_eq!(body["reasoning_effort"], json!("minimal"));
+    }
+
+    #[test]
+    fn off_disables_thinking_through_the_toggle() {
         let template = r#"{%- set reasoning_effort = reasoning_effort | default('high') %}
 {%- if reasoning_effort not in ('low', 'medium', 'high') %}{% endif %}
 {% if enable_thinking %}"#;
