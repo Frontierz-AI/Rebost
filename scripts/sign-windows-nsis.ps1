@@ -24,25 +24,6 @@ if ($arch -eq [System.Runtime.InteropServices.Architecture]::Arm64) {
     Write-Error "Azure SignTool does not run on Windows ARM. Sign on x64."
 }
 
-$envFile = Join-Path $Root ".env.signing"
-if (Test-Path $envFile) {
-    Get-Content $envFile | ForEach-Object {
-        $line = $_.Trim()
-        if (-not $line -or $line.StartsWith("#")) { return }
-        if ($line -match '^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$') {
-            $name = $Matches[1]
-            $value = $Matches[2].Trim()
-            if ($value.Length -ge 2) {
-                $q = $value[0]
-                if (($q -eq '"' -or $q -eq "'") -and $value[-1] -eq $q) {
-                    $value = $value.Substring(1, $value.Length - 2)
-                }
-            }
-            Set-Item -Path "Env:$name" -Value $value
-        }
-    }
-}
-
 $azureNames = @(
     "AZURE_CLIENT_ID",
     "AZURE_CLIENT_SECRET",

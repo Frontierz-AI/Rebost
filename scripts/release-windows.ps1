@@ -18,25 +18,6 @@ if (-not [System.Runtime.InteropServices.RuntimeInformation]::IsOSPlatform(
     Write-Error "Windows NSIS needs Windows. From macOS: gh workflow run release-windows.yml"
 }
 
-$envFile = Join-Path $Root ".env.signing"
-if (Test-Path $envFile) {
-    Get-Content $envFile | ForEach-Object {
-        $line = $_.Trim()
-        if (-not $line -or $line.StartsWith("#")) { return }
-        if ($line -match '^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$') {
-            $name = $Matches[1]
-            $value = $Matches[2].Trim()
-            if ($value.Length -ge 2) {
-                $q = $value[0]
-                if (($q -eq '"' -or $q -eq "'") -and $value[-1] -eq $q) {
-                    $value = $value.Substring(1, $value.Length - 2)
-                }
-            }
-            Set-Item -Path "Env:$name" -Value $value
-        }
-    }
-}
-
 $azureNames = @(
     "AZURE_CLIENT_ID",
     "AZURE_CLIENT_SECRET",
@@ -58,7 +39,7 @@ function Test-AzureSigningEnv {
 
 if ([string]::IsNullOrWhiteSpace($env:TAURI_SIGNING_PRIVATE_KEY) -and
     [string]::IsNullOrWhiteSpace($env:TAURI_SIGNING_PRIVATE_KEY_PATH)) {
-    Write-Error "Set TAURI_SIGNING_PRIVATE_KEY in .env.signing or the GitHub secret (in-app updater)."
+    Write-Error "Set TAURI_SIGNING_PRIVATE_KEY (in-app updater)."
 }
 
 # Copy the Visual C++ runtime DLLs for the installer's architecture into

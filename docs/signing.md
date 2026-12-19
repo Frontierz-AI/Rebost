@@ -10,4 +10,11 @@ pnpm tauri build
 
 That writes an unsigned DMG, NSIS, or Linux AppImage/.deb/.rpm for this machine. Gatekeeper will warn on macOS.
 
-Signed builds use a gitignored `.env.signing` file (variable names are in `.env.example`). Those credentials are not in this repository.
+Signed builds need the maintainers' credentials, which are not in this repository. On a Mac, `scripts/release-macos.sh` reads them from the login Keychain. Each variable is a generic password with the service `rebost-release` and the variable name as the account: `APPLE_SIGNING_IDENTITY`, `APPLE_TEAM_ID`, `APPLE_ID`, `APPLE_PASSWORD`, `TAURI_SIGNING_PRIVATE_KEY`, and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` if the key has a password. Ending the command with `-w` makes `security` ask for the value, which keeps it out of the shell history. That prompt keeps only 128 characters, so pass the updater key from its file:
+
+```bash
+security add-generic-password -U -s rebost-release -a APPLE_PASSWORD -w
+security add-generic-password -U -s rebost-release -a TAURI_SIGNING_PRIVATE_KEY -w "$(cat ~/.tauri/rebost.key)"
+```
+
+The Windows and Linux scripts read the same updater variables from the environment. On Windows, signing also needs `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_TENANT_ID`, `AZURE_ARTIFACT_SIGNING_ENDPOINT`, `AZURE_ARTIFACT_SIGNING_ACCOUNT` and `AZURE_ARTIFACT_SIGNING_CERTIFICATE_PROFILE`; without them the installer is unsigned. The release workflows set these variables from GitHub Actions secrets.

@@ -38,13 +38,6 @@ if [[ "$(uname -s)" != "Linux" ]]; then
   exit 1
 fi
 
-if [[ -f .env.signing ]]; then
-  set -a
-  # shellcheck disable=SC1091
-  source .env.signing
-  set +a
-fi
-
 TRIPLE="$(rustc -vV | sed -n 's/^host: //p')"
 case "$TRIPLE" in
   x86_64-unknown-linux-gnu) ARCH=x86_64 DEB_ARCH=amd64 ;;
