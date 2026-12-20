@@ -8,7 +8,7 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md) for prerequisites, first 30 minutes, a
 |---------|------|
 | `pnpm install` | Frontend deps |
 | `pnpm tauri dev` | Dev app + Vite |
-| `pnpm tauri build` | Fetches the host engine archive, then a DMG (macOS), NSIS (Windows), or AppImage, .deb, and .rpm (Linux). Unsigned unless `.env.signing` is loaded. |
+| `pnpm tauri build` | Fetches the host engine archive, then a DMG (macOS), NSIS (Windows), or AppImage, .deb, and .rpm (Linux). Unsigned unless the variables in [signing.md](signing.md) are set. |
 | `pnpm fetch-engine` | Download/stage the pinned llama.cpp archive (`--all`, `--triple=…`) |
 | `pnpm check` | `svelte-check` |
 | `pnpm format:check` | Prettier |

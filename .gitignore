@@ -27,7 +27,6 @@ npm-debug.log*
 .env
 .env.*
 !.env.example
-.env.signing
 *.pem
 *.key
 *.p8

@@ -26,11 +26,11 @@ _compress-dmg-background:
       sips -s dpiWidth 144 -s dpiHeight 144 src-tauri/dmg/background.png >/dev/null
     fi
 
-# Signed + notarized DMG. Reads gitignored .env.signing.
+# Signed + notarized DMG. Reads the signing credentials from the login Keychain.
 release-macos:
     ./scripts/release-macos.sh
 
-# Signed NSIS. Needs Windows and gitignored .env.signing.
+# Signed NSIS. Needs Windows and the signing variables in the environment.
 release-windows:
     pwsh scripts/release-windows.ps1
 
