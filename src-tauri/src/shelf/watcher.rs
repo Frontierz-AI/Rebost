@@ -412,16 +412,7 @@ mod tests {
         };
         let old = shelf.managed_path.join("old.md");
         std::fs::write(&old, "# Old\n\nAlready on the Shelf.\n").unwrap();
-        let job = ProcessJob {
-            shelf_id: shelf.id.clone(),
-            source_id: crate::shelf::Shelf::IMPORTED_SOURCE.to_string(),
-            source_type: SourceType::Imported,
-            source_label: "Imported".into(),
-            abs_path: old.clone(),
-            rel_path: "old.md".into(),
-            force: false,
-            epoch: 0,
-        };
+        let job = ProcessJob::imported(&shelf.id, old.clone(), "old.md".into());
         crate::ingest::process_file(&ctx, &job).await.unwrap();
         let old_id =
             crate::ids::document_id(&shelf.id, crate::shelf::Shelf::IMPORTED_SOURCE, "old.md");

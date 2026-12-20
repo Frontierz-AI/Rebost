@@ -22,7 +22,7 @@ import quince from "../assets/avatars/Quince.jpg";
 import tomato from "../assets/avatars/Tomato.jpg";
 import walnut from "../assets/avatars/Walnut.jpg";
 
-export type Avatar = {
+type Avatar = {
   id: string;
   name: string;
   src: string;

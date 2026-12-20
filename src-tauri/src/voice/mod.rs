@@ -17,17 +17,19 @@ use whisper_rs::{
     FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters, WhisperState,
 };
 
+use crate::engine::download::PinnedFile;
 use crate::ingest::extract::{self, Block, BlockKind, Extraction};
 use audio::{AudioReader, SAMPLE_RATE};
 
-pub const MODEL_NAME: &str = "Whisper small";
-pub const MODEL_FILE: &str = "ggml-small.bin";
 /// whisper.cpp's own conversion, pinned to one commit.
-pub const MODEL_URL: &str = "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small.bin";
-pub const MODEL_SIZE: u64 = 487_601_967;
-pub const MODEL_SHA256: &str = "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b";
-/// Download id in `rebost://download` events.
-pub const DOWNLOAD_ID: &str = "voice";
+pub const MODEL: PinnedFile = PinnedFile {
+    id: "voice",
+    name: "Whisper small",
+    file: "ggml-small.bin",
+    url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small.bin",
+    size: 487_601_967,
+    sha256: "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b",
+};
 
 /// Read as audio while voice is on: MP3, M4A/AAC, WAV, FLAC and OGG.
 pub const AUDIO_EXTENSIONS: &[&str] = &["mp3", "m4a", "aac", "wav", "flac", "ogg", "oga"];

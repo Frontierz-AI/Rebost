@@ -15,7 +15,10 @@ export type ChatPending = {
 
 export type ChatPendingMap = Record<string, ChatPending>;
 
-export type ChatReduceResult = {
+/** Per-conversation state is keyed by thread id; this key holds it until the conversation exists. */
+export const NEW_THREAD = "new";
+
+type ChatReduceResult = {
   pending: ChatPendingMap;
   append?: StoredMessage;
   error?: string;
@@ -47,7 +50,7 @@ export function threadIsBusy(
   outbound: Record<string, boolean>,
   threadId: string | null,
 ): boolean {
-  if (outbound[threadId ?? "new"]) return true;
+  if (outbound[threadId ?? NEW_THREAD]) return true;
   return pendingForThread(pending, threadId) !== null;
 }
 

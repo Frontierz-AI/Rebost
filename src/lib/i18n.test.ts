@@ -1,4 +1,4 @@
-import { pinFileNames, findPlaceholders } from "./placeholders";
+import { fileListQuery, pinFileNames, findPlaceholders } from "./placeholders";
 import { describe, expect, it } from "vitest";
 import { APP_LOCALES, DRAFT_LOCALES, applyLocale, i18n, t } from "./i18n.svelte";
 
@@ -28,10 +28,32 @@ describe("catalogs", () => {
     await applyLocale("en");
   });
   it("keeps the same keys in every shipped catalog", () => {
-    const en = catalogKeys(catalogsByLocale.en).sort();
+    const en = Object.keys(messages(catalogsByLocale.en)).sort();
     for (const locale of APP_LOCALES) {
-      expect(catalogKeys(catalogsByLocale[locale]).sort(), locale).toEqual(en);
+      expect(Object.keys(messages(catalogsByLocale[locale])).sort(), locale).toEqual(en);
     }
+  });
+
+  it("gives every plural message exactly the plural forms of its language", () => {
+    for (const locale of APP_LOCALES) {
+      const categories = new Intl.PluralRules(locale).resolvedOptions().pluralCategories;
+      for (const [key, message] of Object.entries(messages(catalogsByLocale[locale]))) {
+        if (typeof message === "string") continue;
+        expect(Object.keys(message).sort(), `${locale} ${key}`).toEqual([...categories].sort());
+      }
+    }
+  });
+
+  it("picks Czech plural forms and formats the count", async () => {
+    await applyLocale("cs");
+    expect(t("chat.moved", { count: 1 })).toBe("Přesunut 1 soubor.");
+    expect(t("chat.moved", { count: 3 })).toBe("Přesunuty 3 soubory.");
+    expect(t("chat.moved", { count: 1.5 })).toBe("Přesunuto 1,5 souboru.");
+    expect(t("chat.moved", { count: 5 })).toBe("Přesunuto 5 souborů.");
+    expect(t("chat.moved", { count: 2500 })).toBe("Přesunuto 2\u00a0500 souborů.");
+    await applyLocale("en");
+    expect(t("chat.moved", { count: 1 })).toBe("Moved 1 file.");
+    expect(t("chat.moved", { count: 2500 })).toBe("Moved 2,500 files.");
   });
 
   it("marks draft catalogs for a native-speaker check", () => {
@@ -67,22 +89,23 @@ describe("catalogs", () => {
   });
 
   it.each(APP_LOCALES)("fills file fields and preserves free text in %s", (locale) => {
-    const recipes = catalogsByLocale[locale].defaults.recipes;
-    for (const [id, { prompt }] of Object.entries(recipes)) {
-      const expected =
-        id === "compare-documents"
-          ? 2
-          : ["one-page-brief", "document-key-terms"].includes(id)
-            ? 1
-            : 0;
-      const filled = pinFileNames(prompt, ["one.pdf", "two.pdf"]);
-      if (expected) {
-        expect(filled).toContain("one.pdf");
-        expect(filled.includes("two.pdf")).toBe(expected === 2);
-        expect(filled).not.toContain("«");
-      } else if (prompt.includes("«")) {
-        expect(filled).toBe(prompt);
-      }
+    const english = catalogsByLocale.en.defaults.recipes;
+    const names = ["one.pdf", "two.pdf"];
+    const fields = (prompt: string) =>
+      findPlaceholders(prompt)
+        .map((slot) => (fileListQuery(slot.inner) === null ? "text" : "file"))
+        .sort();
+    for (const [id, { prompt }] of Object.entries(catalogsByLocale[locale].defaults.recipes)) {
+      const kinds = fields(prompt);
+      expect(kinds, id).toEqual(fields(english[id as keyof typeof english].prompt));
+      if (kinds.length === 0) continue;
+      const filled = pinFileNames(prompt, names);
+      const text = kinds.filter((kind) => kind === "text");
+      expect(fields(filled), id).toEqual(text);
+      expect(
+        names.filter((name) => filled.includes(name)),
+        id,
+      ).toEqual(names.slice(0, kinds.length - text.length));
     }
   });
 
@@ -90,9 +113,10 @@ describe("catalogs", () => {
     const englishShelf = /\bShelves?\b/;
     for (const locale of APP_LOCALES) {
       if (locale === "en") continue;
-      for (const text of catalogStrings(catalogsByLocale[locale])) {
-        expect(text, locale).not.toMatch(englishShelf);
-      }
+      const texts = Object.values(messages(catalogsByLocale[locale])).flatMap((message) =>
+        typeof message === "string" ? message : Object.values(message),
+      );
+      for (const text of texts) expect(text, locale).not.toMatch(englishShelf);
     }
     expect(catalogsByLocale.es.nav.shelves).toBe("Estantes");
     expect(catalogsByLocale.es.shelves.emptyTitle).toMatch(/estante/i);
@@ -103,23 +127,16 @@ describe("catalogs", () => {
   });
 });
 
-function catalogStrings(source: unknown): string[] {
-  if (typeof source === "string") return [source];
-  if (!source || typeof source !== "object") return [];
-  return Object.entries(source as Record<string, unknown>).flatMap(([key, value]) =>
-    key.startsWith("_") ? [] : catalogStrings(value),
-  );
-}
+type Message = string | Record<string, string>;
 
-/** Nested string keys in a catalog, for the parity test. Keys starting with `_` are notes. */
-function catalogKeys(source: unknown, prefix = ""): string[] {
-  if (typeof source !== "object" || source == null) return [];
-  const out: string[] = [];
-  for (const [key, value] of Object.entries(source as Record<string, unknown>)) {
+/** Messages by dotted key: strings, and plural forms by category. Keys starting with `_` are notes. */
+function messages(source: object, prefix = ""): Record<string, Message> {
+  const out: Record<string, Message> = {};
+  for (const [key, value] of Object.entries(source)) {
     if (key.startsWith("_")) continue;
     const path = prefix ? `${prefix}.${key}` : key;
-    if (typeof value === "string") out.push(path);
-    else out.push(...catalogKeys(value, path));
+    if (typeof value === "string" || "other" in value) out[path] = value;
+    else Object.assign(out, messages(value, path));
   }
   return out;
 }

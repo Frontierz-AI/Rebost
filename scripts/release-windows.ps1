@@ -171,5 +171,5 @@ $hostTriple = ((rustc -vV) | Where-Object { $_ -match '^host: ' }) -replace '^ho
 $triple = if ($Target) { $Target } else { $hostTriple.Trim() }
 Write-Host ""
 node scripts/latest-json.mjs --bundle-dir $prefix --triple $triple
-Write-Host "Attach the NSIS exe, .sig, and dist/latest.json to the GitHub Release."
+Write-Host "Attach the NSIS exe, .sig, and release/latest.json to the GitHub Release."
 Write-Host "Merge fragments from every platform: node scripts/latest-json.mjs --combine"

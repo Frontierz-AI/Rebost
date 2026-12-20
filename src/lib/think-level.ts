@@ -3,7 +3,7 @@ import type { ThinkLevel } from "./api";
 
 export const THINK_LEVELS = ["off", "light", "deep"] as const satisfies readonly ThinkLevel[];
 
-export function thinkLevelLabel(level: ThinkLevel): string {
+function thinkLevelLabel(level: ThinkLevel): string {
   switch (level) {
     case "off":
       return t("shelves.thinkOff");

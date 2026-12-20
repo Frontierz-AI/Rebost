@@ -11,7 +11,7 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::download;
+use super::download::{self, PinnedFile};
 use super::models;
 use super::{Engine, EngineState};
 use crate::settings::{BenchmarkResult, InstalledModel};
@@ -76,6 +76,7 @@ impl Engine {
         display_name: &str,
         license: Option<String>,
     ) -> Result<()> {
+        self.ctx.policy.may_change_ai()?;
         let _install = self.install_lock.lock().await;
         let source = models::normalize_source(source)?;
         models::validate_reference(source, reference)?;
@@ -397,6 +398,9 @@ impl Engine {
 
     /// Check whether the installed AI can gain vision without replacing its language weights.
     pub async fn vision_offer(&self) -> Result<Option<u64>> {
+        if self.ctx.policy.may_change_ai().is_err() {
+            return Ok(None);
+        }
         let Some(model) = self
             .active_model()
             .filter(|model| model.projector.is_none())
@@ -432,6 +436,7 @@ impl Engine {
 
     /// Add just the vision weights to an already installed AI.
     pub async fn enable_vision(self: &Arc<Self>) -> Result<()> {
+        self.ctx.policy.may_change_ai()?;
         let _install = self.install_lock.lock().await;
         let model = self.active_model().ok_or_else(|| anyhow!("no AI model"))?;
         if model.projector.is_some() {
@@ -527,6 +532,7 @@ impl Engine {
     /// Make another installed AI the one Chat uses. Waits for an answer in
     /// progress, then starts the chosen AI; a failed start keeps the previous one.
     pub async fn use_model(self: &Arc<Self>, file: &str) -> Result<()> {
+        self.ctx.policy.may_change_ai()?;
         let _install = self
             .install_lock
             .try_lock()
@@ -594,42 +600,51 @@ impl Engine {
         }
     }
 
-    /// Download the pinned voice model into the models folder and check its
-    /// SHA-256. Returns its file name.
-    pub async fn download_voice(&self) -> Result<String> {
-        use crate::voice::{
-            DOWNLOAD_ID, MODEL_FILE, MODEL_NAME, MODEL_SHA256, MODEL_SIZE, MODEL_URL,
-        };
-        if !crate::voice::cpu_supported() {
-            return Err(anyhow!("voice-cpu"));
-        }
-        let dest = self.ctx.ready_models_dir()?.join(MODEL_FILE);
-        self.require_room(&dest, Some(MODEL_SIZE), 0)?;
+    /// Download one pinned model file into the models folder and check its
+    /// SHA-256. A file already there that matches is kept.
+    pub async fn download_pinned(&self, pinned: &PinnedFile) -> Result<()> {
+        let dest = self.ctx.ready_models_dir()?.join(pinned.file);
+        self.require_room(&dest, Some(pinned.size), 0)?;
         let ticket = download::DownloadTicket {
             kind: "model",
-            id: DOWNLOAD_ID.to_string(),
-            name: MODEL_NAME.to_string(),
+            id: pinned.id.to_string(),
+            name: pinned.name.to_string(),
         };
+        self.download_checked(pinned.url, &dest, ticket, pinned.sha256, pinned.size)
+            .await
+    }
+
+    /// Download a file checked by size and SHA-256, which the UI can cancel
+    /// by the ticket's id while it runs.
+    pub async fn download_checked(
+        &self,
+        url: &str,
+        dest: &std::path::Path,
+        ticket: download::DownloadTicket,
+        sha256: &str,
+        size: u64,
+    ) -> Result<()> {
         let control = download::DownloadControl::new();
         crate::core::mutex_lock(&self.downloads).insert(ticket.id.clone(), control.clone());
         let result = download::download(
             &self.download_client,
-            MODEL_URL,
-            &dest,
+            url,
+            dest,
             &ticket,
-            Some(MODEL_SHA256),
-            Some(MODEL_SIZE),
+            Some(sha256),
+            Some(size),
             &self.ctx.events,
             &control,
         )
         .await;
-        crate::core::mutex_lock(&self.downloads).remove(DOWNLOAD_ID);
-        result.map(|()| MODEL_FILE.to_string())
+        crate::core::mutex_lock(&self.downloads).remove(&ticket.id);
+        result
     }
 
     /// Delete an installed AI that is not in use, with its image file when
     /// no other AI shares it.
     pub async fn remove_model(&self, file: &str) -> Result<()> {
+        self.ctx.policy.may_change_ai()?;
         let _install = self
             .install_lock
             .try_lock()
@@ -768,6 +783,7 @@ fn install_file_name(requested: &str, taken: impl Fn(&str) -> bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::settings::test_model;
 
     #[test]
     fn taken_file_names_write_beside_the_installed_file() {
@@ -797,19 +813,10 @@ mod tests {
         )
         .unwrap();
         let engine = Engine::new(ctx.clone());
-        let model = |file: &str| InstalledModel {
-            projector: None,
-            file: file.into(),
-            name: file.into(),
-            source: "huggingface".into(),
-            reference: file.into(),
-            license: None,
-            size_bytes: 1,
-        };
         {
             let mut settings = crate::core::write_lock(&ctx.settings);
-            settings.active_model = Some(model("new.gguf"));
-            settings.other_models = vec![model("a.gguf"), model("b.gguf")];
+            settings.active_model = Some(test_model("new.gguf"));
+            settings.other_models = vec![test_model("a.gguf"), test_model("b.gguf")];
         }
         keep_failed_start(&engine, 1);
         let settings = crate::core::read_lock(&ctx.settings);
@@ -828,13 +835,8 @@ mod tests {
     #[test]
     fn same_ai_matches_source_and_reference() {
         let model = InstalledModel {
-            projector: None,
-            file: "gemma.gguf".into(),
-            name: "Gemma".into(),
-            source: "huggingface".into(),
             reference: "google/gemma-4-12b-GGUF".into(),
-            license: None,
-            size_bytes: 1,
+            ..test_model("gemma.gguf")
         };
         assert!(same_ai(&model, "huggingface", "Google/Gemma-4-12B-GGUF"));
         assert!(!same_ai(&model, "ollama", "google/gemma-4-12b-GGUF"));

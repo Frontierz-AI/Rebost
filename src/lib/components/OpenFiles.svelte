@@ -6,8 +6,8 @@
   import { fileNameFromPath } from "$lib/files";
   import { importIntoChat, importIntoShelf } from "$lib/file-import";
   import { t } from "$lib/i18n.svelte";
-  import { focusTrap } from "$lib/focus-trap";
-  import { dialogPanel, overlay } from "$lib/motion";
+  import { dialogPanel } from "$lib/motion";
+  import Modal from "./Modal.svelte";
 
   let files = $state<string[]>([]);
   let destination = $state("");
@@ -60,17 +60,11 @@
 </script>
 
 {#if files.length && !busy && !app.whatsNew && !app.voiceOffer}
-  <div
-    class="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/25 p-6 dark:bg-black/50"
-    role="dialog"
-    aria-modal="true"
+  <Modal
+    class="items-center justify-center p-6"
     aria-labelledby="open-title"
-    tabindex="-1"
-    use:focusTrap
-    transition:overlay
-    onkeydown={(event) => {
-      if (event.key === "Escape") void resolve(false);
-    }}
+    closeOnBackdrop={false}
+    onClose={() => void resolve(false)}
   >
     <div class="card max-h-full w-full max-w-[460px] overflow-auto p-5 shadow-pop" in:dialogPanel>
       <h2 id="open-title" class="text-[16px] font-semibold text-ink">{t("imports.openTitle")}</h2>
@@ -107,5 +101,5 @@
         </button>
       </div>
     </div>
-  </div>
+  </Modal>
 {/if}

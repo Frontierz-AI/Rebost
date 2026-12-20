@@ -2,17 +2,14 @@
   /** What the card and the live region say Chat is waiting for. */
   export function approvalTitle(request: Approval): string {
     return request.kind === "move"
-      ? t(pluralKey("chat.reviewMoves", request.moves.length), {
-          count: String(request.moves.length),
-          shelf: request.shelf,
-        })
+      ? t("chat.reviewMoves", { count: request.moves.length, shelf: request.shelf })
       : t("chat.reviewOnline");
   }
 </script>
 
 <script lang="ts">
-  import { api, pluralKey, type Approval } from "$lib/api";
-  import { t } from "$lib/i18n.svelte";
+  import { api, type Approval } from "$lib/api";
+  import { i18n, t } from "$lib/i18n.svelte";
   import { notifyInvokeError } from "$lib/stores.svelte";
 
   let { request }: { request: Approval } = $props();
@@ -43,7 +40,9 @@
     </div>
   {:else}
     <p class="mt-1 text-sm text-ink-soft">
-      {t(request.action === "search_web" ? "chat.queryLeaves" : "chat.urlLeaves")}
+      {request.action === "search_web"
+        ? t("chat.queryLeaves", { to: new Intl.ListFormat(i18n.locale).format(request.to ?? []) })
+        : t("chat.urlLeaves")}
     </p>
     <pre
       class="my-2 max-h-40 overflow-auto text-sm break-all whitespace-pre-wrap select-text">{request.value}</pre>

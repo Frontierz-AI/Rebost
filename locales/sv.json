@@ -20,7 +20,7 @@
     "about": "Om Rebost",
     "settings": "Inställningar…",
     "newConversation": "Nytt samtal",
-    "searchConversations": "Search Conversations",
+    "searchConversations": "Sök i samtal",
     "chat": "Chattar",
     "shelves": "Hyllor",
     "recipes": "Recept",
@@ -66,7 +66,9 @@
     "name_cs": "Tjeckiska",
     "name_el": "Grekiska",
     "name_da": "Danska",
-    "name_fi": "Finska"
+    "name_fi": "Finska",
+    "name_eu": "Baskiska",
+    "name_gl": "Galiciska"
   },
   "settings": {
     "title": "Inställningar",
@@ -88,6 +90,13 @@
     "saved": "Sparat",
     "online": "Online",
     "onlineHelp": "Tillåt sökningar på den offentliga webben. Varje sökning eller adress visas för godkännande innan den skickas. Svaren skrivs på den här datorn.",
+    "searchProvider": "Webbsökning",
+    "searchProviderHelp": "Vart Chats webbsökningar går, utöver Wikipedia.",
+    "braveKey": "API-nyckel för Brave Search",
+    "braveKeyHelp": "Från ditt Brave Search API-konto. Rebost sparar den i sina inställningar på den här datorn.",
+    "searxngUrl": "SearXNG-adress",
+    "searxngUrlHelp": "Din egen SearXNG-server med JSON-resultat påslagna. Den kan finnas på den här datorn eller i ditt nätverk.",
+    "save": "Spara",
     "ai": "AI",
     "downloadAgain": "Ladda ned igen",
     "installedHere": "installerad på den här datorn",
@@ -128,8 +137,10 @@
     "removeAi": "Ta bort…",
     "removeAiConfirm": "Ta bort %{name} från den här datorn? Det frigör %{size}. Du kan ladda ned den igen senare.",
     "removeAiAction": "Ta bort",
-    "installedOne": "1 AI · %{size} på den här datorn",
-    "installedMany": "%{count} AI · %{size} på den här datorn",
+    "installed": {
+      "one": "%{count} AI · %{size} på den här datorn",
+      "other": "%{count} AI · %{size} på den här datorn"
+    },
     "openAiFolder": "Öppna mapp",
     "aiDidntStart": "AI:n laddades ner men startade inte på den här datorn. Klicka på Använd för att försöka igen, eller välj en annan AI."
   },
@@ -160,6 +171,16 @@
     "changeShort": "Ändra",
     "tooSmall": "Det finns inte plats för den här AI:n här. Välj en mapp på en annan enhet.",
     "keptCopies": "Dina AI:er ligger nu i den nya mappen. Rebost lämnade en kopia av några i den gamla mappen eftersom det inte gick att bekräfta att de var säkra att radera. Du kan radera dem där själv."
+  },
+  "policy": {
+    "setByOrganization": "Inställt av din organisation.",
+    "unreadable": "Rebost kan inte läsa din organisations inställningar i %{path}, så Online och uppdateringar är avstängda. Be din IT-avdelning om hjälp.",
+    "aiMissingTitle": "Din organisations AI är inte tillgänglig",
+    "aiMissing": "Rebost hittar inte den AI som din organisation har valt. Be din IT-avdelning om hjälp.",
+    "aiMissingFile": "Rebost hittar inte %{file} i %{folder}. Be din IT-avdelning om hjälp.",
+    "searchUnavailable": "Sök efter betydelse är inte tillgängligt så länge din organisation hanterar mappen för AI:er.",
+    "voiceUnavailable": "Röst är inte tillgängligt så länge din organisation hanterar mappen för AI:er.",
+    "updates": "Uppdateringar kommer från din organisation."
   },
   "apiAccess": {
     "heading": "Använd den här AI:n från andra appar",
@@ -215,21 +236,30 @@
     "startedToday": "Startat idag",
     "startedYesterday": "Startat igår",
     "startedOn": "Startat %{when}",
-    "oneMessage": "1 meddelande",
-    "manyMessages": "%{count} meddelanden",
-    "searchConversations": "Search conversations",
-    "clearSearch": "Clear search",
-    "searchResults": "Search results",
-    "searchTitles": "Titles",
-    "searchMessages": "Messages",
-    "searchNoResults": "No conversations match “%{query}”",
+    "messageCount": {
+      "one": "%{count} meddelande",
+      "other": "%{count} meddelanden"
+    },
+    "searchConversations": "Sök i samtal",
+    "clearSearch": "Rensa sökning",
+    "searchResults": "Sökresultat",
+    "searchTitles": "Titlar",
+    "searchMessages": "Meddelanden",
+    "searchNoResults": "Inga samtal matchar ”%{query}”",
     "searching": "Söker…",
-    "oneConversationFound": "1 conversation found",
-    "manyConversationsFound": "%{count} conversations found",
-    "oneMoreMatch": "+1 more match",
-    "manyMoreMatches": "+%{count} more matches",
-    "manyMoreMatchesAtLeast": "At least %{count} more matches",
-    "searchRoleYou": "You",
+    "conversationsFound": {
+      "one": "%{count} samtal hittades",
+      "other": "%{count} samtal hittades"
+    },
+    "moreMatches": {
+      "one": "+%{count} träff till",
+      "other": "+%{count} träffar till"
+    },
+    "moreMatchesAtLeast": {
+      "one": "Minst %{count} träff till",
+      "other": "Minst %{count} träffar till"
+    },
+    "searchRoleYou": "Du",
     "downloadConversation": "Ladda ned det här samtalet",
     "installFirstTitle": "Installera en AI först",
     "installFirstBody": "Chat behöver en AI på den här datorn för att kunna svara.",
@@ -264,7 +294,7 @@
     "preparingAnswer": "Förbereder ett svar…",
     "answerComplete": "Svaret är klart. Granska svaret och dess källor.",
     "reviewOnline": "Granska webbförfrågan",
-    "queryLeaves": "Denna exakta sökning skickas till Wikipedia, DuckDuckGo och You.com. Kontrollera att den inte innehåller privat information.",
+    "queryLeaves": "Denna exakta sökning skickas till %{to}. Kontrollera att den inte innehåller privat information.",
     "urlLeaves": "Rebost kontaktar webbplatsen för att öppna den här adressen. Kontrollera att hela adressen är fri från privat information.",
     "allowOnce": "Tillåt en gång",
     "keepLocal": "Använd bara lokal information",
@@ -293,18 +323,22 @@
     "writtenByRebost": "skriven av Rebost",
     "writtenByRebostTitle": "Rebost skrev den här filen utifrån ett tidigare svar. Den är inget oberoende underlag.",
     "saveSourcesHeading": "Källor",
-    "reviewMoves_one": "Rebost vill flytta %{count} fil i %{shelf}",
-    "reviewMoves_few": "Rebost vill flytta %{count} filer i %{shelf}",
-    "reviewMoves_other": "Rebost vill flytta %{count} filer i %{shelf}",
-    "moved_one": "Flyttade %{count} fil.",
-    "moved_few": "Flyttade %{count} filer.",
-    "moved_other": "Flyttade %{count} filer.",
-    "movesUndone_one": "Lade tillbaka %{count} fil.",
-    "movesUndone_few": "Lade tillbaka %{count} filer.",
-    "movesUndone_other": "Lade tillbaka %{count} filer.",
-    "movesLeft_one": "Rebost lät %{count} fil ligga kvar, eftersom filen eller dess gamla plats hade ändrats.",
-    "movesLeft_few": "Rebost lät %{count} filer ligga kvar, eftersom filerna eller deras gamla plats hade ändrats.",
-    "movesLeft_other": "Rebost lät %{count} filer ligga kvar, eftersom filerna eller deras gamla plats hade ändrats.",
+    "reviewMoves": {
+      "one": "Rebost vill flytta %{count} fil i %{shelf}",
+      "other": "Rebost vill flytta %{count} filer i %{shelf}"
+    },
+    "moved": {
+      "one": "Flyttade %{count} fil.",
+      "other": "Flyttade %{count} filer."
+    },
+    "movesUndone": {
+      "one": "Lade tillbaka %{count} fil.",
+      "other": "Lade tillbaka %{count} filer."
+    },
+    "movesLeft": {
+      "one": "Rebost lät %{count} fil ligga kvar, eftersom filen eller dess gamla plats hade ändrats.",
+      "other": "Rebost lät %{count} filer ligga kvar, eftersom filerna eller deras gamla plats hade ändrats."
+    },
     "movesSafe": "Inget raderas, och filerna stannar i den här hyllans mapp.",
     "moveFiles": "Flytta filer",
     "dontMove": "Flytta inte",
@@ -437,8 +471,10 @@
     "removeSyncedHint": "Ta bort från den här hyllan (filerna ligger kvar på disken)",
     "moreSynced": "Fler synkade mappar",
     "showAllRows": "Visa alla rader för läsning eller tangentbordsnavigering",
-    "addedOne": "1 fil tillagd.",
-    "addedMany": "%{count} filer tillagda.",
+    "added": {
+      "one": "%{count} fil tillagd.",
+      "other": "%{count} filer tillagda."
+    },
     "options": "Alternativ för hyllan"
   },
   "documents": {
@@ -501,7 +537,48 @@
     "resetAction": "Återställ denna Recipe",
     "resetConfirm": "Återställa ursprungligt namn och text för denna Recipe?",
     "needsShelf": "Använd en hylla",
-    "insertFile": "Infoga filfält"
+    "insertFile": "Infoga filfält",
+    "packsTitle": "Recipes för ditt arbete",
+    "addPack": "Lägg till",
+    "packAdded": "Tillagt",
+    "packs": {
+      "law": {
+        "name": "Advokatbyråer",
+        "description": "Granska avtal, bygg upp tidslinjen i ett ärende och hitta klausuler i alla dina filer."
+      },
+      "advisory": {
+        "name": "Skatte- och redovisningsbyråer",
+        "description": "Håll koll på frister, kontrollera en klients underlag och förklara myndighetsbrev med enkla ord."
+      },
+      "property": {
+        "name": "Fastighetsförvaltare",
+        "description": "Skriv protokoll från föreningsstämmor, följ upp pågående reparationer och håll koll på frister."
+      },
+      "health": {
+        "name": "Vård- och terapimottagningar",
+        "description": "Skriv sessionsanteckningar, förklara dokument för patienter och sammanfatta en patients historik."
+      },
+      "hr": {
+        "name": "Personal och HR",
+        "description": "Svara utifrån kollektivavtalet, förklara en policy för personalen och planera en första vecka."
+      },
+      "research": {
+        "name": "Journalister och forskare",
+        "description": "Kartlägg vem som är vem, granska påståenden mot dina källor och bygg tidslinjer."
+      },
+      "public": {
+        "name": "Kommuner och skolor",
+        "description": "Svara invånare utifrån era regler, skriv meddelanden till familjer och sammanfatta ärenden."
+      },
+      "compliance": {
+        "name": "Regelefterlevnad (ISO 27001, ENS)",
+        "description": "Hitta belägg för en kontroll, för policyregistret och hitta luckor mot kraven."
+      },
+      "communication": {
+        "name": "Marknadsföring och kommunikation",
+        "description": "Planera kampanjer, skriv nyheter och ta fram vanliga frågor utifrån dina dokument."
+      }
+    }
   },
   "defaults": {
     "recipes": {
@@ -540,6 +617,102 @@
       "tidy-shelf": {
         "name": "Städa den här hyllan",
         "prompt": "Städa filerna på den här hyllan: sortera dem i några mappar efter ämne och byt namn på filer vars namn inte säger vad de är."
+      },
+      "contract-checklist": {
+        "name": "Avtalsgenomgång",
+        "prompt": "Gå igenom «@ avtal» från den här hyllan punkt för punkt: parter, syfte, avtalstid och förlängning, pris och betalning, viten, ansvarsbegränsning, uppsägning, tillämplig lag och forum samt dataskydd. Citera avtalet för varje punkt och ange klausul eller sida. Skriv ”Saknas” där det inte står något, och avsluta med det som är ovanligt."
+      },
+      "timeline": {
+        "name": "Tidslinje",
+        "prompt": "Gör en tidslinje över «ärende eller ämne» utifrån dokumenten på den här hyllan: en tabell i datumordning med exakt datum, vad som hände, vilka som var inblandade och vilket dokument det kommer från. Påpeka datum som inte stämmer mellan dokumenten, och säg tydligt när något viktigt saknar datum."
+      },
+      "clause-finder": {
+        "name": "Hitta en klausul",
+        "prompt": "Hitta alla klausuler om «ämne» i dokumenten på den här hyllan. Citera var och en med dokument och avsnitt och förklara sedan hur de skiljer sig åt. Om inget dokument tar upp det, säg det tydligt."
+      },
+      "deadlines": {
+        "name": "Datum och frister",
+        "prompt": "Lista frister och förfallodagar i dokumenten på den här hyllan som en tabell i datumordning: exakt datum, vad som ska göras, vem som måste agera och dokumentet. När en frist räknas från ett annat datum, citera regeln i stället för att räkna ut datumet. Om det inte finns några, säg det tydligt."
+      },
+      "missing-documents": {
+        "name": "Saknade handlingar",
+        "prompt": "Kontrollera vilka av de här handlingarna för «klient» som finns på den här hyllan. Ange för var och en filen och perioden den gäller, eller skriv ”Saknas”. Avsluta med en lista över det som saknas.\n\nHandlingar:\n«klistra in listan här»"
+      },
+      "explain-letter": {
+        "name": "Förklara ett brev för en klient",
+        "prompt": "Förklara «@ brev eller beslut» från den här hyllan för min klient med enkla ord: vad det är, vad klienten behöver göra, när och vad som händer annars. Behåll exakta belopp, datum och referensnummer. Om brevet inte säger något, säg det i stället för att gissa."
+      },
+      "owners-meeting-minutes": {
+        "name": "Protokoll från föreningsstämma",
+        "prompt": "Skriv protokollet från den här föreningsstämman utifrån mina anteckningar: datum och plats, närvarande och företrädda, sedan varje punkt med beslut och omröstning (för, emot, nedlagda röster). Avsluta med kvarstående uppgifter och vem som ansvarar för var och en. Behåll namn, belopp och datum exakt som i anteckningarna och markera det som anteckningarna inte anger som saknat.\n\nAnteckningar:\n«klistra in anteckningarna här»"
+      },
+      "open-repairs": {
+        "name": "Pågående reparationer",
+        "prompt": "Lista reparationer och fel som fortfarande är öppna i dokumenten på den här hyllan, som en tabell: vad, var, sedan när, vem som ansvarar och senaste status med datum och dokument. Utelämna dem som dokumenten visar som avslutade, och säg till när det är oklart."
+      },
+      "session-note": {
+        "name": "Sessionsanteckning",
+        "prompt": "Gör om mina anteckningar från den här sessionen till en strukturerad anteckning: besöksorsak, vad vi arbetade med, patientens egna ord, överenskomna uppgifter och plan för nästa session. Använd bara det anteckningarna säger: ingen diagnos eller rådgivning som inte finns där. Skriv ”ej antecknat” för varje del som anteckningarna inte täcker.\n\nAnteckningar:\n«klistra in anteckningarna här»"
+      },
+      "explain-to-patient": {
+        "name": "Förklara ett dokument för en patient",
+        "prompt": "Förklara «@ dokument» från den här hyllan för en patient på ett lugnt och enkelt språk: vad det säger, vad patienten behöver göra och när. Behåll datum, doser och tider exakt som de står. Lägg inte till några medicinska råd utöver dokumentet, och säg tydligt vad det inte täcker."
+      },
+      "patient-history": {
+        "name": "Patienthistorik",
+        "prompt": "Sammanfatta historiken för «patientreferens» utifrån dokumenten på den här hyllan, i datumordning: besök, orsaker, behandlingar och doser, resultat och överenskomna nästa steg, vart och ett med exakt datum och dokumentet det kommer från. Använd bara det dokumenten säger och påpeka det som saknas eller är oklart."
+      },
+      "collective-agreement": {
+        "name": "Vad kollektivavtalet säger",
+        "prompt": "Vad säger kollektivavtalet och policyerna på den här hyllan om «ämne»? Citera varje relevant avsnitt med dokument och paragraf, och ange exakta dagar, belopp och datum. Om de säger olika saker, visa båda. Om de inte tar upp det, säg det tydligt."
+      },
+      "staff-note": {
+        "name": "Personalmeddelande om en policy",
+        "prompt": "Skriv ett meddelande till personalen om «@ policy» från den här hyllan: vad som ändras, vilka det gäller, från när och vem man kan fråga. Enkelt språk, under 200 ord, med datum exakt som i policyn. Om policyn inte anger något av detta, skriv ”bekräftas senare” i stället för att gissa."
+      },
+      "onboarding-plan": {
+        "name": "Plan för första veckan",
+        "prompt": "Gör en plan för första veckan för en ny «roll» utifrån dokumenten på den här hyllan: dag för dag, vad som ska läsas, vem man ska träffa, vad som ska ställas in och vilka policyer som ska gås igenom, med dokumentet för varje punkt. Avsluta med det en nyanställd behöver som dokumenten inte täcker."
+      },
+      "whos-who": {
+        "name": "Vem är vem",
+        "prompt": "Gör en vem är vem för «ämne» utifrån dokumenten på den här hyllan: varje person, företag och institution som nämns, deras roll och de dokument där de förekommer. Behåll namnen exakt som de skrivs, och säg till när två namn kan vara samma person eller aktör."
+      },
+      "claim-check": {
+        "name": "Granska ett påstående",
+        "prompt": "Granska det här påståendet mot dokumenten på den här hyllan: «påstående». Säg om de stöder det, motsäger det eller inte tar upp det, och citera de avgörande avsnitten med dokument. Om bara en del stöds, säg vilken."
+      },
+      "resident-reply": {
+        "name": "Svar till en invånare",
+        "prompt": "Skriv ett utkast till svar på den här förfrågan från en invånare, utifrån reglerna på den här hyllan. Var tydlig och artig, hänvisa till den regel som gäller med dokument och paragraf, och avsluta med nästa steg och dess tidsgräns. Om reglerna inte täcker förfrågan, säg det tydligt.\n\nFörfrågan:\n«klistra in förfrågan här»"
+      },
+      "family-note": {
+        "name": "Meddelande till familjer",
+        "prompt": "Skriv ett kort meddelande till familjerna om «ämne» utifrån dokumenten på den här hyllan: vad, när, var, vad man ska ta med eller göra och vem man kontaktar. Under 150 ord, varmt och tydligt, med datum och tider exakt som de står. Om dokumenten inte anger något av detta, skriv ”bekräftas senare”."
+      },
+      "case-summary": {
+        "name": "Sammanfattning av ett ärende",
+        "prompt": "Sammanfatta «@ ärende» från den här hyllan: vad som begärs och av vem, stegen hittills med datum och vad som återstår, med eventuella frister. Behåll exakta datum och diarienummer, och säg tydligt om något inte finns i ärendet."
+      },
+      "control-evidence": {
+        "name": "Belägg för en kontroll",
+        "prompt": "Hitta belägg på den här hyllan för kontrollen «kontroll-id och namn». Citera varje stödjande passage med dokument och avsnitt. Säg sedan om kontrollen är helt, delvis eller inte alls täckt, och lista de belägg som saknas."
+      },
+      "policy-register": {
+        "name": "Policyregister",
+        "prompt": "Lista policyerna och rutinerna på den här hyllan som en registertabell: titel, ägare, version, datum för fastställande, nästa översyn och omfattning, med dokumentet för var och en. Skriv ”ej angivet” där ett dokument inte säger det. Markera sedan de vars nästa översyn infaller före «dagens datum»."
+      },
+      "policy-gaps": {
+        "name": "Luckor i en policy",
+        "prompt": "Jämför «@ policy» från den här hyllan med kraven nedan. Säg för varje krav om policyn täcker det helt, delvis eller inte alls, och citera passagen och avsnittet. Lista luckorna först.\n\nKrav:\n«klistra in kraven här»"
+      },
+      "announcement": {
+        "name": "Nyhet",
+        "prompt": "Skriv en nyhet om «ämne» utifrån «@ dokument» från den här hyllan: en rubrik, en inledande mening som säger vad som är nytt, de viktigaste fakta med exakta datum, priser och siffror, och var man kan läsa mer. Använd bara fakta från dokumentet och säg vilka som saknas i stället för att hitta på dem."
+      },
+      "faq": {
+        "name": "Vanliga frågor",
+        "prompt": "Skriv 8 till 10 vanliga frågor om «produkt eller tjänst» och besvara var och en bara utifrån dokumenten på den här hyllan, med hänvisning till var det står. Behåll exakta priser, datum och villkor. Om dokumenten inte kan besvara en fråga, säg det tydligt."
       }
     }
   },
@@ -585,8 +758,10 @@
     "nothingFound": "Inga träffar för den sökningen.",
     "noneToShow": "Inga AI:er att visa just nu.",
     "showingOf": "Visar %{visible} av %{total}",
-    "oneAi": "1 AI",
-    "manyAis": "%{count} AI:er",
+    "aiCount": {
+      "one": "%{count} AI",
+      "other": "%{count} AI:er"
+    },
     "caption": "AI:er från öppna kataloger",
     "colName": "Namn",
     "colPublisher": "Utgivare",
@@ -680,7 +855,6 @@
     "recipeTooLong": "Detta Recipe är för långt. Gränsen är 12 000 tecken.",
     "typeDelete": "Skriv DELETE för att bekräfta.",
     "engineLogMissing": "Loggen finns inte på den här datorn ännu.",
-    "folderNotFound": "Mappen hittades inte.",
     "promptTooLong": "Frågan och House rules är för långa för att den här AI:n ska kunna läsa dem på en gång. Korta ned dem eller välj en AI som kan läsa mer text.",
     "attachmentsFailed": "Vissa bilagor kunde inte läsas. Bearbeta dem igen innan du ställer frågor om dem.",
     "aiBusy": "Vänta tills nedladdningen är klar och försök igen.",
@@ -693,64 +867,58 @@
     "modelsFolderNameTaken": "Mappen innehåller redan en annan fil med samma namn som en av dina AI:er. Välj en annan mapp.",
     "modelsFolderNoAis": "Dina AI:er ligger inte i den mappen. Välj mappen där de ligger, eller använd Rebosts egen mapp.",
     "modelsFolderNested": "Den mappen ligger i mappen med dina AI:er, eller innehåller den. Välj en separat mapp.",
+    "setByOrganization": "Inställt av din organisation. Det går inte att ändra här.",
     "openFailed": "Rebost kunde inte öppna det. Kontrollera vilken app som öppnar den här filtypen och försök igen.",
     "saveEmpty": "Det finns ingen text att spara.",
     "saveIncomplete": "Be AI:n skriva hela filen i ett enda kodblock.",
     "saveFailed": "Rebost kunde inte spara filen. Försök igen.",
     "saveUndoChanged": "Rebost behöll filen eftersom den har ändrats sedan den sparades.",
-    "selectionChanged": "Urvalet har ändrats. Öppna filerna igen för att kontrollera den senaste versionen."
+    "selectionChanged": "Urvalet har ändrats. Öppna filerna igen för att kontrollera den senaste versionen.",
+    "searchKey": "Ange API-nyckeln från ditt Brave Search-konto.",
+    "searchAddress": "Ange hela adressen till din SearXNG-server, med början på http:// eller https://.",
+    "fileChanged": "Filen ändrades medan du granskade kopian. Öppna den anonymiserade kopian igen."
   },
   "pii": {
     "heading": "Personuppgifter",
     "more": "Fler personuppgifter",
     "filesContain": "Filer med personuppgifter: %{count}",
     "empty": "Rebost hittade inga personuppgifter som det kan känna igen i den här filen.",
-    "email_one": "e-postadress",
-    "email_few": "e-postadresser",
-    "email_other": "e-postadresser",
-    "name_one": "namn",
-    "name_few": "namn",
-    "name_other": "namn",
-    "ssn_one": "amerikanskt socialförsäkringsnummer",
-    "ssn_few": "amerikanska socialförsäkringsnummer",
-    "ssn_other": "amerikanska socialförsäkringsnummer",
-    "phone_one": "telefonnummer",
-    "phone_few": "telefonnummer",
-    "phone_other": "telefonnummer",
-    "iban_one": "IBAN",
-    "iban_few": "IBAN",
-    "iban_other": "IBAN",
-    "nif_one": "NIF / NIE",
-    "nif_few": "NIF / NIE",
-    "nif_other": "NIF / NIE",
-    "nie_one": "NIE",
-    "nie_few": "NIE",
-    "nie_other": "NIE",
-    "credit_card_one": "kortnummer",
-    "credit_card_few": "kortnummer",
-    "credit_card_other": "kortnummer",
-    "ip_address_one": "IP-adress",
-    "ip_address_few": "IP-adresser",
-    "ip_address_other": "IP-adresser"
-  },
-  "when": {
-    "today": "Idag",
-    "yesterday": "Igår",
-    "daysAgo": "För %{count} dagar sedan"
-  },
-  "calendar": {
-    "january": "Januari",
-    "february": "Februari",
-    "march": "Mars",
-    "april": "April",
-    "may": "Maj",
-    "june": "Juni",
-    "july": "Juli",
-    "august": "Augusti",
-    "september": "September",
-    "october": "Oktober",
-    "november": "November",
-    "december": "December"
+    "email": {
+      "one": "e-postadress",
+      "other": "e-postadresser"
+    },
+    "name": {
+      "one": "namn",
+      "other": "namn"
+    },
+    "ssn": {
+      "one": "amerikanskt socialförsäkringsnummer",
+      "other": "amerikanska socialförsäkringsnummer"
+    },
+    "phone": {
+      "one": "telefonnummer",
+      "other": "telefonnummer"
+    },
+    "iban": {
+      "one": "IBAN",
+      "other": "IBAN"
+    },
+    "nif": {
+      "one": "NIF / NIE",
+      "other": "NIF / NIE"
+    },
+    "nie": {
+      "one": "NIE",
+      "other": "NIE"
+    },
+    "credit_card": {
+      "one": "kortnummer",
+      "other": "kortnummer"
+    },
+    "ip_address": {
+      "one": "IP-adress",
+      "other": "IP-adresser"
+    }
   },
   "catalog": {
     "blurbs": {
@@ -780,8 +948,10 @@
     }
   },
   "imports": {
-    "addedOne": "Tillagd i det här samtalet.",
-    "addedMany": "%{count} filer har lagts till i det här samtalet.",
+    "added": {
+      "one": "Tillagd i det här samtalet.",
+      "other": "%{count} filer har lagts till i det här samtalet."
+    },
     "unsupported": "Dessa filtyper stöds inte.",
     "capFull": "Det här samtalet har redan %{limit} bifogade filer. Ta bort några för att lägga till fler.",
     "capRest": "Ett samtal rymmer upp till %{limit} bifogade filer; resten lästes inte.",
@@ -862,6 +1032,20 @@
           "lead": "Börja med en tom mapp.",
           "body": "Anslut den nu och lägg till filer senare. Chatten kan fortsätta spara filer även när gränsen för skanning har nåtts."
         }
+      },
+      "v1_7": {
+        "packs": {
+          "lead": "Recipes för ditt arbete.",
+          "body": "Lägg till ett paket för juridik, redovisning, fastighetsförvaltning, vård, HR, research, offentlig sektor, regelefterlevnad eller marknadsföring. Dess Recipes anger dokumentet för varje punkt."
+        },
+        "meaning": {
+          "lead": "Sök efter betydelse.",
+          "body": "Slå på det i Inställningar, så hittar frågor till en hylla även avsnitt som säger samma sak med andra ord eller på ett annat språk."
+        },
+        "anonymize": {
+          "lead": "Anonymiserade kopior.",
+          "body": "Öppna en fil på en hylla och skapa en kopia där varje personuppgift är ersatt, till exempel [Person 1]. Läs den och dela den sedan."
+        }
       }
     }
   },
@@ -893,10 +1077,25 @@
     "writing": "Skriver det du sa…",
     "nothingHeard": "Rebost hörde ingenting. Kontrollera mikrofonen och försök igen.",
     "micDenied": "Rebost kan inte använda mikrofonen. Tillåt det i systemets integritetsinställningar.",
-    "readingAudio": "Läser ljud: %{done} av %{total} minuter",
+    "readingAudio": {
+      "one": "Läser ljud: %{done} av %{count} minut",
+      "other": "Läser ljud: %{done} av %{count} minuter"
+    },
     "unsupportedAudio": "Det här ljudformatet stöds inte. Använd MP3, M4A, WAV, FLAC eller OGG.",
     "failed": "Rebost kunde inte göra om talet till text. Försök igen.",
     "off": "Röst är avstängd. Slå på den i Inställningar."
+  },
+  "ocr": {
+    "heading": "Språk i skannade dokument",
+    "included": "Ingår i Rebost",
+    "remove": "Ta bort",
+    "add": "Lägg till ett språk",
+    "addHelp": "Hämtas från Tesseract-projektet på GitHub. Varje språk gör läsningen av skanningar lite långsammare.",
+    "choose": "Välj…",
+    "reread": "Läs skannade dokument igen",
+    "rereadHelp": "Filer som lästes som bilder kan få med text på det nya språket.",
+    "rereadButton": "Läs igen",
+    "rereadStarted": "Läser skannade dokument igen."
   },
   "lookup": {
     "placeholder": "Sök i namn och innehåll",
@@ -921,5 +1120,38 @@
     "ready": "Utskriften är klar",
     "hint": "Granska frågan och tryck på Skicka för att få protokollet.",
     "transcribing": "Transkriberar inspelningen…"
+  },
+  "anonymize": {
+    "action": "Anonymiserad kopia…",
+    "title": "Anonymiserad kopia",
+    "warning": "Automatisk identifiering kan missa personuppgifter. Läs kopian innan du delar den.",
+    "replace": "Ersätt i kopian",
+    "times": {
+      "one": "%{count} gång",
+      "other": "%{count} gånger"
+    },
+    "preview": "Förhandsvisning",
+    "save": "Spara kopian",
+    "saved": "%{file} sparades på hyllan.",
+    "fileName": "%{name} (anonymiserad)",
+    "labels": {
+      "name": "Person",
+      "email": "E-post",
+      "phone": "Telefon",
+      "iban": "IBAN",
+      "nif": "NIF",
+      "nie": "NIE",
+      "credit_card": "Kort",
+      "ip_address": "IP",
+      "ssn": "SSN"
+    }
+  },
+  "search": {
+    "title": "Sök efter betydelse",
+    "help": "Rebost hittar också avsnitt som besvarar en fråga med andra ord eller på ett annat språk. Det använder två små AI:er som körs på den här datorn. Kräver en engångsnedladdning på %{size}.",
+    "download": "Ladda ned",
+    "remove": "Ta bort",
+    "installed": "På den här datorn",
+    "pending": "Inte nedladdat än"
   }
 }

@@ -25,37 +25,98 @@ impl<'de> Deserialize<'de> for TextSize {
     }
 }
 
+/// The search service Chat's web lookups ask besides Wikipedia.
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "provider", rename_all = "lowercase")]
+pub enum WebSearch {
+    /// You.com's free search, without an account.
+    #[default]
+    You,
+    /// The Brave Search API with the person's subscription key.
+    Brave { key: String },
+    /// The person's own SearXNG server, which may be on their network.
+    Searxng { url: String },
+}
+
+impl WebSearch {
+    /// The choice as it is saved: a key that fits in a request header, or
+    /// an http(s) address with a host and no query.
+    pub fn checked(self) -> Result<Self, &'static str> {
+        match self {
+            Self::You => Ok(Self::You),
+            Self::Brave { key } => {
+                let key = key.trim();
+                if key.is_empty() || !key.bytes().all(|byte| byte.is_ascii_graphic()) {
+                    return Err("errors.searchKey");
+                }
+                Ok(Self::Brave { key: key.into() })
+            }
+            Self::Searxng { url } => {
+                let mut url = url::Url::parse(url.trim()).map_err(|_| "errors.searchAddress")?;
+                if !matches!(url.scheme(), "http" | "https")
+                    || !url.has_host()
+                    || !url.username().is_empty()
+                    || url.password().is_some()
+                {
+                    return Err("errors.searchAddress");
+                }
+                url.set_query(None);
+                url.set_fragment(None);
+                Ok(Self::Searxng { url: url.into() })
+            }
+        }
+    }
+}
+
+/// The Brave key stays out of logs.
+impl std::fmt::Debug for WebSearch {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::You => f.write_str("You"),
+            Self::Brave { .. } => f.write_str("Brave"),
+            Self::Searxng { url } => f.debug_struct("Searxng").field("url", url).finish(),
+        }
+    }
+}
+
+/// A value this build can't read, such as a provider from a newer version,
+/// becomes the default instead of resetting every setting.
+fn or_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Default + serde::de::DeserializeOwned,
+{
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(T::deserialize(value).unwrap_or_default())
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
     /// Standing instructions, sent with every Chat message and Recipe run.
     /// Never mixed with retrieved documents.
-    #[serde(alias = "house_rules")]
     pub house_rules: String,
     /// The AI Chat uses. The previous file stays until a new process is Ready.
-    #[serde(alias = "active_model")]
     pub active_model: Option<InstalledModel>,
     /// Installed AIs that are not in use, most recently used first. Each
     /// keeps its file in the models folder until the person removes it.
-    #[serde(alias = "other_models", skip_serializing_if = "Vec::is_empty")]
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub other_models: Vec<InstalledModel>,
     /// Measured prompt-processing budget: how many characters of local
     /// context this machine can comfortably feed to the model.
-    #[serde(alias = "context_budget_chars")]
     pub context_budget_chars: Option<usize>,
     /// Result of the installation benchmark (kept for diagnostics).
     pub benchmark: Option<BenchmarkResult>,
     /// First-run onboarding finished.
-    #[serde(alias = "onboarding_done")]
     pub onboarding_done: bool,
     /// When true, Chat may look up public web pages from this computer.
-    #[serde(alias = "allow_online_research")]
     pub allow_online_research: bool,
+    /// Includes a Brave key when one is chosen: this file is a secret too.
+    #[serde(deserialize_with = "or_default")]
+    pub web_search: WebSearch,
     /// Window type size: the current default, then two larger steps.
-    #[serde(alias = "text_size")]
     pub text_size: TextSize,
     /// UI language: follow the computer, or pin a shipped catalog.
-    #[serde(alias = "ui_locale")]
     pub ui_locale: UiLocalePref,
     /// "<engine release>/<model file>" that only started on the CPU build
     /// after the bundled GPU build failed. A new release tries the GPU again.
@@ -81,6 +142,10 @@ pub struct Settings {
     /// Whisper language code for speech. `None` works it out each time.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub voice_language: Option<String>,
+    /// Both search models (`crate::semantic`) are in the models folder,
+    /// downloaded and checked.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub search_models: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -99,7 +164,6 @@ pub struct InstalledModel {
     /// License identifier shown before download.
     pub license: Option<String>,
     /// Approximate download size in bytes.
-    #[serde(alias = "size_bytes")]
     pub size_bytes: u64,
 }
 
@@ -115,16 +179,12 @@ pub struct VisionProjector {
 #[serde(rename_all = "camelCase")]
 pub struct BenchmarkResult {
     /// Prompt tokens processed per second, as measured on this machine.
-    #[serde(alias = "prompt_tokens_per_second")]
     pub prompt_tokens_per_second: f64,
     /// Generation tokens per second.
-    #[serde(alias = "generation_tokens_per_second")]
     pub generation_tokens_per_second: f64,
     /// When the benchmark ran (RFC 3339).
-    #[serde(alias = "measured_at")]
     pub measured_at: String,
     /// Model file that was measured.
-    #[serde(alias = "model_file")]
     pub model_file: String,
     /// Missing on older measurements, which must be recalibrated.
     #[serde(default)]
@@ -155,13 +215,13 @@ impl Settings {
         crate::paths::write_json(path, self)
     }
 
-    /// Whether an installed AI or the voice model points at this file.
+    /// Whether an installed AI, the voice model or a search model points at this file.
     pub fn uses_model_file(&self, file: &str) -> bool {
         self.model_files().iter().any(|used| used == file)
     }
 
     /// Every file in the models folder Rebost installed (AI weights, image
-    /// files, the voice model), once each.
+    /// files, the voice model, the search models), once each.
     pub fn model_files(&self) -> Vec<String> {
         let mut files = Vec::new();
         for model in self.active_model.iter().chain(&self.other_models) {
@@ -173,12 +233,10 @@ impl Settings {
             }
         }
         files.extend(self.voice_model.clone());
+        if self.search_models {
+            files.extend(crate::semantic::MODELS.map(|model| model.file.to_string()));
+        }
         files
-    }
-
-    /// Voice is on and its model is here.
-    pub fn voice_ready(&self) -> bool {
-        self.voice_enabled && self.voice_model.is_some()
     }
 
     /// Whether What's new for `running` is still to be shown: only after
@@ -188,9 +246,9 @@ impl Settings {
             && self.last_seen_version.as_deref().map(release_line) != Some(release_line(running))
     }
 
-    /// Forget other AIs and the voice model whose files are no longer in
-    /// `models_dir`, and AIs that duplicate the active one. Returns true when
-    /// anything changed.
+    /// Forget other AIs, the voice model and the search models whose files
+    /// are no longer in `models_dir`, and AIs that duplicate the active one.
+    /// Returns true when anything changed.
     pub fn forget_missing_models(&mut self, models_dir: &Path) -> bool {
         let voice_gone = self
             .voice_model
@@ -200,6 +258,13 @@ impl Settings {
             self.voice_model = None;
             self.voice_enabled = false;
         }
+        let search_gone = self.search_models
+            && crate::semantic::MODELS
+                .iter()
+                .any(|model| !models_dir.join(model.file).is_file());
+        if search_gone {
+            self.search_models = false;
+        }
         let before = self.other_models.len();
         let active = self.active_model.as_ref().map(|model| model.file.clone());
         let mut seen = std::collections::HashSet::new();
@@ -208,7 +273,7 @@ impl Settings {
                 && seen.insert(model.file.clone())
                 && models_dir.join(&model.file).is_file()
         });
-        voice_gone || self.other_models.len() != before
+        voice_gone || search_gone || self.other_models.len() != before
     }
 }
 
@@ -218,6 +283,20 @@ pub fn release_line(version: &str) -> &str {
     match (dots.next(), dots.next()) {
         (Some(_), Some(second)) => &version[..second],
         _ => version,
+    }
+}
+
+/// A one-byte AI from Hugging Face.
+#[cfg(test)]
+pub(crate) fn test_model(file: &str) -> InstalledModel {
+    InstalledModel {
+        projector: None,
+        file: file.into(),
+        name: file.into(),
+        source: "huggingface".into(),
+        reference: format!("org/{file}"),
+        license: None,
+        size_bytes: 1,
     }
 }
 
@@ -264,24 +343,6 @@ mod tests {
     }
 
     #[test]
-    fn roundtrip_and_snake_case_alias() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("settings.json");
-        std::fs::write(
-            &path,
-            r#"{"house_rules":"Answer in Catalan.","onboarding_done":true}"#,
-        )
-        .unwrap();
-        let loaded = Settings::load(&path);
-        assert_eq!(loaded.house_rules, "Answer in Catalan.");
-        assert!(loaded.onboarding_done);
-        loaded.save(&path).unwrap();
-        let again = Settings::load(&path);
-        assert_eq!(again.house_rules, "Answer in Catalan.");
-        assert!(!again.allow_online_research);
-    }
-
-    #[test]
     fn online_research_roundtrips() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("settings.json");
@@ -292,6 +353,69 @@ mod tests {
         settings.save(&path).unwrap();
         let loaded = Settings::load(&path);
         assert!(loaded.allow_online_research);
+    }
+
+    #[test]
+    fn web_search_roundtrips_and_unknown_providers_fall_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        let settings = Settings {
+            web_search: WebSearch::Brave {
+                key: "BSA-key".into(),
+            },
+            ..Default::default()
+        };
+        settings.save(&path).unwrap();
+        assert_eq!(Settings::load(&path).web_search, settings.web_search);
+
+        std::fs::write(
+            &path,
+            r#"{"houseRules":"Keep it short.","webSearch":{"provider":"kagi"}}"#,
+        )
+        .unwrap();
+        let loaded = Settings::load(&path);
+        assert_eq!(loaded.house_rules, "Keep it short.");
+        assert_eq!(loaded.web_search, WebSearch::You);
+    }
+
+    #[test]
+    fn web_search_is_checked_before_saving() {
+        let brave = |key: &str| WebSearch::Brave { key: key.into() }.checked();
+        assert_eq!(
+            brave("  BSA-key \n"),
+            Ok(WebSearch::Brave {
+                key: "BSA-key".into()
+            })
+        );
+        assert_eq!(brave(" "), Err("errors.searchKey"));
+        assert_eq!(brave("two words"), Err("errors.searchKey"));
+
+        let searxng = |url: &str| WebSearch::Searxng { url: url.into() }.checked();
+        assert_eq!(
+            searxng(" http://192.168.1.20:8888/searx/?q=old#top "),
+            Ok(WebSearch::Searxng {
+                url: "http://192.168.1.20:8888/searx/".into()
+            })
+        );
+        for bad in [
+            "192.168.1.20:8888",
+            "ftp://searx.lan/",
+            "https://me:secret@searx.lan/",
+            "file:///etc/passwd",
+        ] {
+            assert_eq!(searxng(bad), Err("errors.searchAddress"), "{bad}");
+        }
+    }
+
+    #[test]
+    fn debug_output_leaves_the_brave_key_out() {
+        let settings = Settings {
+            web_search: WebSearch::Brave {
+                key: "BSA-secret".into(),
+            },
+            ..Default::default()
+        };
+        assert!(!format!("{settings:?}").contains("BSA-secret"));
     }
 
     #[test]
@@ -343,18 +467,6 @@ mod tests {
         assert_eq!(loaded.ui_locale, UiLocalePref::System);
     }
 
-    fn model(file: &str) -> InstalledModel {
-        InstalledModel {
-            projector: None,
-            file: file.into(),
-            name: file.into(),
-            source: "huggingface".into(),
-            reference: format!("org/{file}"),
-            license: None,
-            size_bytes: 1,
-        }
-    }
-
     #[test]
     fn other_models_roundtrip_and_are_omitted_when_empty() {
         let dir = tempfile::tempdir().unwrap();
@@ -364,8 +476,8 @@ mod tests {
             .unwrap()
             .contains("otherModels"));
         let settings = Settings {
-            active_model: Some(model("a.gguf")),
-            other_models: vec![model("b.gguf")],
+            active_model: Some(test_model("a.gguf")),
+            other_models: vec![test_model("b.gguf")],
             ..Default::default()
         };
         settings.save(&path).unwrap();
@@ -381,12 +493,12 @@ mod tests {
             std::fs::write(dir.path().join(file), b"x").unwrap();
         }
         let mut settings = Settings {
-            active_model: Some(model("a.gguf")),
+            active_model: Some(test_model("a.gguf")),
             other_models: vec![
-                model("a.gguf"),
-                model("b.gguf"),
-                model("b.gguf"),
-                model("gone.gguf"),
+                test_model("a.gguf"),
+                test_model("b.gguf"),
+                test_model("b.gguf"),
+                test_model("gone.gguf"),
             ],
             ..Default::default()
         };
@@ -402,13 +514,13 @@ mod tests {
 
     #[test]
     fn model_files_in_use_include_projectors() {
-        let mut other = model("b.gguf");
+        let mut other = test_model("b.gguf");
         other.projector = Some(VisionProjector {
             file: "vision-1.gguf".into(),
             size_bytes: 1,
         });
         let settings = Settings {
-            active_model: Some(model("a.gguf")),
+            active_model: Some(test_model("a.gguf")),
             other_models: vec![other],
             ..Default::default()
         };
@@ -419,16 +531,16 @@ mod tests {
 
     #[test]
     fn model_files_list_each_file_once() {
-        let mut active = model("a.gguf");
+        let mut active = test_model("a.gguf");
         active.projector = Some(VisionProjector {
             file: "vision-1.gguf".into(),
             size_bytes: 1,
         });
-        let mut other = model("b.gguf");
+        let mut other = test_model("b.gguf");
         other.projector = active.projector.clone();
         let settings = Settings {
             active_model: Some(active),
-            other_models: vec![other, model("a.gguf")],
+            other_models: vec![other, test_model("a.gguf")],
             ..Default::default()
         };
         assert_eq!(
@@ -447,10 +559,24 @@ mod tests {
         };
         assert_eq!(settings.model_files(), ["ggml-small.bin"]);
         assert!(settings.uses_model_file("ggml-small.bin"));
-        assert!(settings.voice_ready());
         assert!(settings.forget_missing_models(dir.path()));
-        assert!(!settings.voice_ready());
+        assert_eq!(settings.voice_model, None);
         assert!(!settings.voice_enabled);
+    }
+
+    #[test]
+    fn search_models_move_with_the_ai_and_are_forgotten_when_one_is_gone() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut settings = Settings {
+            search_models: true,
+            ..Default::default()
+        };
+        let files = crate::semantic::MODELS.map(|model| model.file);
+        assert_eq!(settings.model_files(), files);
+        std::fs::write(dir.path().join(files[0]), b"").unwrap();
+        assert!(settings.forget_missing_models(dir.path()));
+        assert!(!settings.search_models);
+        assert!(settings.model_files().is_empty());
     }
 
     #[test]

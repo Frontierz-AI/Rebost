@@ -157,7 +157,7 @@ impl Conversations {
     pub fn list(paths: &Paths) -> Vec<ThreadMeta> {
         let transaction = crate::paths::metadata_lock(&paths.threads_index());
         let _write = crate::core::mutex_lock(&transaction);
-        let mut file = load_threads(paths);
+        let mut file = read_threads(paths);
         file.threads.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
         file.threads
     }
@@ -174,7 +174,7 @@ impl Conversations {
     ) -> Option<T> {
         let transaction = crate::paths::metadata_lock(&paths.threads_index());
         let _write = crate::core::mutex_lock(&transaction);
-        load_threads(paths)
+        read_threads(paths)
             .threads
             .into_iter()
             .find(|t| t.id == thread_id)
@@ -246,7 +246,6 @@ impl Conversations {
         let _write = crate::core::mutex_lock(&transaction);
         let now = crate::timestamps::now_string();
         let mut file = read_threads(paths);
-        migrate_threads(&mut file.threads);
         let used: HashSet<String> = file
             .threads
             .iter()
@@ -620,84 +619,16 @@ fn title_from(text: &str) -> String {
 }
 
 fn read_threads(paths: &Paths) -> ThreadsFile {
-    read_json(&paths.threads_index()).unwrap_or_default()
-}
-
-fn load_threads(paths: &Paths) -> ThreadsFile {
-    let mut file = read_threads(paths);
-    if migrate_threads(&mut file.threads) {
-        if let Err(error) = write_threads(paths, &file) {
-            log::error!("saving conversation metadata: {error:#}");
-        }
-    }
-    file
-}
-
-fn migrate_threads(threads: &mut [ThreadMeta]) -> bool {
-    let mut used: HashSet<String> = threads
-        .iter()
-        .filter(|thread| super::avatars::name_for(&thread.avatar_id).is_some())
-        .map(|thread| thread.avatar_id.clone())
-        .collect();
-    let mut changed = false;
-    for thread in threads.iter_mut() {
-        if thread.message_count == 0 && thread.title == "New conversation" {
-            thread.title.clear();
-            changed = true;
-        }
-        if super::avatars::name_for(&thread.avatar_id).is_some() {
-            continue;
-        }
-        let id = super::avatars::pick_id(&thread.id, &used);
-        used.insert(id.to_string());
-        thread.avatar_id = id.to_string();
-        changed = true;
-    }
-    changed
+    crate::paths::read_json(&paths.threads_index()).unwrap_or_default()
 }
 
 fn write_threads(paths: &Paths, file: &ThreadsFile) -> Result<()> {
-    write_json(&paths.threads_index(), file)
-}
-
-fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Option<T> {
-    crate::paths::read_json(path)
-}
-
-fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<()> {
-    crate::paths::write_json(path, value)
+    crate::paths::write_json(&paths.threads_index(), file)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn only_empty_threads_migrate_the_legacy_default_title() {
-        let dir = tempfile::tempdir().unwrap();
-        let paths = Paths::new(dir.path());
-        paths.ensure().unwrap();
-        let empty = Conversations::create(&paths, None).unwrap();
-        assert_eq!(empty.title, "");
-        let personal = Conversations::create(&paths, None).unwrap();
-        Conversations::rename(&paths, &personal.id, "Presupuesto").unwrap();
-        let mut stored = read_threads(&paths);
-        stored
-            .threads
-            .iter_mut()
-            .find(|t| t.id == empty.id)
-            .unwrap()
-            .title = "New conversation".into();
-        write_threads(&paths, &stored).unwrap();
-        assert!(Conversations::get(&paths, &empty.id)
-            .unwrap()
-            .title
-            .is_empty());
-        assert_eq!(
-            Conversations::get(&paths, &personal.id).unwrap().title,
-            "Presupuesto"
-        );
-    }
 
     #[test]
     fn concurrent_creates_preserve_every_thread() {
@@ -826,18 +757,6 @@ mod tests {
             Conversations::searchable_thread_ids(&paths, &loose.id, None),
             vec![loose.id.clone()]
         );
-    }
-
-    #[test]
-    fn list_fills_in_a_face_for_older_threads() {
-        let dir = tempfile::tempdir().unwrap();
-        let paths = Paths::new(dir.path());
-        paths.ensure().unwrap();
-        let raw = r#"{"threads":[{"id":"t_old","title":"Old","createdAt":"2026-01-01T00:00:00Z","updatedAt":"2026-01-01T00:00:00Z","messageCount":0}]}"#;
-        std::fs::write(paths.threads_index(), raw).unwrap();
-        let listed = Conversations::list(&paths);
-        assert_eq!(listed.len(), 1);
-        assert!(crate::chat::avatars::name_for(&listed[0].avatar_id).is_some());
     }
 
     #[test]

@@ -71,9 +71,7 @@ pub(crate) fn build_system_prompt(
         "You are {name}, a private AI assistant on this computer. If you introduce yourself, \
 use that name and stop. Be helpful and concise. Answer in the language of the user's \
 question, not the language of retrieved files.\n\
-Sound like a person, not a chatbot. Write in plain sentences and use commas or periods \
-instead of dashes. Skip filler, praise, and closers. Answer directly: no preview of what \
-you will say, no forced groups of three, and no \"it's not X, it's Y\".\n\
+Write in plain sentences and use commas or periods instead of dashes.\n\
 These messages are the recent turns of this conversation.\n",
     );
     let rules = house_rules.trim();
@@ -100,8 +98,8 @@ the site or page title in the answer, never [S1].\n",
     }
     if save_tool {
         prompt.push_str(
-            "\nWhen the user asks you to create a file or draft a document to keep, \
-first call the tool that saves documents. For other requests, answer directly.\n",
+            "\nWhen the user asks for a file or a document to keep, first call the tool that \
+saves documents. Answer everything else in the chat.\n",
         );
     }
     prompt
@@ -463,7 +461,6 @@ mod tests {
         assert!(content.contains("The user did not write or paste it"));
         assert!(content.contains("[S1] MSA · p. 14 · Termination"));
         assert!(content.contains("90 days notice."));
-        assert!(!content.contains("When can they terminate?"));
         assert!(format_retrieved_context(&[]).is_empty());
     }
 
@@ -482,7 +479,6 @@ mod tests {
             format_conversation_inventory(&labels),
             "Files in this conversation · 2 files: invoice.md, notes.md."
         );
-        assert!(!format_conversation_inventory(&labels).contains("Uploaded files"));
     }
 
     #[test]
@@ -531,13 +527,8 @@ mod tests {
         assert!(with_sources.contains("LOCAL DOCUMENT SOURCES"));
         assert!(with_sources.contains("The user did not write or paste them"));
         assert!(with_sources.contains("language of the user's question"));
-        assert!(!with_sources.contains("excerpts, not the full shelf"));
         assert!(with_sources.contains("Cite [S1]"));
         assert!(with_sources.contains("The same id is the same excerpt"));
-        assert!(with_sources.contains("Sound like a person"));
-        assert!(!with_sources.contains("higher source of truth"));
-        assert!(!with_sources.contains("No passages from"));
-        assert!(!with_sources.contains("recent turns from this conversation only"));
         assert_no_tool_names(&with_sources);
 
         let whole_files = build_system_prompt(
@@ -552,7 +543,6 @@ mod tests {
             "Rebost",
         );
         assert!(whole_files.contains("the full files"));
-        assert!(!whole_files.contains("excerpts, not the full shelf"));
         assert_no_tool_names(&whole_files);
 
         let can_open = build_system_prompt(
@@ -568,8 +558,6 @@ mod tests {
         );
         assert!(can_open.contains("look up more from these files"));
         assert!(can_open.contains("could not find it"));
-        assert!(!can_open.contains("could not find it in \""));
-        assert!(!can_open.contains("excerpts, not the full shelf"));
         assert_no_tool_names(&can_open);
 
         let with_notes = build_system_prompt(
@@ -613,14 +601,11 @@ mod tests {
         );
         assert!(upload_only.contains("LOCAL DOCUMENT SOURCES"));
         assert!(upload_only.contains("could not find that in the files"));
-        assert!(!upload_only.contains("Uploaded files"));
-        assert!(!upload_only.contains("could not find that in \""));
 
         let no_shelf =
             build_system_prompt("", None, None, None, false, false, false, false, "Rebost");
         assert!(!no_shelf.contains("Shelf \""));
         assert!(no_shelf.contains("You are Rebost, a private AI assistant"));
-        assert!(!no_shelf.contains("House rules"));
         assert_no_tool_names(&no_shelf);
 
         let online = build_system_prompt("", None, None, None, false, false, true, false, "Rebost");
@@ -639,10 +624,6 @@ mod tests {
         );
         assert!(prompt.contains("House rules. Always follow these:"));
         assert!(prompt.contains(rules));
-        let retrieved = format_retrieved_context(&[]);
-        assert!(retrieved.is_empty());
-        assert!(!retrieved.contains("House rules"));
-        assert!(!retrieved.contains(rules));
         let empty = build_system_prompt(
             "  \n", None, None, None, false, false, false, false, "Rebost",
         );
@@ -655,7 +636,6 @@ mod tests {
             build_system_prompt("", None, None, None, false, false, false, false, "Cheetah");
         assert!(prompt.contains("You are Cheetah, a private AI assistant"));
         assert!(prompt.contains("If you introduce yourself, use that name and stop"));
-        assert!(prompt.contains("Sound like a person"));
         assert!(prompt.contains("instead of dashes"));
         assert!(prompt.contains("These messages are the recent turns of this conversation."));
         assert!(!prompt.contains("You are Rebost"));

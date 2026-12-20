@@ -1,14 +1,17 @@
 //! Local retrieval: one Tantivy index for Shelf passages and older chat
-//! messages. Lexical, deterministic, no embeddings.
+//! messages, searched by words. When the search models are installed,
+//! passage vectors beside it add search by meaning (`hybrid`).
 
 pub mod gate;
 mod highlight;
+pub mod hybrid;
 mod query;
 pub(crate) mod restore;
 pub(crate) mod schema;
 pub mod shelf;
 pub mod snippet;
 pub(crate) mod stems;
+pub mod vectors;
 
 use anyhow::{Context, Result};
 use std::collections::BTreeMap;
@@ -60,6 +63,7 @@ pub struct SearchIndex {
     pub(crate) reader: IndexReader,
     pub(crate) writer: Mutex<Option<IndexWriter>>,
     pub(crate) fields: Fields,
+    pub vectors: vectors::VectorStore,
 }
 
 /// One worker and one merger. Default Tantivy is up to 8 indexers plus 4
@@ -176,6 +180,7 @@ impl SearchIndex {
             reader,
             writer: Mutex::new(Some(writer)),
             fields,
+            vectors: vectors::VectorStore::new(dir.join("vectors")),
         })
     }
 
@@ -223,6 +228,8 @@ impl SearchIndex {
         let lang = language.and_then(normalize_lang);
         let keywords_joined = keywords.join(" ");
         let filename = searchable_filename(&meta.file_name);
+        // New passages need new vectors, even when the file itself is unchanged.
+        self.vectors.remove_document(&meta.id);
         self.with_writer(|writer| {
             writer.delete_term(Term::from_field_text(self.fields.document_id, &meta.id));
             for passage in passages {
@@ -323,11 +330,7 @@ impl SearchIndex {
     }
 
     pub fn remove_document(&self, document_id: &str) -> Result<()> {
-        self.with_writer(|writer| {
-            writer.delete_term(Term::from_field_text(self.fields.document_id, document_id));
-            Ok(())
-        })?;
-        self.commit()
+        self.remove_documents(&[document_id.to_string()])
     }
 
     pub fn remove_documents(&self, document_ids: &[String]) -> Result<()> {
@@ -337,6 +340,9 @@ impl SearchIndex {
             }
             Ok(())
         })?;
+        for id in document_ids {
+            self.vectors.remove_document(id);
+        }
         self.commit()
     }
 
@@ -345,6 +351,7 @@ impl SearchIndex {
             writer.delete_term(Term::from_field_text(self.fields.shelf_id, shelf_id));
             Ok(())
         })?;
+        self.vectors.remove_shelf(shelf_id);
         self.commit()
     }
 
@@ -383,7 +390,7 @@ impl Drop for SearchIndex {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::types::{DocStatus, DocumentMeta, Passage, SourceType};
+    use crate::types::{DocumentMeta, Passage};
 
     #[test]
     fn fold_ws_collapses_case_and_spaces() {
@@ -392,31 +399,8 @@ mod tests {
     }
 
     fn sample_meta() -> DocumentMeta {
-        DocumentMeta {
-            id: "d1".into(),
-            written_by_rebost: false,
-            shelf_id: "s1".into(),
-            source_id: "imported".into(),
-            source_type: SourceType::Imported,
-            path: "/note.md".into(),
-            rel_path: "note.md".into(),
-            file_name: "note.md".into(),
-            format: "md".into(),
-            size_bytes: 32,
-            mtime_ms: 0,
-            hash: "sha256:d1".into(),
-            status: DocStatus::Ready,
-            error: None,
-            passage_count: 1,
-            pages: None,
-            pii_total: 0,
-            pii_categories: Default::default(),
-            ocr: false,
-            extraction: 0,
-            updated_at: "2026-01-01T00:00:00Z".into(),
-            source_label: "Imported".into(),
-            former_ids: Vec::new(),
-        }
+        crate::ingest::ProcessJob::imported("s1", "/note.md".into(), "note.md".into())
+            .metadata("d1".into())
     }
 
     fn add_sample(search: &SearchIndex) {

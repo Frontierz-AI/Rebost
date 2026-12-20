@@ -1,7 +1,7 @@
 import { t } from "./i18n.svelte";
 import type { ShelfStats } from "./api";
 
-export type ShelfListStatus = "ready" | "processing" | "syncing" | "error";
+type ShelfListStatus = "ready" | "processing" | "syncing" | "error";
 
 type StatusStats = Pick<ShelfStats, "files" | "searchable" | "reading" | "errors"> & {
   waiting?: number;

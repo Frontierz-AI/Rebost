@@ -1,24 +1,22 @@
 //! Spawn llama-server and wait until `/health` succeeds.
 
-use anyhow::{anyhow, Context, Result};
+use anyhow::{anyhow, Result};
 use std::path::Path;
-use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
-use tokio::process::Command;
 
 use super::catalog::MachineProfile;
 use super::pin::{cpu_fallback_pin, current_engine_pin, EnginePin};
-use super::process::{
-    engine_log_tail, force_kill_pid, free_port, kill_stale_llama_servers, pipe_to_log,
-    write_server_pid,
-};
+use super::process::{engine_log_tail, force_kill_pid, free_port, kill_stale_llama_servers};
+use super::server::{health_ok, Launch};
 use super::tune::{ModelHint, SpawnPlan};
 use super::{Engine, EngineState, Inner, ENGINE_RELEASE};
 use crate::settings::InstalledModel;
 
 const HEALTH_TIMEOUT: Duration = Duration::from_secs(240);
 const STOPPED: &str = "stopped";
+/// Chat's pid file name under `engine/`.
+const SERVER_ROLE: &str = "llama-server";
 
 fn stopped_error() -> anyhow::Error {
     anyhow!(STOPPED)
@@ -149,18 +147,6 @@ fn llama_server_args(model_path: &Path, port: u16, plan: &SpawnPlan) -> Vec<Stri
 impl Engine {
     fn model_path(&self, model: &InstalledModel) -> std::path::PathBuf {
         self.ctx.models_dir().join(&model.file)
-    }
-
-    async fn health_ok(&self, port: u16) -> bool {
-        let url = format!("http://127.0.0.1:{port}/health");
-        matches!(
-            self.client
-                .get(&url)
-                .timeout(Duration::from_secs(2))
-                .send()
-                .await,
-            Ok(response) if response.status().is_success()
-        )
     }
 
     /// `/health` only means weights loaded. OpenCL on Adreno can pass that
@@ -494,62 +480,36 @@ impl Engine {
         self.set_status(EngineState::Starting, None);
 
         let log_path = self.ctx.paths.engine_log_path();
-        let _ = std::fs::create_dir_all(self.ctx.paths.logs_dir());
-        super::process::trim_log_file(&log_path, super::process::ENGINE_LOG_MAX_LINES);
-
-        let mut command = Command::new(binary);
-        crate::host::use_desktop_env(command.as_std_mut());
-        super::process::use_app_runtime(command.as_std_mut());
-        // In the environment, not argv, so the process list does not show it.
-        command.env("LLAMA_API_KEY", self.api_key());
-        if let Some(home) = binary.parent() {
-            command.current_dir(home);
-        }
-        command
-            .args(llama_server_args(model_path, port, &plan))
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .kill_on_drop(true);
+        let mut args = llama_server_args(model_path, port, &plan);
         if let Some(limits) = vision {
             let projector = model.projector.as_ref().expect("vision projector");
-            command
-                .arg("--mmproj")
-                .arg(self.ctx.models_dir().join(&projector.file))
-                .arg("--image-max-tokens")
-                .arg(limits.tokens_per_image.to_string());
+            args.extend([
+                "--mmproj".into(),
+                self.ctx
+                    .models_dir()
+                    .join(&projector.file)
+                    .to_string_lossy()
+                    .into_owned(),
+                "--image-max-tokens".into(),
+                limits.tokens_per_image.to_string(),
+            ]);
             // Discrete VRAM is not measured. Keep the encoder on system RAM there.
             if !super::pin::unified_memory(pin) {
-                command.arg("--no-mmproj-offload");
+                args.push("--no-mmproj-offload".into());
             }
         }
-        #[cfg(unix)]
-        {
-            command.process_group(0);
-        }
-        #[cfg(windows)]
-        {
-            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-            command.creation_flags(CREATE_NO_WINDOW);
-        }
-
         let with_vision = vision.is_some();
-        let mut child = match command.spawn().context("spawn llama-server") {
+        let launch = Launch {
+            binary,
+            api_key: self.api_key(),
+            args,
+            role: SERVER_ROLE,
+            log: log_path.clone(),
+        };
+        let mut child = match super::server::spawn(self.ctx.paths.base(), launch) {
             Ok(child) => child,
             Err(error) => return Err(SpawnFailed::before_start(true, error)),
         };
-        if let Some(pid) = child.id() {
-            write_server_pid(self.ctx.paths.base(), pid);
-        }
-
-        if let Some(stdout) = child.stdout.take() {
-            let log_path = log_path.clone();
-            tokio::spawn(pipe_to_log(stdout, log_path));
-        }
-        if let Some(stderr) = child.stderr.take() {
-            let log_path = log_path.clone();
-            tokio::spawn(pipe_to_log(stderr, log_path));
-        }
 
         let started = std::time::Instant::now();
         let mut last_note = started;
@@ -574,7 +534,7 @@ impl Engine {
             let healthy = tokio::select! {
                 biased;
                 _ = super::wait_if_cancelled(cancel) => continue,
-                ready = self.health_ok(port) => ready,
+                ready = health_ok(&self.client, port) => ready,
             };
             if healthy {
                 let probe_ok = if matches!(pin.accelerator, "OpenCL" | "CUDA") {
@@ -654,6 +614,7 @@ impl Engine {
             "llama-server ready on 127.0.0.1:{port} after {}s",
             started.elapsed().as_secs()
         );
+        self.ctx.semantic.use_engine(binary);
         self.set_status(EngineState::Ready, None);
 
         Ok(url)
@@ -688,7 +649,7 @@ impl Engine {
         let exited = child.try_wait().ok().flatten().is_some();
         let port = inner.port;
         let same_model = inner.model_file == model.file;
-        if !exited && same_model && self.health_ok(port).await {
+        if !exited && same_model && health_ok(&self.client, port).await {
             if inner.reasoning.is_none() {
                 let url = format!("http://127.0.0.1:{port}");
                 inner.reasoning = Some(self.load_reasoning_caps(&url).await);
@@ -705,8 +666,10 @@ impl Engine {
         }
     }
 
-    /// Closing Rebost stops the engine and releases its memory.
+    /// Stop every llama-server, Chat's and the search servers, and release
+    /// their memory: closing Rebost, switching AIs, moving the models folder.
     pub async fn stop(&self) {
+        self.ctx.semantic.stop(&self.ctx).await;
         *crate::core::mutex_lock(&self.vision) = None;
         let mut inner = self.inner.lock().await;
         if let Some(mut child) = inner.child.take() {
@@ -733,6 +696,7 @@ impl Engine {
     }
 
     pub fn stop_blocking(&self) {
+        self.ctx.semantic.stop_blocking();
         if let Ok(mut inner) = self.inner.try_lock() {
             if let Some(child) = inner.child.as_mut() {
                 if let Some(pid) = child.id() {

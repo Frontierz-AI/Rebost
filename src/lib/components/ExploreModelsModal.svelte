@@ -16,13 +16,13 @@
     type ExploreSort,
     type ExploreSortDir,
   } from "$lib/explore-models";
-  import { focusTrap } from "$lib/focus-trap";
-  import { dialogPanel, overlay } from "$lib/motion";
+  import { dialogPanel } from "$lib/motion";
   import { app, notifyInvokeError } from "$lib/stores.svelte";
   import { findInstalled } from "$lib/installed-models";
   import { t } from "$lib/i18n.svelte";
   import { ArrowDown, ArrowUp, ArrowUpDown, Download, Info, Search, X } from "@lucide/svelte";
   import { onMount } from "svelte";
+  import Modal from "$lib/components/Modal.svelte";
   import ModelInfoModal from "$lib/components/ModelInfoModal.svelte";
 
   let {
@@ -65,9 +65,7 @@
     if (results !== null) {
       return remaining > 0
         ? t("explore.showingOf", { visible: visibleCount, total: sorted.length })
-        : sorted.length === 1
-          ? t("explore.oneAi")
-          : t("explore.manyAis", { count: sorted.length });
+        : t("explore.aiCount", { count: sorted.length });
     }
     return "";
   });
@@ -124,8 +122,7 @@
   }
 
   function releasedLabel(released?: string): string {
-    if (!released) return "—";
-    return formatReleased(released.length >= 7 ? released.slice(0, 7) : released);
+    return released ? formatReleased(released) : "—";
   }
 
   function fitKind(fits?: boolean): "ok" | "no" | "na" {
@@ -142,31 +139,15 @@
       }
     }
   }
-
-  function onDialogKey(event: KeyboardEvent) {
-    if (event.key !== "Escape") return;
-    if (info) {
-      event.stopPropagation();
-      info = null;
-      return;
-    }
-    onClose();
-  }
 </script>
 
-<div
-  class="fixed inset-0 z-40 flex items-center justify-center bg-navy-950/25 p-3 sm:p-6 dark:bg-black/50"
-  role="dialog"
-  aria-modal="true"
+<Modal
+  class="items-center justify-center p-3 sm:p-6"
   aria-labelledby="explore-models-title"
   aria-describedby="explore-models-lede"
   aria-busy={searching}
   id="explore-models-dialog"
-  tabindex="-1"
-  use:focusTrap
-  transition:overlay
-  onclick={(e) => e.target === e.currentTarget && !info && onClose()}
-  onkeydown={onDialogKey}
+  {onClose}
 >
   <div
     class="card flex max-h-[min(48rem,92vh)] w-full max-w-5xl flex-col overflow-hidden shadow-pop dark:shadow-none"
@@ -483,7 +464,7 @@
       {/if}
     </div>
   </div>
-</div>
+</Modal>
 
 {#if info}
   <ModelInfoModal

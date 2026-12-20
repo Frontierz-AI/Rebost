@@ -20,7 +20,7 @@
     "about": "À propos de Rebost",
     "settings": "Réglages…",
     "newConversation": "Nouvelle conversation",
-    "searchConversations": "Search Conversations",
+    "searchConversations": "Rechercher dans les conversations",
     "chat": "Discussions",
     "shelves": "Étagères",
     "recipes": "Recettes",
@@ -66,7 +66,9 @@
     "name_cs": "Tchèque",
     "name_el": "Grec",
     "name_da": "Danois",
-    "name_fi": "Finnois"
+    "name_fi": "Finnois",
+    "name_eu": "Basque",
+    "name_gl": "Galicien"
   },
   "settings": {
     "title": "Réglages",
@@ -88,6 +90,13 @@
     "saved": "Enregistré",
     "online": "Online",
     "onlineHelp": "Permet à Chat de faire des recherches sur le web public. Chaque recherche ou adresse est soumise à votre accord avant l’envoi. Les réponses sont rédigées sur cet ordinateur.",
+    "searchProvider": "Recherche web",
+    "searchProviderHelp": "Où vont les recherches web de Chat, en plus de Wikipédia.",
+    "braveKey": "Clé d’API Brave Search",
+    "braveKeyHelp": "Elle se trouve dans votre compte Brave Search API. Rebost l’enregistre dans ses réglages sur cet ordinateur.",
+    "searxngUrl": "Adresse SearXNG",
+    "searxngUrlHelp": "Votre propre serveur SearXNG, avec les résultats JSON activés. Il peut être sur cet ordinateur ou sur votre réseau.",
+    "save": "Enregistrer",
     "ai": "IA",
     "downloadAgain": "Télécharger à nouveau",
     "installedHere": "installée sur cet ordinateur",
@@ -128,8 +137,11 @@
     "removeAi": "Supprimer…",
     "removeAiConfirm": "Supprimer %{name} de cet ordinateur ? Cela libère %{size}. Vous pourrez la télécharger à nouveau plus tard.",
     "removeAiAction": "Supprimer",
-    "installedOne": "1 IA · %{size} sur cet ordinateur",
-    "installedMany": "%{count} IA · %{size} sur cet ordinateur",
+    "installed": {
+      "one": "%{count} IA · %{size} sur cet ordinateur",
+      "many": "%{count} d’IA · %{size} sur cet ordinateur",
+      "other": "%{count} IA · %{size} sur cet ordinateur"
+    },
     "openAiFolder": "Ouvrir le dossier",
     "aiDidntStart": "L’IA a été téléchargée, mais elle n’a pas démarré sur cet ordinateur. Cliquez sur Utiliser pour réessayer, ou choisissez une autre IA."
   },
@@ -160,6 +172,16 @@
     "changeShort": "Modifier",
     "tooSmall": "Il n’y a pas assez de place ici pour cette IA. Choisissez un dossier sur un autre disque.",
     "keptCopies": "Vos IA sont dans le nouveau dossier. Rebost a laissé une copie de certaines dans l’ancien dossier, faute de pouvoir confirmer qu’on pouvait les supprimer sans risque. Vous pouvez les y supprimer vous-même."
+  },
+  "policy": {
+    "setByOrganization": "Défini par votre organisation.",
+    "unreadable": "Rebost ne peut pas lire les réglages de votre organisation dans %{path}, donc Online et les mises à jour sont désactivés. Demandez de l’aide à votre service informatique.",
+    "aiMissingTitle": "L’IA de votre organisation n’est pas disponible",
+    "aiMissing": "Rebost ne trouve pas l’IA choisie par votre organisation. Demandez de l’aide à votre service informatique.",
+    "aiMissingFile": "Rebost ne trouve pas %{file} dans %{folder}. Demandez de l’aide à votre service informatique.",
+    "searchUnavailable": "La recherche par le sens n’est pas disponible tant que votre organisation gère le dossier des IA.",
+    "voiceUnavailable": "La voix n’est pas disponible tant que votre organisation gère le dossier des IA.",
+    "updates": "Les mises à jour arrivent par votre organisation."
   },
   "apiAccess": {
     "heading": "Utiliser cette IA depuis d'autres apps",
@@ -215,21 +237,34 @@
     "startedToday": "Commencée aujourd’hui",
     "startedYesterday": "Commencée hier",
     "startedOn": "Commencée le %{when}",
-    "oneMessage": "1 message",
-    "manyMessages": "%{count} messages",
-    "searchConversations": "Search conversations",
-    "clearSearch": "Clear search",
-    "searchResults": "Search results",
-    "searchTitles": "Titles",
+    "messageCount": {
+      "one": "%{count} message",
+      "many": "%{count} de messages",
+      "other": "%{count} messages"
+    },
+    "searchConversations": "Rechercher dans les conversations",
+    "clearSearch": "Effacer la recherche",
+    "searchResults": "Résultats de recherche",
+    "searchTitles": "Titres",
     "searchMessages": "Messages",
-    "searchNoResults": "No conversations match “%{query}”",
+    "searchNoResults": "Aucune conversation ne correspond à « %{query} »",
     "searching": "Recherche…",
-    "oneConversationFound": "1 conversation found",
-    "manyConversationsFound": "%{count} conversations found",
-    "oneMoreMatch": "+1 more match",
-    "manyMoreMatches": "+%{count} more matches",
-    "manyMoreMatchesAtLeast": "At least %{count} more matches",
-    "searchRoleYou": "You",
+    "conversationsFound": {
+      "one": "%{count} conversation trouvée",
+      "many": "%{count} de conversations trouvées",
+      "other": "%{count} conversations trouvées"
+    },
+    "moreMatches": {
+      "one": "+%{count} autre résultat",
+      "many": "+%{count} d’autres résultats",
+      "other": "+%{count} autres résultats"
+    },
+    "moreMatchesAtLeast": {
+      "one": "Au moins %{count} autre résultat",
+      "many": "Au moins %{count} d’autres résultats",
+      "other": "Au moins %{count} autres résultats"
+    },
+    "searchRoleYou": "Vous",
     "downloadConversation": "Télécharger cette conversation",
     "installFirstTitle": "Installez d’abord une IA",
     "installFirstBody": "Chat a besoin d’une IA sur cet ordinateur pour pouvoir répondre.",
@@ -264,7 +299,7 @@
     "preparingAnswer": "Préparation de la réponse…",
     "answerComplete": "Réponse prête. Vérifiez la réponse et ses sources.",
     "reviewOnline": "Vérifier la requête en ligne",
-    "queryLeaves": "Cette requête exacte sera envoyée à Wikipédia, DuckDuckGo et You.com. Vérifiez qu'elle ne contient aucune information privée.",
+    "queryLeaves": "Cette requête exacte sera envoyée à %{to}. Vérifiez qu'elle ne contient aucune information privée.",
     "urlLeaves": "Rebost contactera le site web pour ouvrir cette adresse. Vérifiez que l’adresse complète ne contient aucune information privée.",
     "allowOnce": "Autoriser une fois",
     "keepLocal": "Utiliser uniquement les informations locales",
@@ -293,18 +328,26 @@
     "writtenByRebost": "écrit par Rebost",
     "writtenByRebostTitle": "Rebost a écrit ce fichier à partir d’une réponse précédente. Ce n’est pas une preuve indépendante.",
     "saveSourcesHeading": "Sources",
-    "reviewMoves_one": "Rebost veut déplacer %{count} fichier dans %{shelf}",
-    "reviewMoves_few": "Rebost veut déplacer %{count} fichiers dans %{shelf}",
-    "reviewMoves_other": "Rebost veut déplacer %{count} fichiers dans %{shelf}",
-    "moved_one": "%{count} fichier déplacé.",
-    "moved_few": "%{count} fichiers déplacés.",
-    "moved_other": "%{count} fichiers déplacés.",
-    "movesUndone_one": "%{count} fichier remis à sa place.",
-    "movesUndone_few": "%{count} fichiers remis à leur place.",
-    "movesUndone_other": "%{count} fichiers remis à leur place.",
-    "movesLeft_one": "Rebost a laissé %{count} fichier où il est, car le fichier ou son ancien emplacement avait changé.",
-    "movesLeft_few": "Rebost a laissé %{count} fichiers où ils sont, car les fichiers ou leur ancien emplacement avaient changé.",
-    "movesLeft_other": "Rebost a laissé %{count} fichiers où ils sont, car les fichiers ou leur ancien emplacement avaient changé.",
+    "reviewMoves": {
+      "one": "Rebost veut déplacer %{count} fichier dans %{shelf}",
+      "many": "Rebost veut déplacer %{count} de fichiers dans %{shelf}",
+      "other": "Rebost veut déplacer %{count} fichiers dans %{shelf}"
+    },
+    "moved": {
+      "one": "%{count} fichier déplacé.",
+      "many": "%{count} de fichiers déplacés.",
+      "other": "%{count} fichiers déplacés."
+    },
+    "movesUndone": {
+      "one": "%{count} fichier remis à sa place.",
+      "many": "%{count} de fichiers remis à leur place.",
+      "other": "%{count} fichiers remis à leur place."
+    },
+    "movesLeft": {
+      "one": "Rebost a laissé %{count} fichier où il est, car le fichier ou son ancien emplacement avait changé.",
+      "many": "Rebost a laissé %{count} de fichiers où ils sont, car les fichiers ou leur ancien emplacement avaient changé.",
+      "other": "Rebost a laissé %{count} fichiers où ils sont, car les fichiers ou leur ancien emplacement avaient changé."
+    },
     "movesSafe": "Rien n’est supprimé, et les fichiers restent dans le dossier de cette étagère.",
     "moveFiles": "Déplacer les fichiers",
     "dontMove": "Ne pas déplacer",
@@ -437,8 +480,11 @@
     "removeSyncedHint": "Retirer de cette étagère (les fichiers restent sur le disque)",
     "moreSynced": "Autres dossiers synchronisés",
     "showAllRows": "Afficher toutes les lignes pour la lecture ou la navigation au clavier",
-    "addedOne": "1 fichier ajouté.",
-    "addedMany": "%{count} fichiers ajoutés.",
+    "added": {
+      "one": "%{count} fichier ajouté.",
+      "many": "%{count} de fichiers ajoutés.",
+      "other": "%{count} fichiers ajoutés."
+    },
     "options": "Options de l’étagère"
   },
   "documents": {
@@ -501,7 +547,48 @@
     "resetAction": "Réinitialiser cette Recipe",
     "resetConfirm": "Rétablir le nom et le texte d’origine de cette Recipe ?",
     "needsShelf": "Utiliser une étagère",
-    "insertFile": "Insérer un champ de fichier"
+    "insertFile": "Insérer un champ de fichier",
+    "packsTitle": "Recipes pour votre métier",
+    "addPack": "Ajouter",
+    "packAdded": "Ajouté",
+    "packs": {
+      "law": {
+        "name": "Cabinets d’avocats",
+        "description": "Vérifiez des contrats, retracez la chronologie d’une affaire et retrouvez des clauses dans tous vos fichiers."
+      },
+      "advisory": {
+        "name": "Experts-comptables et conseillers fiscaux",
+        "description": "Suivez les échéances, vérifiez les pièces d’un client et expliquez les courriers officiels en termes simples."
+      },
+      "property": {
+        "name": "Syndics de copropriété",
+        "description": "Rédigez les procès-verbaux d’assemblée générale, suivez les réparations en cours et gardez un œil sur les échéances."
+      },
+      "health": {
+        "name": "Cabinets de santé et de thérapie",
+        "description": "Rédigez des notes de séance, expliquez des documents aux patients et résumez l’historique d’un patient."
+      },
+      "hr": {
+        "name": "Ressources humaines",
+        "description": "Répondez à partir de votre convention collective, expliquez une politique au personnel et préparez une première semaine."
+      },
+      "research": {
+        "name": "Journalistes et chercheurs",
+        "description": "Identifiez qui est qui, confrontez des affirmations à vos sources et établissez des chronologies."
+      },
+      "public": {
+        "name": "Mairies et écoles",
+        "description": "Répondez aux administrés à partir de vos règlements, rédigez des mots pour les familles et faites la synthèse de dossiers."
+      },
+      "compliance": {
+        "name": "Conformité (ISO 27001, ENS)",
+        "description": "Trouvez les preuves d’un contrôle, tenez le registre des politiques et repérez les écarts par rapport aux exigences."
+      },
+      "communication": {
+        "name": "Marketing et communication",
+        "description": "Préparez des campagnes, rédigez des annonces et créez des FAQ à partir de vos documents."
+      }
+    }
   },
   "defaults": {
     "recipes": {
@@ -540,6 +627,102 @@
       "tidy-shelf": {
         "name": "Ranger cette étagère",
         "prompt": "Rangez les fichiers de cette étagère : classez-les dans quelques dossiers par thème et renommez les fichiers dont le nom ne dit pas ce qu’ils contiennent."
+      },
+      "contract-checklist": {
+        "name": "Vérification de contrat",
+        "prompt": "Passez en revue «@ contrat» de cette étagère point par point : parties, objet, durée et renouvellement, prix et paiement, pénalités, limitation de responsabilité, résiliation, droit applicable et juridiction compétente, et protection des données. Pour chaque point, citez le contrat et donnez l’article ou la page. Écrivez “Absent” quand il ne dit rien, et terminez par ce qui est inhabituel."
+      },
+      "timeline": {
+        "name": "Chronologie",
+        "prompt": "Établissez la chronologie de «sujet ou affaire» à partir des documents de cette étagère : un tableau par ordre chronologique avec la date exacte, ce qui s’est passé, qui était impliqué et le document d’où cela vient. Signalez les dates qui ne concordent pas d’un document à l’autre, et dites clairement quand un fait important n’a pas de date."
+      },
+      "clause-finder": {
+        "name": "Trouver une clause",
+        "prompt": "Trouvez toutes les clauses portant sur «sujet» dans les documents de cette étagère. Citez chacune avec son document et sa section, puis expliquez en quoi elles diffèrent. Si aucun document n’en parle, dites-le clairement."
+      },
+      "deadlines": {
+        "name": "Dates et échéances",
+        "prompt": "Listez les délais et échéances des documents de cette étagère dans un tableau par ordre chronologique : date exacte, ce qui est dû, qui doit agir, et le document. Quand un délai se compte à partir d’une autre date, citez la règle au lieu de calculer la date. S’il n’y en a aucun, dites-le clairement."
+      },
+      "missing-documents": {
+        "name": "Pièces manquantes",
+        "prompt": "Vérifiez lesquels de ces documents pour «client» se trouvent sur cette étagère. Pour chacun, indiquez le fichier et la période couverte, ou écrivez “Manquant”. Terminez par la liste de ce qui manque.\n\nDocuments :\n«collez la liste ici»"
+      },
+      "explain-letter": {
+        "name": "Expliquer un courrier à un client",
+        "prompt": "Expliquez «@ courrier ou avis» de cette étagère à mon client en termes simples : de quoi il s’agit, ce qu’il doit faire et dans quel délai, et ce qui se passe s’il ne le fait pas. Gardez exacts les montants, les dates et les numéros de référence. Si le courrier ne précise pas quelque chose, dites-le au lieu de deviner."
+      },
+      "owners-meeting-minutes": {
+        "name": "Procès-verbal d’assemblée de copropriété",
+        "prompt": "Rédigez le procès-verbal de cette assemblée de copropriétaires à partir de mes notes : date et lieu, présents et représentés, puis chaque point traité avec la décision prise et le vote (pour, contre, abstentions). Terminez par les tâches en attente et qui s’en charge. Gardez les noms, montants et dates exactement comme dans les notes, et signalez comme manquant ce que les notes ne donnent pas.\n\nNotes :\n«collez les notes ici»"
+      },
+      "open-repairs": {
+        "name": "Réparations en cours",
+        "prompt": "Listez les réparations et incidents encore ouverts dans les documents de cette étagère, sous forme de tableau : quoi, où, depuis quand, qui s’en occupe, et le dernier état avec sa date et son document. Laissez de côté ceux que les documents indiquent comme clos, et signalez quand ce n’est pas clair."
+      },
+      "session-note": {
+        "name": "Note de séance",
+        "prompt": "Transformez mes notes de cette séance en note structurée : motif de consultation, ce que nous avons travaillé, les mots du patient, les tâches convenues et le plan pour la prochaine séance. N’utilisez que ce que disent les notes : aucun diagnostic ni conseil qui n’y figure pas. Écrivez “non noté” pour toute rubrique que les notes ne couvrent pas.\n\nNotes :\n«collez les notes ici»"
+      },
+      "explain-to-patient": {
+        "name": "Expliquer un document à un patient",
+        "prompt": "Expliquez «@ document» de cette étagère à un patient, dans un langage calme et simple : ce qu’il dit, ce que le patient doit faire, et quand. Gardez les dates, doses et horaires exactement comme écrits. N’ajoutez aucun conseil médical au-delà du document, et dites clairement ce qu’il ne couvre pas."
+      },
+      "patient-history": {
+        "name": "Historique du patient",
+        "prompt": "Résumez l’historique de «référence du patient» à partir des documents de cette étagère, par ordre chronologique : consultations, motifs, traitements et doses, résultats et prochaines étapes convenues, chacun avec sa date exacte et le document d’où il vient. N’utilisez que ce que disent les documents, et signalez ce qui manque ou n’est pas clair."
+      },
+      "collective-agreement": {
+        "name": "Ce que dit la convention",
+        "prompt": "Que disent la convention collective et les politiques de cette étagère à propos de «sujet» ? Citez chaque passage pertinent avec son document et son article, et donnez les jours, montants et dates exacts. S’ils disent des choses différentes, montrez les deux. S’ils n’en parlent pas, dites-le clairement."
+      },
+      "staff-note": {
+        "name": "Note au personnel sur une politique",
+        "prompt": "Rédigez une note au personnel sur «@ politique» de cette étagère : ce qui change, qui est concerné, à partir de quand, et à qui s’adresser. Langage simple, moins de 200 mots, avec les dates exactement comme dans la politique. Si la politique ne précise pas l’un de ces points, écrivez “à confirmer” au lieu de deviner."
+      },
+      "onboarding-plan": {
+        "name": "Programme de la première semaine",
+        "prompt": "Préparez un programme de première semaine pour une personne qui arrive comme «poste», à partir des documents de cette étagère : jour par jour, ce qu’il faut lire, qui rencontrer, ce qu’il faut configurer et quelles politiques passer en revue, en indiquant le document pour chaque point. Terminez par ce dont un nouvel arrivant a besoin et que les documents ne couvrent pas."
+      },
+      "whos-who": {
+        "name": "Qui est qui",
+        "prompt": "Établissez un qui-est-qui sur «sujet» à partir des documents de cette étagère : chaque personne, entreprise et institution citée, son rôle, et les documents où elle apparaît. Gardez les noms exactement comme écrits, et signalez quand deux noms pourraient désigner la même personne ou la même entité."
+      },
+      "claim-check": {
+        "name": "Vérifier une affirmation",
+        "prompt": "Vérifiez cette affirmation à l’aide des documents de cette étagère : «affirmation». Dites s’ils la confirment, la contredisent ou n’en parlent pas, et citez les passages décisifs avec leur document. Si seule une partie est confirmée, dites laquelle."
+      },
+      "resident-reply": {
+        "name": "Répondre à un administré",
+        "prompt": "Rédigez une réponse à cette demande d’un administré, en vous appuyant sur les règlements de cette étagère. Soyez clair et courtois, citez la règle applicable avec son document et son article, et terminez par la prochaine étape et son délai. Si les règlements ne couvrent pas la demande, dites-le clairement.\n\nDemande :\n«collez la demande ici»"
+      },
+      "family-note": {
+        "name": "Mot aux familles",
+        "prompt": "Rédigez un mot court aux familles sur «sujet» à partir des documents de cette étagère : quoi, quand, où, quoi apporter ou faire, et qui contacter. Moins de 150 mots, chaleureux et clair, avec les dates et heures exactement comme écrites. Si les documents ne donnent pas l’un de ces points, écrivez “à confirmer”."
+      },
+      "case-summary": {
+        "name": "Synthèse de dossier",
+        "prompt": "Faites la synthèse de «@ document» de cette étagère : ce qui est demandé et par qui, les étapes jusqu’ici avec leurs dates, et ce qui reste en attente, avec les échéances éventuelles. Gardez exacts les dates et les numéros de référence, et dites clairement si une information n’y figure pas."
+      },
+      "control-evidence": {
+        "name": "Preuves d’un contrôle",
+        "prompt": "Trouvez sur cette étagère les preuves du contrôle «identifiant et nom du contrôle». Citez chaque passage probant avec son document et sa section. Dites ensuite si le contrôle est couvert entièrement, en partie ou pas du tout, et listez les preuves manquantes."
+      },
+      "policy-register": {
+        "name": "Registre des politiques",
+        "prompt": "Listez les politiques et procédures de cette étagère dans un tableau de registre : titre, responsable, version, date d’approbation, date de prochaine revue et périmètre, avec le document pour chacune. Écrivez “non précisé” quand un document ne le dit pas. Signalez ensuite celles dont la prochaine revue tombe avant le «date du jour»."
+      },
+      "policy-gaps": {
+        "name": "Écarts d’une politique",
+        "prompt": "Comparez «@ politique» de cette étagère avec les exigences ci-dessous. Pour chaque exigence, dites si la politique la couvre entièrement, en partie ou pas du tout, en citant le passage et la section. Commencez par les écarts.\n\nExigences :\n«collez les exigences ici»"
+      },
+      "announcement": {
+        "name": "Annonce",
+        "prompt": "Rédigez une annonce sur «sujet» à partir de «@ document» de cette étagère : un titre, une phrase d’accroche qui dit ce qui est nouveau, les faits clés avec les dates, prix et chiffres exacts, et où en savoir plus. N’utilisez que des faits du document, et dites lesquels manquent au lieu de les inventer."
+      },
+      "faq": {
+        "name": "FAQ",
+        "prompt": "Rédigez 8 à 10 questions fréquentes sur «produit ou service» et répondez à chacune uniquement à partir des documents de cette étagère, en citant où c’est indiqué. Gardez exacts les prix, les dates et les conditions. Si les documents ne permettent pas de répondre à une question, dites-le clairement."
       }
     }
   },
@@ -585,8 +768,11 @@
     "nothingFound": "Aucun résultat pour cette recherche.",
     "noneToShow": "Aucune IA à afficher pour le moment.",
     "showingOf": "Affichage de %{visible} sur %{total}",
-    "oneAi": "1 IA",
-    "manyAis": "%{count} IA",
+    "aiCount": {
+      "one": "%{count} IA",
+      "many": "%{count} d’IA",
+      "other": "%{count} IA"
+    },
     "caption": "IA des catalogues publics",
     "colName": "Nom",
     "colPublisher": "Éditeur",
@@ -680,7 +866,6 @@
     "recipeTooLong": "Cette Recipe est trop longue. Limitez-la à 12 000 caractères.",
     "typeDelete": "Saisissez DELETE pour confirmer.",
     "engineLogMissing": "Le journal n’est pas encore sur cet ordinateur.",
-    "folderNotFound": "Dossier introuvable.",
     "promptTooLong": "La question et les House rules sont trop longues pour que cette IA les lise en une seule fois. Raccourcissez-les ou choisissez une IA capable de lire davantage de texte.",
     "attachmentsFailed": "Certains fichiers joints n'ont pas pu être lus. Relancez leur traitement avant de poser une question à leur sujet.",
     "aiBusy": "Attendez la fin du téléchargement, puis réessayez.",
@@ -693,64 +878,67 @@
     "modelsFolderNameTaken": "Ce dossier contient déjà un autre fichier portant le nom d’une de vos IA. Choisissez un autre dossier.",
     "modelsFolderNoAis": "Vos IA ne sont pas dans ce dossier. Choisissez celui qui les contient, ou utilisez le dossier de Rebost.",
     "modelsFolderNested": "Ce dossier se trouve dans celui de vos IA, ou le contient. Choisissez un dossier distinct.",
+    "setByOrganization": "Défini par votre organisation. Ce réglage ne peut pas être modifié ici.",
     "openFailed": "Rebost n'a pas pu l'ouvrir. Vérifiez quelle app ouvre ce type de fichier, puis réessayez.",
     "saveEmpty": "Il n’y a pas de texte à enregistrer.",
     "saveIncomplete": "Demandez à l’IA d’écrire le fichier entier dans un seul bloc de code.",
     "saveFailed": "Rebost n’a pas pu enregistrer le fichier. Réessayez.",
     "saveUndoChanged": "Rebost a conservé le fichier car il a été modifié depuis son enregistrement.",
-    "selectionChanged": "La sélection a changé. Rouvrez les fichiers pour vérifier la dernière version."
+    "selectionChanged": "La sélection a changé. Rouvrez les fichiers pour vérifier la dernière version.",
+    "searchKey": "Saisissez la clé d’API de votre compte Brave Search.",
+    "searchAddress": "Saisissez l’adresse complète de votre serveur SearXNG, en commençant par http:// ou https://.",
+    "fileChanged": "Le fichier a changé pendant que vous relisiez la copie. Rouvrez la copie anonymisée."
   },
   "pii": {
     "heading": "Informations personnelles",
     "more": "Autres informations personnelles",
     "filesContain": "Fichiers avec des informations personnelles : %{count}",
     "empty": "Rebost n’a trouvé aucune information personnelle qu’il puisse reconnaître dans ce fichier.",
-    "email_one": "adresse e-mail",
-    "email_few": "adresses e-mail",
-    "email_other": "adresses e-mail",
-    "name_one": "nom",
-    "name_few": "noms",
-    "name_other": "noms",
-    "ssn_one": "numéro de sécurité sociale américain",
-    "ssn_few": "numéros de sécurité sociale américains",
-    "ssn_other": "numéros de sécurité sociale américains",
-    "phone_one": "numéro de téléphone",
-    "phone_few": "numéros de téléphone",
-    "phone_other": "numéros de téléphone",
-    "iban_one": "IBAN",
-    "iban_few": "IBAN",
-    "iban_other": "IBAN",
-    "nif_one": "NIF / NIE",
-    "nif_few": "NIF / NIE",
-    "nif_other": "NIF / NIE",
-    "nie_one": "NIE",
-    "nie_few": "NIE",
-    "nie_other": "NIE",
-    "credit_card_one": "numéro de carte bancaire",
-    "credit_card_few": "numéros de carte bancaire",
-    "credit_card_other": "numéros de carte bancaire",
-    "ip_address_one": "adresse IP",
-    "ip_address_few": "adresses IP",
-    "ip_address_other": "adresses IP"
-  },
-  "when": {
-    "today": "Aujourd’hui",
-    "yesterday": "Hier",
-    "daysAgo": "Il y a %{count} jours"
-  },
-  "calendar": {
-    "january": "Janvier",
-    "february": "Février",
-    "march": "Mars",
-    "april": "Avril",
-    "may": "Mai",
-    "june": "Juin",
-    "july": "Juillet",
-    "august": "Août",
-    "september": "Septembre",
-    "october": "Octobre",
-    "november": "Novembre",
-    "december": "Décembre"
+    "email": {
+      "one": "adresse e-mail",
+      "many": "adresses e-mail",
+      "other": "adresses e-mail"
+    },
+    "name": {
+      "one": "nom",
+      "many": "noms",
+      "other": "noms"
+    },
+    "ssn": {
+      "one": "numéro de sécurité sociale américain",
+      "many": "numéros de sécurité sociale américains",
+      "other": "numéros de sécurité sociale américains"
+    },
+    "phone": {
+      "one": "numéro de téléphone",
+      "many": "numéros de téléphone",
+      "other": "numéros de téléphone"
+    },
+    "iban": {
+      "one": "IBAN",
+      "many": "IBAN",
+      "other": "IBAN"
+    },
+    "nif": {
+      "one": "NIF / NIE",
+      "many": "NIF / NIE",
+      "other": "NIF / NIE"
+    },
+    "nie": {
+      "one": "NIE",
+      "many": "NIE",
+      "other": "NIE"
+    },
+    "credit_card": {
+      "one": "numéro de carte bancaire",
+      "many": "numéros de carte bancaire",
+      "other": "numéros de carte bancaire"
+    },
+    "ip_address": {
+      "one": "adresse IP",
+      "many": "adresses IP",
+      "other": "adresses IP"
+    }
   },
   "catalog": {
     "blurbs": {
@@ -780,8 +968,11 @@
     }
   },
   "imports": {
-    "addedOne": "Ajouté à cette conversation.",
-    "addedMany": "%{count} fichiers ajoutés à cette conversation.",
+    "added": {
+      "one": "Ajouté à cette conversation.",
+      "many": "%{count} de fichiers ajoutés à cette conversation.",
+      "other": "%{count} fichiers ajoutés à cette conversation."
+    },
     "unsupported": "Le type de ces fichiers n'est pas pris en charge.",
     "capFull": "Cette conversation contient déjà %{limit} fichiers joints. Retirez-en quelques-uns pour en ajouter d’autres.",
     "capRest": "Une conversation accepte jusqu’à %{limit} fichiers joints ; les autres n’ont pas été lus.",
@@ -862,6 +1053,20 @@
           "lead": "Commencez avec un dossier vide.",
           "body": "Associez-le maintenant et ajoutez des fichiers plus tard. Le chat peut toujours enregistrer des fichiers une fois la limite d’analyse atteinte."
         }
+      },
+      "v1_7": {
+        "packs": {
+          "lead": "Des Recipes pour votre métier.",
+          "body": "Ajoutez un pack pour le droit, l’expertise comptable, la gestion immobilière, la santé, les RH, la recherche, le service public, la conformité ou le marketing. Ses Recipes citent le document de chaque point."
+        },
+        "meaning": {
+          "lead": "Recherche par le sens.",
+          "body": "Activez-la dans les Réglages, et les questions posées à une étagère trouvent aussi des passages écrits autrement ou dans une autre langue."
+        },
+        "anonymize": {
+          "lead": "Copies anonymisées.",
+          "body": "Ouvrez un fichier d’une étagère et créez une copie où chaque donnée personnelle est remplacée, par exemple [Personne 1]. Relisez-la, puis partagez-la."
+        }
       }
     }
   },
@@ -893,10 +1098,26 @@
     "writing": "Écriture de ce que vous avez dit…",
     "nothingHeard": "Rebost n’a rien entendu. Vérifiez le micro et réessayez.",
     "micDenied": "Rebost ne peut pas utiliser le micro. Autorisez-le dans les réglages de confidentialité du système.",
-    "readingAudio": "Lecture de l’audio : %{done} sur %{total} minutes",
+    "readingAudio": {
+      "one": "Lecture de l’audio : %{done} sur %{count} minute",
+      "many": "Lecture de l’audio : %{done} sur %{count} de minutes",
+      "other": "Lecture de l’audio : %{done} sur %{count} minutes"
+    },
     "unsupportedAudio": "Ce format audio n’est pas pris en charge. Utilisez MP3, M4A, WAV, FLAC ou OGG.",
     "failed": "Rebost n’a pas pu convertir la voix en texte. Réessayez.",
     "off": "La voix est désactivée. Activez-la dans les Réglages."
+  },
+  "ocr": {
+    "heading": "Langues des documents numérisés",
+    "included": "Inclus avec Rebost",
+    "remove": "Supprimer",
+    "add": "Ajouter une langue",
+    "addHelp": "Téléchargée depuis le projet Tesseract sur GitHub. Chaque langue ralentit un peu la lecture des documents numérisés.",
+    "choose": "Choisir…",
+    "reread": "Relire les documents numérisés",
+    "rereadHelp": "Les fichiers lus comme des images peuvent reconnaître du texte dans la nouvelle langue.",
+    "rereadButton": "Relire",
+    "rereadStarted": "Relecture des documents numérisés en cours."
   },
   "lookup": {
     "placeholder": "Chercher par nom ou contenu",
@@ -921,5 +1142,39 @@
     "ready": "La transcription est prête",
     "hint": "Vérifiez la demande et cliquez sur Envoyer pour obtenir le compte rendu.",
     "transcribing": "Transcription de l’enregistrement…"
+  },
+  "anonymize": {
+    "action": "Copie anonymisée…",
+    "title": "Copie anonymisée",
+    "warning": "La détection automatique peut laisser passer des informations personnelles. Relisez la copie avant de la partager.",
+    "replace": "Remplacer dans la copie",
+    "times": {
+      "one": "%{count} fois",
+      "many": "%{count} fois",
+      "other": "%{count} fois"
+    },
+    "preview": "Aperçu",
+    "save": "Enregistrer la copie",
+    "saved": "%{file} a été enregistré sur l’étagère.",
+    "fileName": "%{name} (anonymisé)",
+    "labels": {
+      "name": "Personne",
+      "email": "E-mail",
+      "phone": "Téléphone",
+      "iban": "IBAN",
+      "nif": "NIF",
+      "nie": "NIE",
+      "credit_card": "Carte",
+      "ip_address": "IP",
+      "ssn": "SSN"
+    }
+  },
+  "search": {
+    "title": "Recherche par le sens",
+    "help": "Rebost trouve aussi les passages qui répondent à une question avec d’autres mots ou dans une autre langue. Il utilise deux petites IA qui fonctionnent sur cet ordinateur. Nécessite un téléchargement unique de %{size}.",
+    "download": "Télécharger",
+    "remove": "Supprimer",
+    "installed": "Sur cet ordinateur",
+    "pending": "Pas encore téléchargé"
   }
 }

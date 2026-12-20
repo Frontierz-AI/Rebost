@@ -20,7 +20,7 @@
     "about": "Tietoja Rebostista",
     "settings": "Asetukset…",
     "newConversation": "Uusi keskustelu",
-    "searchConversations": "Search Conversations",
+    "searchConversations": "Hae keskusteluista",
     "chat": "Keskustelut",
     "shelves": "Hyllyt",
     "recipes": "Reseptit",
@@ -66,7 +66,9 @@
     "name_cs": "tšekki",
     "name_el": "kreikka",
     "name_da": "tanska",
-    "name_fi": "suomi"
+    "name_fi": "suomi",
+    "name_eu": "Baski",
+    "name_gl": "Galicia"
   },
   "settings": {
     "title": "Asetukset",
@@ -88,6 +90,13 @@
     "saved": "Tallennettu",
     "online": "Online",
     "onlineHelp": "Salli haku julkisesta verkosta. Jokainen haku tai osoite näytetään hyväksyttäväksi ennen lähettämistä. Vastaukset kirjoitetaan tällä tietokoneella.",
+    "searchProvider": "Verkkohaku",
+    "searchProviderHelp": "Minne Chatin verkkohaut menevät Wikipedian lisäksi.",
+    "braveKey": "Brave Search -API-avain",
+    "braveKeyHelp": "Löydät sen Brave Search API -tililtäsi. Rebost tallentaa sen asetuksiinsa tällä tietokoneella.",
+    "searxngUrl": "SearXNG-osoite",
+    "searxngUrlHelp": "Oma SearXNG-palvelimesi, jossa JSON-tulokset on otettu käyttöön. Se voi olla tällä tietokoneella tai verkossasi.",
+    "save": "Tallenna",
     "ai": "Tekoäly",
     "downloadAgain": "Lataa uudelleen",
     "installedHere": "asennettu tälle tietokoneelle",
@@ -128,8 +137,10 @@
     "removeAi": "Poista…",
     "removeAiConfirm": "Poistetaanko %{name} tältä tietokoneelta? Tilaa vapautuu %{size}. Voit ladata sen myöhemmin uudelleen.",
     "removeAiAction": "Poista",
-    "installedOne": "1 tekoäly · %{size} tällä tietokoneella",
-    "installedMany": "%{count} tekoälyä · %{size} tällä tietokoneella",
+    "installed": {
+      "one": "%{count} tekoäly · %{size} tällä tietokoneella",
+      "other": "%{count} tekoälyä · %{size} tällä tietokoneella"
+    },
     "openAiFolder": "Avaa kansio",
     "aiDidntStart": "Tekoäly ladattiin, mutta se ei käynnistynyt tällä tietokoneella. Yritä uudelleen painamalla Käytä tai valitse toinen tekoäly."
   },
@@ -160,6 +171,16 @@
     "changeShort": "Vaihda",
     "tooSmall": "Tämä tekoäly ei mahdu tänne. Valitse kansio toiselta asemalta.",
     "keptCopies": "Tekoälysi ovat nyt uudessa kansiossa. Rebost jätti joistakin kopion vanhaan kansioon, koska se ei voinut varmistaa, että niiden poistaminen on turvallista. Voit poistaa ne sieltä itse."
+  },
+  "policy": {
+    "setByOrganization": "Organisaatiosi määrittämä.",
+    "unreadable": "Rebost ei voi lukea organisaatiosi asetuksia sijainnista %{path}, joten Online ja päivitykset ovat pois päältä. Pyydä apua IT-tuelta.",
+    "aiMissingTitle": "Organisaatiosi tekoäly ei ole käytettävissä",
+    "aiMissing": "Rebost ei löydä organisaatiosi valitsemaa tekoälyä. Pyydä apua IT-tuelta.",
+    "aiMissingFile": "Rebost ei löydä tiedostoa %{file} kansiosta %{folder}. Pyydä apua IT-tuelta.",
+    "searchUnavailable": "Haku merkityksen mukaan ei ole käytettävissä, kun organisaatiosi hallitsee tekoälyjen kansiota.",
+    "voiceUnavailable": "Puhe ei ole käytettävissä, kun organisaatiosi hallitsee tekoälyjen kansiota.",
+    "updates": "Päivitykset tulevat organisaatioltasi."
   },
   "apiAccess": {
     "heading": "Käytä tätä tekoälyä muista sovelluksista",
@@ -215,21 +236,30 @@
     "startedToday": "Aloitettu tänään",
     "startedYesterday": "Aloitettu eilen",
     "startedOn": "Aloitettu %{when}",
-    "oneMessage": "1 viesti",
-    "manyMessages": "%{count} viestiä",
-    "searchConversations": "Search conversations",
-    "clearSearch": "Clear search",
-    "searchResults": "Search results",
-    "searchTitles": "Titles",
-    "searchMessages": "Messages",
-    "searchNoResults": "No conversations match “%{query}”",
+    "messageCount": {
+      "one": "%{count} viesti",
+      "other": "%{count} viestiä"
+    },
+    "searchConversations": "Hae keskusteluista",
+    "clearSearch": "Tyhjennä haku",
+    "searchResults": "Hakutulokset",
+    "searchTitles": "Otsikot",
+    "searchMessages": "Viestit",
+    "searchNoResults": "Mikään keskustelu ei vastaa hakua ”%{query}”",
     "searching": "Haetaan…",
-    "oneConversationFound": "1 conversation found",
-    "manyConversationsFound": "%{count} conversations found",
-    "oneMoreMatch": "+1 more match",
-    "manyMoreMatches": "+%{count} more matches",
-    "manyMoreMatchesAtLeast": "At least %{count} more matches",
-    "searchRoleYou": "You",
+    "conversationsFound": {
+      "one": "Löytyi %{count} keskustelu",
+      "other": "Löytyi %{count} keskustelua"
+    },
+    "moreMatches": {
+      "one": "+%{count} osuma lisää",
+      "other": "+%{count} osumaa lisää"
+    },
+    "moreMatchesAtLeast": {
+      "one": "Vähintään %{count} osuma lisää",
+      "other": "Vähintään %{count} osumaa lisää"
+    },
+    "searchRoleYou": "Sinä",
     "downloadConversation": "Lataa tämä keskustelu",
     "installFirstTitle": "Asenna ensin tekoäly",
     "installFirstBody": "Rebost tarvitsee tälle tietokoneelle asennetun tekoälyn voidakseen vastata.",
@@ -264,7 +294,7 @@
     "preparingAnswer": "Valmistellaan vastausta…",
     "answerComplete": "Vastaus on valmis. Tarkista vastaus ja sen lähteet.",
     "reviewOnline": "Tarkista verkkopyyntö",
-    "queryLeaves": "Tämä täsmällinen haku lähetetään Wikipediaan, DuckDuckGoon ja You.comiin. Tarkista, ettei se sisällä yksityisiä tietoja.",
+    "queryLeaves": "Tämä täsmällinen haku lähetetään osoitteisiin %{to}. Tarkista, ettei se sisällä yksityisiä tietoja.",
     "urlLeaves": "Rebost ottaa yhteyden verkkosivustoon avatakseen tämän osoitteen. Tarkista koko osoite yksityisten tietojen varalta.",
     "allowOnce": "Salli kerran",
     "keepLocal": "Käytä vain paikallisia tietoja",
@@ -293,18 +323,22 @@
     "writtenByRebost": "Rebostin kirjoittama",
     "writtenByRebostTitle": "Rebost kirjoitti tämän tiedoston aiemman vastauksen pohjalta. Se ei ole riippumaton lähde.",
     "saveSourcesHeading": "Lähteet",
-    "reviewMoves_one": "Rebost haluaa siirtää %{count} tiedoston hyllyllä %{shelf}",
-    "reviewMoves_few": "Rebost haluaa siirtää %{count} tiedostoa hyllyllä %{shelf}",
-    "reviewMoves_other": "Rebost haluaa siirtää %{count} tiedostoa hyllyllä %{shelf}",
-    "moved_one": "Siirrettiin %{count} tiedosto.",
-    "moved_few": "Siirrettiin %{count} tiedostoa.",
-    "moved_other": "Siirrettiin %{count} tiedostoa.",
-    "movesUndone_one": "%{count} tiedosto palautettiin paikalleen.",
-    "movesUndone_few": "%{count} tiedostoa palautettiin paikoilleen.",
-    "movesUndone_other": "%{count} tiedostoa palautettiin paikoilleen.",
-    "movesLeft_one": "Rebost jätti %{count} tiedoston paikalleen, koska tiedosto tai sen vanha paikka oli muuttunut.",
-    "movesLeft_few": "Rebost jätti %{count} tiedostoa paikoilleen, koska tiedostot tai niiden vanha paikka oli muuttunut.",
-    "movesLeft_other": "Rebost jätti %{count} tiedostoa paikoilleen, koska tiedostot tai niiden vanha paikka oli muuttunut.",
+    "reviewMoves": {
+      "one": "Rebost haluaa siirtää %{count} tiedoston hyllyllä %{shelf}",
+      "other": "Rebost haluaa siirtää %{count} tiedostoa hyllyllä %{shelf}"
+    },
+    "moved": {
+      "one": "Siirrettiin %{count} tiedosto.",
+      "other": "Siirrettiin %{count} tiedostoa."
+    },
+    "movesUndone": {
+      "one": "%{count} tiedosto palautettiin paikalleen.",
+      "other": "%{count} tiedostoa palautettiin paikoilleen."
+    },
+    "movesLeft": {
+      "one": "Rebost jätti %{count} tiedoston paikalleen, koska tiedosto tai sen vanha paikka oli muuttunut.",
+      "other": "Rebost jätti %{count} tiedostoa paikoilleen, koska tiedostot tai niiden vanha paikka oli muuttunut."
+    },
     "movesSafe": "Mitään ei poisteta, ja tiedostot pysyvät tämän hyllyn kansiossa.",
     "moveFiles": "Siirrä tiedostot",
     "dontMove": "Älä siirrä",
@@ -437,8 +471,10 @@
     "removeSyncedHint": "Irrota tältä hyllyltä (tiedostot jäävät levylle)",
     "moreSynced": "Lisää synkronoituja kansioita",
     "showAllRows": "Näytä kaikki rivit lukemista tai näppäimistöllä siirtymistä varten",
-    "addedOne": "Lisättiin 1 tiedosto.",
-    "addedMany": "Lisättiin %{count} tiedostoa.",
+    "added": {
+      "one": "Lisättiin %{count} tiedosto.",
+      "other": "Lisättiin %{count} tiedostoa."
+    },
     "options": "Hyllyn asetukset"
   },
   "documents": {
@@ -501,7 +537,48 @@
     "resetAction": "Palauta tämä Recipe",
     "resetConfirm": "Palautetaanko tämän Recipen alkuperäinen nimi ja teksti?",
     "needsShelf": "Käytä hyllyä",
-    "insertFile": "Lisää tiedostokenttä"
+    "insertFile": "Lisää tiedostokenttä",
+    "packsTitle": "Recipes työhösi",
+    "addPack": "Lisää",
+    "packAdded": "Lisätty",
+    "packs": {
+      "law": {
+        "name": "Asianajotoimistot",
+        "description": "Tarkista sopimuksia, kokoa asian aikajana ja löydä sopimusehdot kaikista tiedostoistasi."
+      },
+      "advisory": {
+        "name": "Tilitoimistot ja veroneuvojat",
+        "description": "Pidä määräajat hallussa, tarkista asiakkaan aineisto ja selitä viranomaisten kirjeet selkeästi."
+      },
+      "property": {
+        "name": "Isännöinti",
+        "description": "Kirjoita yhtiökokousten pöytäkirjat, seuraa avoimia korjauksia ja pidä määräajat hallussa."
+      },
+      "health": {
+        "name": "Terveys- ja terapiavastaanotot",
+        "description": "Kirjoita käyntimuistiinpanot, selitä asiakirjoja potilaille ja tiivistä potilaan hoitohistoria."
+      },
+      "hr": {
+        "name": "Henkilöstöhallinto",
+        "description": "Vastaa työehtosopimuksen pohjalta, selitä ohje henkilöstölle ja suunnittele ensimmäinen viikko."
+      },
+      "research": {
+        "name": "Toimittajat ja tutkijat",
+        "description": "Selvitä, kuka on kuka, tarkista väitteet lähteistäsi ja kokoa aikajanoja."
+      },
+      "public": {
+        "name": "Kunnat ja koulut",
+        "description": "Vastaa asukkaille sääntöjenne pohjalta, kirjoita tiedotteita perheille ja tee yhteenvetoja asioista."
+      },
+      "compliance": {
+        "name": "Vaatimustenmukaisuus (ISO 27001, ENS)",
+        "description": "Löydä näyttö kontrollille, ylläpidä politiikkarekisteriä ja havaitse puutteet vaatimuksiin nähden."
+      },
+      "communication": {
+        "name": "Markkinointi ja viestintä",
+        "description": "Suunnittele kampanjoita, kirjoita tiedotteita ja kokoa usein kysytyt kysymykset asiakirjoistasi."
+      }
+    }
   },
   "defaults": {
     "recipes": {
@@ -540,6 +617,102 @@
       "tidy-shelf": {
         "name": "Siivoa tämä hylly",
         "prompt": "Siivoa tämän hyllyn tiedostot: järjestä ne aiheittain muutamaan kansioon ja nimeä uudelleen tiedostot, joiden nimi ei kerro, mitä ne ovat."
+      },
+      "contract-checklist": {
+        "name": "Sopimuksen tarkistuslista",
+        "prompt": "Käy tällä hyllyllä oleva sopimus «@ sopimus» läpi kohta kohdalta: osapuolet, tarkoitus, voimassaolo ja jatkaminen, hinta ja maksut, sopimussakot, vastuunrajoitukset, irtisanominen, sovellettava laki ja oikeuspaikka sekä tietosuoja. Lainaa jokaisessa kohdassa sopimusta ja kerro ehdon numero tai sivu. Kirjoita ”Puuttuu”, jos sopimus ei sano mitään, ja kerro lopuksi, mikä on epätavallista."
+      },
+      "timeline": {
+        "name": "Aikajana",
+        "prompt": "Kokoa aikajana aiheesta «asia tai aihe» tällä hyllyllä olevien asiakirjojen pohjalta: taulukko aikajärjestyksessä, jossa on tarkka päivämäärä, mitä tapahtui, ketkä olivat mukana ja mistä asiakirjasta tieto on. Huomauta päivämääristä, jotka eivät täsmää asiakirjojen välillä, ja sano suoraan, jos jostain tärkeästä puuttuu päivämäärä."
+      },
+      "clause-finder": {
+        "name": "Etsi sopimusehto",
+        "prompt": "Etsi tällä hyllyllä olevista asiakirjoista kaikki ehdot, jotka koskevat aihetta «aihe». Lainaa jokainen ehto ja kerro asiakirja ja kohta, ja selitä sitten, miten ne eroavat toisistaan. Jos mikään asiakirja ei käsittele aihetta, sano se suoraan."
+      },
+      "deadlines": {
+        "name": "Päivämäärät ja määräajat",
+        "prompt": "Luettele tällä hyllyllä olevien asiakirjojen määräajat ja eräpäivät taulukkona aikajärjestyksessä: tarkka päivämäärä, mikä erääntyy, kenen pitää toimia ja asiakirja. Jos määräaika lasketaan jostain toisesta päivämäärästä, lainaa sääntö äläkä laske päivämäärää itse. Jos määräaikoja ei ole, sano se suoraan."
+      },
+      "missing-documents": {
+        "name": "Puuttuvat asiakirjat",
+        "prompt": "Tarkista, mitkä näistä asiakkaan «asiakas» asiakirjoista ovat tällä hyllyllä. Kerro jokaisesta tiedosto ja ajanjakso, jota se koskee, tai kirjoita ”Puuttuu”. Lopeta luetteloon puuttuvista.\n\nAsiakirjat:\n«liitä luettelo tähän»"
+      },
+      "explain-letter": {
+        "name": "Selitä kirje asiakkaalle",
+        "prompt": "Selitä tällä hyllyllä oleva kirje «@ kirje tai päätös» asiakkaalleni selkeästi: mikä se on, mitä asiakkaan pitää tehdä, mihin mennessä ja mitä tapahtuu, jos hän ei tee sitä. Säilytä summat, päivämäärät ja viitenumerot tarkkoina. Jos kirjeessä ei kerrota jotain, sano se äläkä arvaa."
+      },
+      "owners-meeting-minutes": {
+        "name": "Yhtiökokouksen pöytäkirja",
+        "prompt": "Kirjoita tämän yhtiökokouksen pöytäkirja muistiinpanojeni pohjalta: aika ja paikka, läsnä olleet ja edustetut, sitten jokainen käsitelty asia päätöksineen ja äänestystuloksineen (puolesta, vastaan, tyhjää). Lopeta avoimiin tehtäviin ja siihen, kuka hoitaa kunkin. Säilytä nimet, summat ja päivämäärät täsmälleen kuten muistiinpanoissa ja merkitse puuttuvaksi se, mitä muistiinpanoissa ei ole.\n\nMuistiinpanot:\n«liitä muistiinpanot tähän»"
+      },
+      "open-repairs": {
+        "name": "Avoimet korjaukset",
+        "prompt": "Luettele tällä hyllyllä olevista asiakirjoista korjaukset ja viat, jotka ovat yhä avoinna, taulukkona: mitä, missä, mistä lähtien, kuka hoitaa ja viimeisin tilanne päivämäärineen ja asiakirjoineen. Jätä pois ne, jotka asiakirjojen mukaan on hoidettu, ja kerro, jos asia on epäselvä."
+      },
+      "session-note": {
+        "name": "Käyntimuistiinpano",
+        "prompt": "Tee tämän käynnin muistiinpanoistani jäsennelty muistiinpano: käynnin syy, mitä työstimme, potilaan omat sanat, sovitut tehtävät ja suunnitelma seuraavaa käyntiä varten. Käytä vain sitä, mitä muistiinpanoissa lukee: ei diagnooseja tai neuvoja, joita niissä ei ole. Kirjoita ”ei kirjattu” jokaiseen osioon, jota muistiinpanot eivät kata.\n\nMuistiinpanot:\n«liitä muistiinpanot tähän»"
+      },
+      "explain-to-patient": {
+        "name": "Selitä asiakirja potilaalle",
+        "prompt": "Selitä tällä hyllyllä oleva asiakirja «@ asiakirja» potilaalle rauhallisesti ja selkeästi: mitä siinä sanotaan, mitä potilaan pitää tehdä ja milloin. Säilytä päivämäärät, annokset ja kellonajat täsmälleen sellaisina kuin ne on kirjoitettu. Älä lisää lääketieteellisiä neuvoja asiakirjan ulkopuolelta, ja sano suoraan, mitä se ei kata."
+      },
+      "patient-history": {
+        "name": "Potilaan hoitohistoria",
+        "prompt": "Tiivistä potilaan «potilaan tunniste» hoitohistoria tällä hyllyllä olevista asiakirjoista aikajärjestyksessä: käynnit, syyt, hoidot ja annokset, tulokset ja sovitut jatkotoimet, kukin tarkalla päivämäärällä ja asiakirjalla, josta tieto on. Käytä vain sitä, mitä asiakirjoissa sanotaan, ja huomauta puuttuvista tai epäselvistä kohdista."
+      },
+      "collective-agreement": {
+        "name": "Mitä työehtosopimus sanoo",
+        "prompt": "Mitä tällä hyllyllä olevat työehtosopimus ja ohjeet sanovat aiheesta «aihe»? Lainaa jokainen olennainen kohta ja kerro asiakirja ja pykälä, ja anna tarkat päivät, summat ja päivämäärät. Jos ne sanovat eri asioita, näytä molemmat. Jos niissä ei käsitellä asiaa, sano se suoraan."
+      },
+      "staff-note": {
+        "name": "Tiedote henkilöstölle ohjeesta",
+        "prompt": "Kirjoita henkilöstölle tiedote tällä hyllyllä olevasta ohjeesta «@ ohje»: mikä muuttuu, keitä se koskee, mistä alkaen ja keneltä voi kysyä. Selkeää kieltä, alle 200 sanaa ja päivämäärät täsmälleen kuten ohjeessa. Jos ohjeessa ei kerrota jotain näistä, kirjoita ”vahvistetaan myöhemmin” äläkä arvaa."
+      },
+      "onboarding-plan": {
+        "name": "Ensimmäisen viikon suunnitelma",
+        "prompt": "Laadi ensimmäisen viikon suunnitelma uudelle työntekijälle tehtävään «tehtävä» tällä hyllyllä olevien asiakirjojen pohjalta: päivä päivältä, mitä lukea, keitä tavata, mitä ottaa käyttöön ja mitkä ohjeet käydä läpi, ja kunkin kohdan asiakirja. Kerro lopuksi, mitä uusi työntekijä tarvitsee mutta asiakirjat eivät kata."
+      },
+      "whos-who": {
+        "name": "Kuka on kuka",
+        "prompt": "Laadi kuka on kuka -luettelo aiheesta «aihe» tällä hyllyllä olevien asiakirjojen pohjalta: jokainen mainittu henkilö, yritys ja instituutio, sen rooli ja asiakirjat, joissa se esiintyy. Säilytä nimet täsmälleen kirjoitusasussaan ja kerro, jos eri nimillä voidaan tarkoittaa samaa henkilöä tai tahoa."
+      },
+      "claim-check": {
+        "name": "Tarkista väite",
+        "prompt": "Tarkista tämä väite tällä hyllyllä olevista asiakirjoista: «väite». Kerro, tukevatko ne väitettä, kumoavatko ne sen vai eivätkö ne käsittele sitä, ja lainaa ratkaisevat kohdat asiakirjoineen. Jos vain osa väitteestä saa tukea, kerro mikä osa."
+      },
+      "resident-reply": {
+        "name": "Vastaus asukkaalle",
+        "prompt": "Luonnostele vastaus tähän asukkaan pyyntöön tällä hyllyllä olevien sääntöjen pohjalta. Ole selkeä ja kohtelias, viittaa sovellettavaan sääntöön asiakirjoineen ja pykälineen ja päätä vastaus seuraavaan vaiheeseen ja sen määräaikaan. Jos säännöt eivät kata pyyntöä, sano se suoraan.\n\nPyyntö:\n«liitä pyyntö tähän»"
+      },
+      "family-note": {
+        "name": "Tiedote perheille",
+        "prompt": "Kirjoita perheille lyhyt tiedote aiheesta «aihe» tällä hyllyllä olevien asiakirjojen pohjalta: mitä, milloin, missä, mitä pitää ottaa mukaan tai tehdä ja keneen voi ottaa yhteyttä. Alle 150 sanaa, lämpimästi ja selkeästi, päivämäärät ja kellonajat täsmälleen kuten kirjoitettu. Jos asiakirjoissa ei kerrota jotain näistä, kirjoita ”vahvistetaan myöhemmin”."
+      },
+      "case-summary": {
+        "name": "Asian yhteenveto",
+        "prompt": "Tee yhteenveto tällä hyllyllä olevasta asiakirjasta «@ asiakirja»: mitä haetaan ja kuka hakee, tähänastiset vaiheet päivämäärineen ja mikä on vielä kesken, mahdollisine määräaikoineen. Säilytä päivämäärät ja diaarinumerot tarkkoina ja sano suoraan, jos jotain ei löydy asiakirjoista."
+      },
+      "control-evidence": {
+        "name": "Näyttö kontrollille",
+        "prompt": "Etsi tältä hyllyltä näyttö kontrollille «kontrollin tunnus ja nimi». Lainaa jokainen tukeva kohta ja kerro asiakirja ja osio. Kerro sitten, kattaako näyttö kontrollin kokonaan, osittain vai ei lainkaan, ja luettele puuttuva näyttö."
+      },
+      "policy-register": {
+        "name": "Politiikkarekisteri",
+        "prompt": "Luettele tällä hyllyllä olevat politiikat ja menettelyt rekisteritaulukkona: otsikko, omistaja, versio, hyväksymispäivä, seuraava katselmointi ja soveltamisala sekä kunkin asiakirja. Kirjoita ”ei mainittu”, jos asiakirjassa ei kerrota. Merkitse sitten ne, joiden seuraava katselmointi on ennen päivämäärää «tämä päivä»."
+      },
+      "policy-gaps": {
+        "name": "Politiikan puutteet",
+        "prompt": "Vertaa tällä hyllyllä olevaa politiikkaa «@ politiikka» alla oleviin vaatimuksiin. Kerro jokaisesta vaatimuksesta, kattaako politiikka sen kokonaan, osittain vai ei lainkaan, ja lainaa kohta ja osio. Luettele puutteet ensin.\n\nVaatimukset:\n«liitä vaatimukset tähän»"
+      },
+      "announcement": {
+        "name": "Uutistiedote",
+        "prompt": "Kirjoita tiedote aiheesta «aihe» tällä hyllyllä olevan asiakirjan «@ asiakirja» pohjalta: otsikko, aloituslause, joka kertoo, mitä uutta on, keskeiset tiedot tarkkoine päivämäärineen, hintoineen ja lukuineen sekä mistä saa lisätietoa. Käytä vain asiakirjan tietoja ja kerro, mitkä puuttuvat, äläkä keksi niitä."
+      },
+      "faq": {
+        "name": "Usein kysytyt kysymykset",
+        "prompt": "Kirjoita 8–10 usein kysyttyä kysymystä aiheesta «tuote tai palvelu» ja vastaa jokaiseen vain tällä hyllyllä olevien asiakirjojen perusteella kertoen, missä asia mainitaan. Säilytä hinnat, päivämäärät ja ehdot tarkkoina. Jos asiakirjat eivät vastaa johonkin kysymykseen, sano se suoraan."
       }
     }
   },
@@ -585,8 +758,10 @@
     "nothingFound": "Haulla ei löytynyt mitään.",
     "noneToShow": "Ei näytettäviä tekoälyjä juuri nyt.",
     "showingOf": "Näytetään %{visible} / %{total}",
-    "oneAi": "1 tekoäly",
-    "manyAis": "%{count} tekoälyä",
+    "aiCount": {
+      "one": "%{count} tekoäly",
+      "other": "%{count} tekoälyä"
+    },
     "caption": "Tekoälyjä julkisista luetteloista",
     "colName": "Nimi",
     "colPublisher": "Julkaisija",
@@ -680,7 +855,6 @@
     "recipeTooLong": "Tämä Recipe on liian pitkä. Enintään 12 000 merkkiä.",
     "typeDelete": "Vahvista kirjoittamalla DELETE.",
     "engineLogMissing": "Lokia ei ole vielä tällä tietokoneella.",
-    "folderNotFound": "Kansiota ei löytynyt.",
     "promptTooLong": "Kysymys ja House rules -ohjeet ovat liian pitkiä tämän tekoälyn luettavaksi kerralla. Lyhennä niitä tai valitse tekoäly, joka pystyy lukemaan enemmän tekstiä.",
     "attachmentsFailed": "Joitakin liitteitä ei voitu lukea. Käsittele ne uudelleen ennen kuin kysyt niistä.",
     "aiBusy": "Odota, että lataus valmistuu, ja yritä uudelleen.",
@@ -693,64 +867,58 @@
     "modelsFolderNameTaken": "Kansiossa on jo toinen tiedosto, jolla on sama nimi kuin yhdellä tekoälylläsi. Valitse toinen kansio.",
     "modelsFolderNoAis": "Tekoälysi eivät ole siinä kansiossa. Valitse kansio, jossa ne ovat, tai käytä Rebostin omaa kansiota.",
     "modelsFolderNested": "Kansio on nykyisen tekoälykansiosi sisällä tai sisältää sen. Valitse erillinen kansio.",
+    "setByOrganization": "Organisaatiosi määrittämä. Tätä ei voi muuttaa täällä.",
     "openFailed": "Rebost ei voinut avata sitä. Tarkista, mikä sovellus avaa tämän tiedostotyypin, ja yritä uudelleen.",
     "saveEmpty": "Tallennettavaa tekstiä ei ole.",
     "saveIncomplete": "Pyydä tekoälyä kirjoittamaan koko tiedosto yhteen koodilohkoon.",
     "saveFailed": "Rebost ei voinut tallentaa tiedostoa. Yritä uudelleen.",
     "saveUndoChanged": "Rebost säilytti tiedoston, koska sitä on muutettu tallennuksen jälkeen.",
-    "selectionChanged": "Valinta on muuttunut. Tarkista uusin versio avaamalla tiedostot uudelleen."
+    "selectionChanged": "Valinta on muuttunut. Tarkista uusin versio avaamalla tiedostot uudelleen.",
+    "searchKey": "Anna Brave Search -tilisi API-avain.",
+    "searchAddress": "Anna SearXNG-palvelimesi koko osoite, joka alkaa http:// tai https://.",
+    "fileChanged": "Tiedosto muuttui, kun tarkistit kopiota. Avaa anonymisoitu kopio uudelleen."
   },
   "pii": {
     "heading": "Henkilötiedot",
     "more": "Lisää henkilötietoja",
     "filesContain": "Henkilötietoja sisältäviä tiedostoja: %{count}",
     "empty": "Rebost ei löytänyt tästä tiedostosta henkilötietoja, jotka se osaa tunnistaa.",
-    "email_one": "sähköpostiosoite",
-    "email_few": "sähköpostiosoitetta",
-    "email_other": "sähköpostiosoitetta",
-    "name_one": "nimi",
-    "name_few": "nimeä",
-    "name_other": "nimeä",
-    "ssn_one": "Yhdysvaltain sosiaaliturvatunnus",
-    "ssn_few": "Yhdysvaltain sosiaaliturvatunnusta",
-    "ssn_other": "Yhdysvaltain sosiaaliturvatunnusta",
-    "phone_one": "puhelinnumero",
-    "phone_few": "puhelinnumeroa",
-    "phone_other": "puhelinnumeroa",
-    "iban_one": "IBAN-numero",
-    "iban_few": "IBAN-numeroa",
-    "iban_other": "IBAN-numeroa",
-    "nif_one": "NIF / NIE",
-    "nif_few": "NIF / NIE",
-    "nif_other": "NIF / NIE",
-    "nie_one": "NIE",
-    "nie_few": "NIE",
-    "nie_other": "NIE",
-    "credit_card_one": "luottokortin numero",
-    "credit_card_few": "luottokortin numeroa",
-    "credit_card_other": "luottokortin numeroa",
-    "ip_address_one": "IP-osoite",
-    "ip_address_few": "IP-osoitetta",
-    "ip_address_other": "IP-osoitetta"
-  },
-  "when": {
-    "today": "Tänään",
-    "yesterday": "Eilen",
-    "daysAgo": "%{count} päivää sitten"
-  },
-  "calendar": {
-    "january": "Tammikuu",
-    "february": "Helmikuu",
-    "march": "Maaliskuu",
-    "april": "Huhtikuu",
-    "may": "Toukokuu",
-    "june": "Kesäkuu",
-    "july": "Heinäkuu",
-    "august": "Elokuu",
-    "september": "Syyskuu",
-    "october": "Lokakuu",
-    "november": "Marraskuu",
-    "december": "Joulukuu"
+    "email": {
+      "one": "sähköpostiosoite",
+      "other": "sähköpostiosoitetta"
+    },
+    "name": {
+      "one": "nimi",
+      "other": "nimeä"
+    },
+    "ssn": {
+      "one": "Yhdysvaltain sosiaaliturvatunnus",
+      "other": "Yhdysvaltain sosiaaliturvatunnusta"
+    },
+    "phone": {
+      "one": "puhelinnumero",
+      "other": "puhelinnumeroa"
+    },
+    "iban": {
+      "one": "IBAN-numero",
+      "other": "IBAN-numeroa"
+    },
+    "nif": {
+      "one": "NIF / NIE",
+      "other": "NIF / NIE"
+    },
+    "nie": {
+      "one": "NIE",
+      "other": "NIE"
+    },
+    "credit_card": {
+      "one": "luottokortin numero",
+      "other": "luottokortin numeroa"
+    },
+    "ip_address": {
+      "one": "IP-osoite",
+      "other": "IP-osoitetta"
+    }
   },
   "catalog": {
     "blurbs": {
@@ -780,8 +948,10 @@
     }
   },
   "imports": {
-    "addedOne": "Lisätty tähän keskusteluun.",
-    "addedMany": "Tähän keskusteluun lisättiin %{count} tiedostoa.",
+    "added": {
+      "one": "Lisätty tähän keskusteluun.",
+      "other": "Tähän keskusteluun lisättiin %{count} tiedostoa."
+    },
     "unsupported": "Näitä tiedostotyyppejä ei tueta.",
     "capFull": "Tässä keskustelussa on jo %{limit} liitetiedostoa. Poista joitakin, jotta voit lisätä uusia.",
     "capRest": "Keskusteluun mahtuu enintään %{limit} liitetiedostoa; loput jäivät lukematta.",
@@ -862,6 +1032,20 @@
           "lead": "Aloita tyhjästä kansiosta.",
           "body": "Yhdistä kansio nyt ja lisää tiedostot myöhemmin. Keskustelussa voi tallentaa tiedostoja myös lukurajan täytyttyä."
         }
+      },
+      "v1_7": {
+        "packs": {
+          "lead": "Recipes työhösi.",
+          "body": "Lisää paketti juridiikkaan, tilitoimistoon, isännöintiin, terveydenhuoltoon, HR:ään, tutkimukseen, julkishallintoon, vaatimustenmukaisuuteen tai markkinointiin. Sen Recipes kertovat jokaisen kohdan lähdeasiakirjan."
+        },
+        "meaning": {
+          "lead": "Haku merkityksen mukaan.",
+          "body": "Ota se käyttöön asetuksissa, niin hyllyn kysymykset löytävät myös kohdat, joissa asia sanotaan toisin sanoin tai eri kielellä."
+        },
+        "anonymize": {
+          "lead": "Anonymisoidut kopiot.",
+          "body": "Avaa hyllyn tiedosto ja tee kopio, jossa jokainen henkilötieto on korvattu, esimerkiksi [Henkilö 1]. Lue se ja jaa se sitten."
+        }
       }
     }
   },
@@ -893,10 +1077,25 @@
     "writing": "Kirjoittaa, mitä sanoit…",
     "nothingHeard": "Rebost ei kuullut mitään. Tarkista mikrofoni ja yritä uudelleen.",
     "micDenied": "Rebost ei voi käyttää mikrofonia. Salli se järjestelmän tietosuoja-asetuksissa.",
-    "readingAudio": "Luetaan ääntä: %{done}/%{total} minuuttia",
+    "readingAudio": {
+      "one": "Luetaan ääntä: %{done}/%{count} minuutti",
+      "other": "Luetaan ääntä: %{done}/%{count} minuuttia"
+    },
     "unsupportedAudio": "Tätä äänimuotoa ei tueta. Käytä MP3-, M4A-, WAV-, FLAC- tai OGG-muotoa.",
     "failed": "Rebost ei pystynyt muuttamaan puhetta tekstiksi. Yritä uudelleen.",
     "off": "Puhe on pois päältä. Ota se käyttöön asetuksissa."
+  },
+  "ocr": {
+    "heading": "Skannattujen asiakirjojen kielet",
+    "included": "Sisältyy Rebostiin",
+    "remove": "Poista",
+    "add": "Lisää kieli",
+    "addHelp": "Ladataan Tesseract-projektista GitHubista. Jokainen kieli hidastaa skannausten lukemista hieman.",
+    "choose": "Valitse…",
+    "reread": "Lue skannatut asiakirjat uudelleen",
+    "rereadHelp": "Kuvina luetuista tiedostoista voidaan tunnistaa tekstiä uudella kielellä.",
+    "rereadButton": "Lue uudelleen",
+    "rereadStarted": "Skannattuja asiakirjoja luetaan uudelleen."
   },
   "lookup": {
     "placeholder": "Hae nimestä tai sisällöstä",
@@ -921,5 +1120,38 @@
     "ready": "Litterointi on valmis",
     "hint": "Tarkista pyyntö ja laadi muistio painamalla Lähetä.",
     "transcribing": "Tallennetta litteroidaan…"
+  },
+  "anonymize": {
+    "action": "Anonymisoitu kopio…",
+    "title": "Anonymisoitu kopio",
+    "warning": "Automaattinen tunnistus voi jättää henkilötietoja huomaamatta. Lue kopio ennen kuin jaat sen.",
+    "replace": "Korvaa kopiossa",
+    "times": {
+      "one": "%{count} kerran",
+      "other": "%{count} kertaa"
+    },
+    "preview": "Esikatselu",
+    "save": "Tallenna kopio",
+    "saved": "%{file} tallennettiin hyllylle.",
+    "fileName": "%{name} (anonymisoitu)",
+    "labels": {
+      "name": "Henkilö",
+      "email": "Sähköposti",
+      "phone": "Puhelin",
+      "iban": "IBAN",
+      "nif": "NIF",
+      "nie": "NIE",
+      "credit_card": "Kortti",
+      "ip_address": "IP",
+      "ssn": "SSN"
+    }
+  },
+  "search": {
+    "title": "Haku merkityksen mukaan",
+    "help": "Rebost löytää myös katkelmat, jotka vastaavat kysymykseen eri sanoin tai eri kielellä. Se käyttää kahta pientä tekoälyä, jotka toimivat tällä tietokoneella. Vaatii kertaluonteisen %{size}:n latauksen.",
+    "download": "Lataa",
+    "remove": "Poista",
+    "installed": "Tällä tietokoneella",
+    "pending": "Ei vielä ladattu"
   }
 }

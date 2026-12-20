@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Build or merge updater latest.json.
-// Fragments live in src-tauri/target/updater (Vite empties dist/ on each build).
+// Fragments live in src-tauri/target/updater.
 // Repository URL comes from src-tauri/Cargo.toml (same source the app uses).
 //
 //   node scripts/latest-json.mjs --bundle-dir src-tauri/target/release/bundle/macos --triple aarch64-apple-darwin
@@ -26,7 +26,7 @@ const CARGO_TOML = path.join(ROOT, "src-tauri/Cargo.toml");
 const LOCALES = path.join(ROOT, "locales");
 const OUT_DIR = path.join(ROOT, "src-tauri/target/updater");
 const MERGED = path.join(OUT_DIR, "latest.json");
-const DIST_MERGED = path.join(ROOT, "dist/latest.json");
+const RELEASE_MERGED = path.join(ROOT, "release/latest.json");
 
 const TRIPLE_TO_PLATFORM = {
   "aarch64-apple-darwin": "darwin-aarch64",
@@ -275,8 +275,8 @@ async function combine({ notes }) {
     if (fragment.pub_date) merged.pub_date = fragment.pub_date;
   }
   await writeJson(MERGED, merged);
-  await mkdir(path.dirname(DIST_MERGED), { recursive: true });
-  await copyFile(MERGED, DIST_MERGED);
+  await mkdir(path.dirname(RELEASE_MERGED), { recursive: true });
+  await copyFile(MERGED, RELEASE_MERGED);
   return {
     merged: MERGED,
     platforms: Object.keys(merged.platforms),

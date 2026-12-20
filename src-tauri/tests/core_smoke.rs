@@ -12,7 +12,6 @@ mod common;
 use common::*;
 use rebost::chat::ChatService;
 use rebost::engine::{Engine, EngineState};
-use rebost::settings::InstalledModel;
 
 #[ignore = "needs REBOST_ENGINE_ARCHIVE and REBOST_TEST_MODEL"]
 #[tokio::test(flavor = "multi_thread")]
@@ -34,26 +33,7 @@ async fn full_loop_answers_with_citations() {
     assert_eq!(meta.status, rebost::types::DocStatus::Ready);
 
     // Activate a local GGUF. Download is covered in the app, not here.
-    let model_file = "smoke-model.gguf".to_string();
-    std::fs::create_dir_all(app.ctx.models_dir()).unwrap();
-    #[cfg(unix)]
-    std::os::unix::fs::symlink(&model_path, app.ctx.models_dir().join(&model_file)).unwrap();
-    #[cfg(windows)]
-    if std::fs::hard_link(&model_path, app.ctx.models_dir().join(&model_file)).is_err() {
-        std::fs::copy(&model_path, app.ctx.models_dir().join(&model_file)).unwrap();
-    }
-    {
-        let mut settings = app.ctx.settings.write().unwrap();
-        settings.active_model = Some(InstalledModel {
-            projector: None,
-            file: model_file.clone(),
-            name: "Smoke test model".into(),
-            source: "local".into(),
-            reference: "local/smoke".into(),
-            license: Some("Apache-2.0".into()),
-            size_bytes: std::fs::metadata(&model_path).map(|m| m.len()).unwrap_or(0),
-        });
-    }
+    use_local_model(&app.ctx, model_path.as_ref(), "smoke-model.gguf");
 
     // Start llama-server from the pinned local archive.
     let engine = Engine::new(app.ctx.clone());

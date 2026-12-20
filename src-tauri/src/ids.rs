@@ -13,7 +13,7 @@ fn short_hash(parts: &[&str], len: usize) -> String {
     hex(&hasher.finalize())[..len].to_string()
 }
 
-fn hex(digest: &[u8]) -> String {
+pub(crate) fn hex(digest: &[u8]) -> String {
     digest.iter().map(|b| format!("{b:02x}")).collect()
 }
 

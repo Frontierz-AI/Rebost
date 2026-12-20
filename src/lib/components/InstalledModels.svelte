@@ -28,6 +28,8 @@
 
   let switchingTo = $state<string | null>(null);
   let removing = $state<string | null>(null);
+  /** The organization chose the AI: nothing here downloads, switches or removes one. */
+  const managed = $derived(!!app.settings?.policy?.ai);
 
   const statusLabel = $derived(
     app.engine.state === "ready"
@@ -46,6 +48,15 @@
 
   function details(model: InstalledModel) {
     return `${formatBytes(footprint(model))}${model.license ? ` · ${model.license}` : ""}`;
+  }
+
+  function missingLine(model: InstalledModel) {
+    return managed
+      ? t("policy.aiMissingFile", {
+          file: model.file,
+          folder: app.settings?.modelsFolder?.path ?? "",
+        })
+      : t("errors.aiMissing");
   }
 
   async function use(model: InstalledModel) {
@@ -90,13 +101,16 @@
         text: t("documents.showInFolder"),
         action: () => void api.modelReveal(model.file).catch(notifyInvokeError),
       },
-      {
+    ];
+    // An AI the organization supplied that the catalog doesn't know has no public page.
+    if (model.source !== "organization") {
+      entries.push({
         kind: "item",
         text: t("explore.moreOn", { host: catalogHost(model) }),
         action: () =>
           void api.openModelPage(model.source, model.reference).catch(notifyInvokeError),
-      },
-    ];
+      });
+    }
     if (!inUse) {
       entries.push(
         { kind: "separator" },
@@ -125,10 +139,10 @@
     <div class="min-w-0 flex-1">
       <p class="text-[13.5px] font-semibold text-ink">{model.name}</p>
       <p class="text-[11.5px] text-ink-soft tabular-nums">
-        {missing ? t("errors.aiMissing") : `${details(model)} · ${t("settings.installedHere")}`}
+        {missing ? missingLine(model) : `${details(model)} · ${t("settings.installedHere")}`}
       </p>
     </div>
-    {#if missing}
+    {#if missing && !managed}
       <button
         type="button"
         class="btn-outline !h-8"
@@ -137,7 +151,7 @@
       >
         {t("settings.downloadAgain")}
       </button>
-    {:else}
+    {:else if !missing}
       <span
         class="rounded-full px-2 py-1 text-[10.5px] font-semibold
       {app.engine.state === 'ready'
@@ -208,11 +222,6 @@
 
 {#if installed.length > 0}
   <p class="mt-3 text-[12px] text-ink-soft tabular-nums">
-    {installed.length === 1
-      ? t("settings.installedOne", { size: formatBytes(totalBytes) })
-      : t("settings.installedMany", {
-          count: installed.length,
-          size: formatBytes(totalBytes),
-        })}
+    {t("settings.installed", { count: installed.length, size: formatBytes(totalBytes) })}
   </p>
 {/if}

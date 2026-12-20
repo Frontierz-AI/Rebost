@@ -1,8 +1,12 @@
 /** @vitest-environment jsdom */
 
 import { describe, expect, it } from "vitest";
-import { formatCardSummary, isSafeHref, renderMarkdown } from "./markdown";
+import { createBlockRenderer, formatCardSummary, isSafeHref } from "./markdown";
 import type { SourcePassage } from "./api";
+
+function renderMarkdown(text: string, sources?: SourcePassage[]) {
+  return createBlockRenderer()(text, sources).join("");
+}
 
 const source: SourcePassage = {
   sid: "S1",
@@ -15,7 +19,7 @@ const source: SourcePassage = {
   score: 1,
 };
 
-describe("renderMarkdown", () => {
+describe("createBlockRenderer", () => {
   it("strips javascript: hrefs", () => {
     const html = renderMarkdown("[x](javascript:alert(1))");
     expect(html).not.toMatch(/javascript:/i);
@@ -85,8 +89,7 @@ describe("isSafeHref", () => {
   });
 });
 
-it("keeps block rendering equivalent for tables, references and fenced code", async () => {
-  const { createBlockRenderer } = await import("./markdown");
+it("keeps block rendering equivalent for tables, references and fenced code", () => {
   const render = createBlockRenderer();
   const prefix = "# Stable heading\n\nFirst paragraph.\n\n";
   const first = render(prefix);

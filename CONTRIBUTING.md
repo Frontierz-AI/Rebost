@@ -45,7 +45,7 @@ CI runs frontend checks and `cargo deny` on every push. The Rust job runs only w
 
 ## TypeScript
 
-`pnpm check` runs `svelte-check --tsgo`, which type-checks with **TypeScript 7**'s native compiler (`@typescript/native` in `package.json`, an alias of `typescript@7`). svelte-check still needs **TypeScript 6** (`typescript`) installed beside it for its language-service API, and editors use that one too. Keep both until svelte-check supports TypeScript 7 on its own. Known `--tsgo` gaps: a missing `.svelte` import is not reported, and a file that starts with an emoji is rejected.
+`pnpm check` runs `svelte-check --tsgo`, which type-checks with **TypeScript 7**'s native compiler (`@typescript/native` in `package.json`, an alias of `typescript@7`). `contentMappers` in `tsconfig.json` brings `.svelte` files into that program through `@sveltejs/ts-content-mapper`. svelte-check still needs **TypeScript 6** (`typescript`) installed beside it for its language-service API, and editors use that one too. Keep both until svelte-check supports TypeScript 7 on its own.
 
 ## Verification
 
@@ -108,7 +108,7 @@ Sentence case. Delete anything the name or types already say.
 
 ## Pull requests
 
-- Open a PR against `main`. Direct pushes to `main` are for maintainers.
+- Open a PR against `main`. Every change, a maintainer's too, lands through a PR approved by someone other than its author.
 - Issues tagged `good first issue` or `help wanted` are a reasonable place to start.
 - Commit messages are **prose that explains why**, not Conventional Commit prefixes. Match the existing history.
 - Include a test when changing ingest, retrieval, PII, downloads, or chat orchestration.

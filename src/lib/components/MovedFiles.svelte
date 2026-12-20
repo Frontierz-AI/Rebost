@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { api, pluralKey, type MoveBatch } from "$lib/api";
+  import { api, type MoveBatch } from "$lib/api";
   import { t } from "$lib/i18n.svelte";
   import { chatState, notifyInvokeError } from "$lib/stores.svelte";
   import { Check, Undo2 } from "@lucide/svelte";
@@ -11,7 +11,6 @@
 
   const left = $derived(batch.moves.filter((move) => move.left).length);
   const back = $derived(batch.moves.length - left);
-  const count = (n: number) => ({ count: String(n) });
 
   async function undo() {
     if (working) return;
@@ -32,15 +31,15 @@
 <div class="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[12px] text-ink-soft" role="status">
   {#if batch.undone}
     {#if back > 0}
-      <span class="min-w-0 break-words">{t(pluralKey("chat.movesUndone", back), count(back))}</span>
+      <span class="min-w-0 break-words">{t("chat.movesUndone", { count: back })}</span>
     {/if}
     {#if left > 0}
-      <span class="min-w-0 break-words">{t(pluralKey("chat.movesLeft", left), count(left))}</span>
+      <span class="min-w-0 break-words">{t("chat.movesLeft", { count: left })}</span>
     {/if}
   {:else}
     <Check size={13} class="shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
     <span class="min-w-0 break-words">
-      {t(pluralKey("chat.moved", batch.moves.length), count(batch.moves.length))}
+      {t("chat.moved", { count: batch.moves.length })}
       {#if batch.moves.some((move) => move.keptBoth)}
         {t("chat.movesKeptBoth")}
       {/if}

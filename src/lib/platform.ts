@@ -1,6 +1,6 @@
 import { platform, version } from "@tauri-apps/plugin-os";
 
-export type OsFamily = "macos" | "windows" | "other";
+type OsFamily = "macos" | "windows" | "other";
 
 function fromUserAgent(): OsFamily {
   const ua = globalThis.navigator?.userAgent ?? "";

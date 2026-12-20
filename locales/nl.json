@@ -20,7 +20,7 @@
     "about": "Over Rebost",
     "settings": "Instellingen…",
     "newConversation": "Nieuw gesprek",
-    "searchConversations": "Search Conversations",
+    "searchConversations": "Gesprekken doorzoeken",
     "chat": "Chats",
     "shelves": "Planken",
     "recipes": "Recepten",
@@ -66,7 +66,9 @@
     "name_cs": "Tsjechisch",
     "name_el": "Grieks",
     "name_da": "Deens",
-    "name_fi": "Fins"
+    "name_fi": "Fins",
+    "name_eu": "Baskisch",
+    "name_gl": "Galicisch"
   },
   "settings": {
     "title": "Instellingen",
@@ -88,6 +90,13 @@
     "saved": "Opgeslagen",
     "online": "Online",
     "onlineHelp": "Sta zoeken op het openbare web toe. Elke zoekopdracht of elk adres wordt vóór verzending ter goedkeuring getoond. Antwoorden worden op deze computer geschreven.",
+    "searchProvider": "Zoeken op het web",
+    "searchProviderHelp": "Waar de webzoekopdrachten van Chat naartoe gaan, naast Wikipedia.",
+    "braveKey": "API-sleutel voor Brave Search",
+    "braveKeyHelp": "Uit je Brave Search API-account. Rebost bewaart hem in zijn instellingen op deze computer.",
+    "searxngUrl": "SearXNG-adres",
+    "searxngUrlHelp": "Je eigen SearXNG-server, met JSON-resultaten ingeschakeld. Hij kan op deze computer of in je netwerk staan.",
+    "save": "Opslaan",
     "ai": "AI",
     "downloadAgain": "Opnieuw downloaden",
     "installedHere": "geïnstalleerd op deze computer",
@@ -128,8 +137,10 @@
     "removeAi": "Verwijderen…",
     "removeAiConfirm": "%{name} van deze computer verwijderen? Dit maakt %{size} vrij. Je kunt hem later opnieuw downloaden.",
     "removeAiAction": "Verwijderen",
-    "installedOne": "1 AI · %{size} op deze computer",
-    "installedMany": "%{count} AI's · %{size} op deze computer",
+    "installed": {
+      "one": "%{count} AI · %{size} op deze computer",
+      "other": "%{count} AI's · %{size} op deze computer"
+    },
     "openAiFolder": "Map openen",
     "aiDidntStart": "De AI is gedownload, maar is niet gestart op deze computer. Klik op Gebruiken om het opnieuw te proberen, of kies een andere AI."
   },
@@ -160,6 +171,16 @@
     "changeShort": "Wijzigen",
     "tooSmall": "Hier is niet genoeg ruimte voor deze AI. Kies een map op een andere schijf.",
     "keptCopies": "Je AI's staan nu in de nieuwe map. Rebost heeft van sommige een kopie in de oude map laten staan, omdat het niet kon bevestigen dat verwijderen veilig was. Je kunt ze daar zelf verwijderen."
+  },
+  "policy": {
+    "setByOrganization": "Ingesteld door je organisatie.",
+    "unreadable": "Rebost kan de instellingen van je organisatie in %{path} niet lezen, dus Online en updates staan uit. Vraag je IT-afdeling om hulp.",
+    "aiMissingTitle": "De AI van je organisatie is niet beschikbaar",
+    "aiMissing": "Rebost kan de AI die je organisatie heeft gekozen niet vinden. Vraag je IT-afdeling om hulp.",
+    "aiMissingFile": "Rebost kan %{file} niet vinden in %{folder}. Vraag je IT-afdeling om hulp.",
+    "searchUnavailable": "Zoeken op betekenis is niet beschikbaar zolang je organisatie de map voor AI's beheert.",
+    "voiceUnavailable": "Spraak is niet beschikbaar zolang je organisatie de map voor AI's beheert.",
+    "updates": "Updates komen van je organisatie."
   },
   "apiAccess": {
     "heading": "Gebruik deze AI vanuit andere apps",
@@ -215,21 +236,30 @@
     "startedToday": "Vandaag begonnen",
     "startedYesterday": "Gisteren begonnen",
     "startedOn": "Begonnen op %{when}",
-    "oneMessage": "1 bericht",
-    "manyMessages": "%{count} berichten",
-    "searchConversations": "Search conversations",
-    "clearSearch": "Clear search",
-    "searchResults": "Search results",
-    "searchTitles": "Titles",
-    "searchMessages": "Messages",
-    "searchNoResults": "No conversations match “%{query}”",
+    "messageCount": {
+      "one": "%{count} bericht",
+      "other": "%{count} berichten"
+    },
+    "searchConversations": "Gesprekken doorzoeken",
+    "clearSearch": "Zoekopdracht wissen",
+    "searchResults": "Zoekresultaten",
+    "searchTitles": "Titels",
+    "searchMessages": "Berichten",
+    "searchNoResults": "Geen gesprekken gevonden voor ‘%{query}’",
     "searching": "Zoeken…",
-    "oneConversationFound": "1 conversation found",
-    "manyConversationsFound": "%{count} conversations found",
-    "oneMoreMatch": "+1 more match",
-    "manyMoreMatches": "+%{count} more matches",
-    "manyMoreMatchesAtLeast": "At least %{count} more matches",
-    "searchRoleYou": "You",
+    "conversationsFound": {
+      "one": "%{count} gesprek gevonden",
+      "other": "%{count} gesprekken gevonden"
+    },
+    "moreMatches": {
+      "one": "+%{count} extra resultaat",
+      "other": "+%{count} extra resultaten"
+    },
+    "moreMatchesAtLeast": {
+      "one": "Minstens %{count} extra resultaat",
+      "other": "Minstens %{count} extra resultaten"
+    },
+    "searchRoleYou": "Jij",
     "downloadConversation": "Dit gesprek downloaden",
     "installFirstTitle": "Eerst een AI installeren",
     "installFirstBody": "Chat heeft een AI op deze computer nodig om te kunnen antwoorden.",
@@ -264,7 +294,7 @@
     "preparingAnswer": "Antwoord voorbereiden…",
     "answerComplete": "Antwoord klaar. Controleer het antwoord en de bronnen.",
     "reviewOnline": "Online verzoek controleren",
-    "queryLeaves": "Deze exacte zoekopdracht wordt naar Wikipedia, DuckDuckGo en You.com gestuurd. Controleer of er geen privégegevens in staan.",
+    "queryLeaves": "Deze exacte zoekopdracht wordt naar %{to} gestuurd. Controleer of er geen privégegevens in staan.",
     "urlLeaves": "Rebost maakt verbinding met de website om dit adres te openen. Controleer het volledige adres op privégegevens.",
     "allowOnce": "Eenmalig toestaan",
     "keepLocal": "Alleen lokale informatie gebruiken",
@@ -293,18 +323,22 @@
     "writtenByRebost": "geschreven door Rebost",
     "writtenByRebostTitle": "Rebost schreef dit bestand op basis van een eerder antwoord. Het is geen onafhankelijk bewijs.",
     "saveSourcesHeading": "Bronnen",
-    "reviewMoves_one": "Rebost wil %{count} bestand verplaatsen in %{shelf}",
-    "reviewMoves_few": "Rebost wil %{count} bestanden verplaatsen in %{shelf}",
-    "reviewMoves_other": "Rebost wil %{count} bestanden verplaatsen in %{shelf}",
-    "moved_one": "%{count} bestand verplaatst.",
-    "moved_few": "%{count} bestanden verplaatst.",
-    "moved_other": "%{count} bestanden verplaatst.",
-    "movesUndone_one": "%{count} bestand teruggezet.",
-    "movesUndone_few": "%{count} bestanden teruggezet.",
-    "movesUndone_other": "%{count} bestanden teruggezet.",
-    "movesLeft_one": "Rebost heeft %{count} bestand laten staan, omdat het bestand of de oude plek was veranderd.",
-    "movesLeft_few": "Rebost heeft %{count} bestanden laten staan, omdat de bestanden of hun oude plek waren veranderd.",
-    "movesLeft_other": "Rebost heeft %{count} bestanden laten staan, omdat de bestanden of hun oude plek waren veranderd.",
+    "reviewMoves": {
+      "one": "Rebost wil %{count} bestand verplaatsen in %{shelf}",
+      "other": "Rebost wil %{count} bestanden verplaatsen in %{shelf}"
+    },
+    "moved": {
+      "one": "%{count} bestand verplaatst.",
+      "other": "%{count} bestanden verplaatst."
+    },
+    "movesUndone": {
+      "one": "%{count} bestand teruggezet.",
+      "other": "%{count} bestanden teruggezet."
+    },
+    "movesLeft": {
+      "one": "Rebost heeft %{count} bestand laten staan, omdat het bestand of de oude plek was veranderd.",
+      "other": "Rebost heeft %{count} bestanden laten staan, omdat de bestanden of hun oude plek waren veranderd."
+    },
     "movesSafe": "Er wordt niets verwijderd en de bestanden blijven in de map van deze plank.",
     "moveFiles": "Bestanden verplaatsen",
     "dontMove": "Niet verplaatsen",
@@ -437,8 +471,10 @@
     "removeSyncedHint": "Van deze plank halen (bestanden blijven op schijf)",
     "moreSynced": "Meer gesynchroniseerde mappen",
     "showAllRows": "Alle rijen tonen om te lezen of met het toetsenbord te navigeren",
-    "addedOne": "1 bestand toegevoegd.",
-    "addedMany": "%{count} bestanden toegevoegd.",
+    "added": {
+      "one": "%{count} bestand toegevoegd.",
+      "other": "%{count} bestanden toegevoegd."
+    },
     "options": "Opties voor de plank"
   },
   "documents": {
@@ -501,7 +537,48 @@
     "resetAction": "Deze Recipe resetten",
     "resetConfirm": "De oorspronkelijke naam en tekst van deze Recipe herstellen?",
     "needsShelf": "Gebruik een plank",
-    "insertFile": "Bestandsveld invoegen"
+    "insertFile": "Bestandsveld invoegen",
+    "packsTitle": "Recipes voor je werk",
+    "addPack": "Toevoegen",
+    "packAdded": "Toegevoegd",
+    "packs": {
+      "law": {
+        "name": "Advocatenkantoren",
+        "description": "Controleer contracten, bouw de tijdlijn van een zaak op en vind clausules in al je bestanden."
+      },
+      "advisory": {
+        "name": "Belasting- en boekhoudadviseurs",
+        "description": "Houd termijnen bij, controleer de stukken van een klant en leg officiële brieven in gewone taal uit."
+      },
+      "property": {
+        "name": "VvE- en vastgoedbeheer",
+        "description": "Schrijf notulen van VvE-vergaderingen, volg openstaande reparaties en houd termijnen bij."
+      },
+      "health": {
+        "name": "Zorg- en therapiepraktijken",
+        "description": "Schrijf sessieverslagen, leg documenten uit aan patiënten en vat de voorgeschiedenis van een patiënt samen."
+      },
+      "hr": {
+        "name": "Personeelszaken (HR)",
+        "description": "Beantwoord vragen vanuit de cao, leg beleid uit aan medewerkers en plan een eerste week."
+      },
+      "research": {
+        "name": "Journalisten en onderzoekers",
+        "description": "Breng in kaart wie wie is, toets beweringen aan je bronnen en bouw tijdlijnen."
+      },
+      "public": {
+        "name": "Gemeenten en scholen",
+        "description": "Beantwoord inwoners vanuit je regels, schrijf berichten voor ouders en vat zaken samen."
+      },
+      "compliance": {
+        "name": "Compliance (ISO 27001, ENS)",
+        "description": "Vind bewijs voor een beheersmaatregel, houd het beleidsregister bij en spoor hiaten op ten opzichte van eisen."
+      },
+      "communication": {
+        "name": "Marketing en communicatie",
+        "description": "Plan campagnes, schrijf aankondigingen en maak veelgestelde vragen op basis van je documenten."
+      }
+    }
   },
   "defaults": {
     "recipes": {
@@ -540,6 +617,102 @@
       "tidy-shelf": {
         "name": "Deze plank opruimen",
         "prompt": "Ruim de bestanden op deze plank op: orden ze per onderwerp in een paar mappen en geef bestanden waarvan de naam niet zegt wat ze zijn een nieuwe naam."
+      },
+      "contract-checklist": {
+        "name": "Contractcheck",
+        "prompt": "Loop «@ contract» op deze plank punt voor punt na: partijen, onderwerp, looptijd en verlenging, prijs en betaling, boetes, aansprakelijkheidsbeperking, opzegging, toepasselijk recht en bevoegde rechter, en gegevensbescherming. Citeer bij elk punt het contract en noem het artikel of de pagina. Schrijf “Ontbreekt” waar het niets zegt, en sluit af met wat ongebruikelijk is."
+      },
+      "timeline": {
+        "name": "Tijdlijn",
+        "prompt": "Maak een tijdlijn van «zaak of onderwerp» op basis van de documenten op deze plank: een tabel op datumvolgorde met de exacte datum, wat er gebeurde, wie erbij betrokken was en uit welk document het komt. Wijs op datums die tussen documenten niet overeenkomen, en zeg duidelijk wanneer iets belangrijks geen datum heeft."
+      },
+      "clause-finder": {
+        "name": "Een clausule zoeken",
+        "prompt": "Zoek alle clausules over «onderwerp» in de documenten op deze plank. Citeer elke clausule met document en artikel, en leg daarna uit hoe ze verschillen. Als geen enkel document het behandelt, zeg dat dan duidelijk."
+      },
+      "deadlines": {
+        "name": "Datums en termijnen",
+        "prompt": "Zet de termijnen en vervaldatums uit de documenten op deze plank in een tabel op datumvolgorde: exacte datum, wat er moet gebeuren, wie moet handelen, en het document. Als een termijn vanaf een andere datum loopt, citeer dan de regel in plaats van de datum uit te rekenen. Als er geen zijn, zeg dat dan duidelijk."
+      },
+      "missing-documents": {
+        "name": "Ontbrekende stukken",
+        "prompt": "Controleer welke van deze stukken voor «klant» op deze plank staan. Noem bij elk stuk het bestand en de periode die het dekt, of schrijf “Ontbreekt”. Sluit af met een lijst van wat ontbreekt.\n\nStukken:\n«plak de lijst hier»"
+      },
+      "explain-letter": {
+        "name": "Een brief uitleggen aan een klant",
+        "prompt": "Leg «@ brief of beschikking» op deze plank in gewone taal uit aan mijn klant: wat het is, wat de klant moet doen, vóór wanneer, en wat er gebeurt als dat niet gebeurt. Neem bedragen, datums en kenmerken exact over. Als de brief iets niet zegt, zeg dat dan in plaats van te gokken."
+      },
+      "owners-meeting-minutes": {
+        "name": "Notulen van de VvE-vergadering",
+        "prompt": "Schrijf de notulen van deze VvE-vergadering op basis van mijn aantekeningen: datum en plaats, wie aanwezig of vertegenwoordigd was, daarna elk besproken punt met het besluit en de stemming (voor, tegen, onthoudingen). Sluit af met openstaande taken en wie ze oppakt. Neem namen, bedragen en datums exact over uit de aantekeningen, en markeer wat de aantekeningen niet geven als ontbrekend.\n\nAantekeningen:\n«plak de aantekeningen hier»"
+      },
+      "open-repairs": {
+        "name": "Openstaande reparaties",
+        "prompt": "Zet de reparaties en storingen die nog openstaan in de documenten op deze plank in een tabel: wat, waar, sinds wanneer, wie het oppakt, en de laatste status met datum en document. Laat weg wat volgens de documenten is afgerond, en meld het wanneer dat niet duidelijk is."
+      },
+      "session-note": {
+        "name": "Sessieverslag",
+        "prompt": "Maak van mijn aantekeningen van deze sessie een gestructureerd verslag: reden van het bezoek, waar we aan gewerkt hebben, de eigen woorden van de patiënt, afgesproken taken en het plan voor de volgende sessie. Gebruik alleen wat in de aantekeningen staat: geen diagnose of advies dat er niet in staat. Schrijf “niet genoteerd” bij elk onderdeel dat de aantekeningen niet dekken.\n\nAantekeningen:\n«plak de aantekeningen hier»"
+      },
+      "explain-to-patient": {
+        "name": "Een document uitleggen aan een patiënt",
+        "prompt": "Leg «@ document» op deze plank in rustige, eenvoudige taal uit aan een patiënt: wat erin staat, wat de patiënt moet doen en wanneer. Neem datums, doseringen en tijden exact over zoals ze er staan. Voeg geen medisch advies toe buiten het document, en zeg duidelijk wat het niet behandelt."
+      },
+      "patient-history": {
+        "name": "Voorgeschiedenis van de patiënt",
+        "prompt": "Vat de voorgeschiedenis van «patiëntreferentie» samen op basis van de documenten op deze plank, op datumvolgorde: consulten, redenen, behandelingen en doseringen, uitslagen en afgesproken vervolgstappen, elk met de exacte datum en het document waaruit het komt. Gebruik alleen wat in de documenten staat, en wijs op wat ontbreekt of onduidelijk is."
+      },
+      "collective-agreement": {
+        "name": "Wat de cao zegt",
+        "prompt": "Wat zeggen de cao en het beleid op deze plank over «onderwerp»? Citeer elke relevante passage met document en artikel, en noem exacte dagen, bedragen en datums. Als ze verschillende dingen zeggen, laat dan beide zien. Als ze het niet behandelen, zeg dat dan duidelijk."
+      },
+      "staff-note": {
+        "name": "Bericht aan medewerkers over beleid",
+        "prompt": "Schrijf een bericht aan medewerkers over «@ beleidsstuk» op deze plank: wat er verandert, voor wie het geldt, vanaf wanneer en bij wie je terechtkunt. Eenvoudige taal, minder dan 200 woorden, met datums exact zoals in het beleid. Als het beleid iets hiervan niet vermeldt, schrijf dan “nog te bevestigen” in plaats van te gokken."
+      },
+      "onboarding-plan": {
+        "name": "Plan voor de eerste week",
+        "prompt": "Maak een plan voor de eerste week van een nieuwe «functie» op basis van de documenten op deze plank: dag voor dag wat er gelezen moet worden, met wie kennis te maken, wat er ingesteld moet worden en welk beleid doorgenomen moet worden, met het document bij elk punt. Sluit af met wat een nieuwkomer nodig heeft en de documenten niet behandelen."
+      },
+      "whos-who": {
+        "name": "Wie is wie",
+        "prompt": "Maak een wie-is-wie over «onderwerp» op basis van de documenten op deze plank: elke genoemde persoon, elk bedrijf en elke instelling, hun rol en de documenten waarin ze voorkomen. Neem namen exact over zoals ze geschreven zijn, en meld het wanneer twee namen dezelfde persoon of instantie kunnen zijn."
+      },
+      "claim-check": {
+        "name": "Een bewering toetsen",
+        "prompt": "Toets deze bewering aan de documenten op deze plank: «bewering». Zeg of ze de bewering ondersteunen, tegenspreken of niet behandelen, en citeer de doorslaggevende passages met hun document. Als maar een deel wordt ondersteund, zeg dan welk deel."
+      },
+      "resident-reply": {
+        "name": "Antwoord aan een inwoner",
+        "prompt": "Schrijf een conceptantwoord op dit verzoek van een inwoner, op basis van de regels op deze plank. Wees duidelijk en beleefd, noem de geldende regel met document en artikel, en sluit af met de volgende stap en de termijn daarvan. Als de regels het verzoek niet dekken, zeg dat dan duidelijk.\n\nVerzoek:\n«plak het verzoek hier»"
+      },
+      "family-note": {
+        "name": "Bericht voor ouders",
+        "prompt": "Schrijf een kort bericht voor ouders over «onderwerp» op basis van de documenten op deze plank: wat, wanneer, waar, wat ze moeten meenemen of doen, en bij wie ze terechtkunnen. Minder dan 150 woorden, hartelijk en duidelijk, met datums en tijden exact zoals ze er staan. Als de documenten iets hiervan niet vermelden, schrijf dan “nog te bevestigen”."
+      },
+      "case-summary": {
+        "name": "Samenvatting van een zaak",
+        "prompt": "Vat «@ zaakstuk» op deze plank samen: wat er wordt gevraagd en door wie, de stappen tot nu toe met hun datums, en wat nog openstaat, met eventuele termijnen. Neem datums en zaaknummers exact over, en zeg duidelijk als iets niet in de stukken staat."
+      },
+      "control-evidence": {
+        "name": "Bewijs voor een beheersmaatregel",
+        "prompt": "Zoek op deze plank het bewijs voor beheersmaatregel «ID en naam van de maatregel». Citeer elke ondersteunende passage met document en paragraaf. Zeg daarna of de maatregel volledig, gedeeltelijk of helemaal niet is afgedekt, en noem het bewijs dat ontbreekt."
+      },
+      "policy-register": {
+        "name": "Beleidsregister",
+        "prompt": "Zet het beleid en de procedures op deze plank in een registertabel: titel, eigenaar, versie, datum van goedkeuring, volgende herziening en reikwijdte, met het document bij elk. Schrijf “niet vermeld” waar een document het niet zegt. Markeer daarna de stukken waarvan de volgende herziening vóór «datum van vandaag» valt."
+      },
+      "policy-gaps": {
+        "name": "Hiaten in een beleid",
+        "prompt": "Vergelijk «@ beleidsstuk» op deze plank met de eisen hieronder. Zeg per eis of het beleid die volledig, gedeeltelijk of helemaal niet dekt, en citeer de passage en paragraaf. Noem eerst de hiaten.\n\nEisen:\n«plak de eisen hier»"
+      },
+      "announcement": {
+        "name": "Aankondiging",
+        "prompt": "Schrijf een aankondiging over «onderwerp» op basis van «@ document» op deze plank: een kop, een openingszin die zegt wat er nieuw is, de belangrijkste feiten met exacte datums, prijzen en cijfers, en waar je meer kunt lezen. Gebruik alleen feiten uit het document, en zeg welke ontbreken in plaats van ze te verzinnen."
+      },
+      "faq": {
+        "name": "Veelgestelde vragen",
+        "prompt": "Schrijf 8 tot 10 veelgestelde vragen over «product of dienst» en beantwoord elke vraag alleen op basis van de documenten op deze plank, met een verwijzing naar waar het staat. Neem prijzen, datums en voorwaarden exact over. Als de documenten een vraag niet kunnen beantwoorden, zeg dat dan duidelijk."
       }
     }
   },
@@ -585,8 +758,10 @@
     "nothingFound": "Geen resultaten voor die zoekopdracht.",
     "noneToShow": "Er zijn nu geen AI’s om te tonen.",
     "showingOf": "%{visible} van %{total} weergegeven",
-    "oneAi": "1 AI",
-    "manyAis": "%{count} AI’s",
+    "aiCount": {
+      "one": "%{count} AI",
+      "other": "%{count} AI’s"
+    },
     "caption": "AI’s uit openbare catalogi",
     "colName": "Naam",
     "colPublisher": "Uitgever",
@@ -680,7 +855,6 @@
     "recipeTooLong": "Deze Recipe is te lang. Maximaal 12.000 tekens.",
     "typeDelete": "Typ DELETE om te bevestigen.",
     "engineLogMissing": "Het logboek staat nog niet op deze computer.",
-    "folderNotFound": "Map niet gevonden.",
     "promptTooLong": "De vraag en de House rules zijn te lang voor deze AI om in één keer te lezen. Kort ze in of kies een AI die meer tekst kan verwerken.",
     "attachmentsFailed": "Sommige bijlagen konden niet worden gelezen. Verwerk ze opnieuw voordat je er vragen over stelt.",
     "aiBusy": "Wacht tot de download klaar is en probeer het opnieuw.",
@@ -693,64 +867,58 @@
     "modelsFolderNameTaken": "In die map staat al een ander bestand met dezelfde naam als een van je AI's. Kies een andere map.",
     "modelsFolderNoAis": "Je AI's staan niet in die map. Kies de map waarin ze staan, of gebruik de map van Rebost.",
     "modelsFolderNested": "Die map staat in de map met je AI's, of bevat die. Kies een aparte map.",
+    "setByOrganization": "Ingesteld door je organisatie. Dit kan hier niet worden gewijzigd.",
     "openFailed": "Rebost kon het niet openen. Controleer welke app dit soort bestand opent en probeer het opnieuw.",
     "saveEmpty": "Er is geen tekst om te bewaren.",
     "saveIncomplete": "Vraag de AI om het hele bestand in één codeblok te schrijven.",
     "saveFailed": "Rebost kon het bestand niet opslaan. Probeer het opnieuw.",
     "saveUndoChanged": "Rebost heeft het bestand bewaard omdat het na het opslaan is gewijzigd.",
-    "selectionChanged": "De selectie is gewijzigd. Open de bestanden opnieuw om de laatste versie te controleren."
+    "selectionChanged": "De selectie is gewijzigd. Open de bestanden opnieuw om de laatste versie te controleren.",
+    "searchKey": "Voer de API-sleutel van je Brave Search-account in.",
+    "searchAddress": "Voer het volledige adres van je SearXNG-server in, beginnend met http:// of https://.",
+    "fileChanged": "Het bestand is gewijzigd terwijl je de kopie bekeek. Open de geanonimiseerde kopie opnieuw."
   },
   "pii": {
     "heading": "Persoonsgegevens",
     "more": "Meer persoonsgegevens",
     "filesContain": "Bestanden met persoonsgegevens: %{count}",
     "empty": "Rebost heeft in dit bestand geen persoonsgegevens gevonden die het kan herkennen.",
-    "email_one": "e-mailadres",
-    "email_few": "e-mailadressen",
-    "email_other": "e-mailadressen",
-    "name_one": "naam",
-    "name_few": "namen",
-    "name_other": "namen",
-    "ssn_one": "Amerikaans socialezekerheidsnummer",
-    "ssn_few": "Amerikaanse socialezekerheidsnummers",
-    "ssn_other": "Amerikaanse socialezekerheidsnummers",
-    "phone_one": "telefoonnummer",
-    "phone_few": "telefoonnummers",
-    "phone_other": "telefoonnummers",
-    "iban_one": "IBAN",
-    "iban_few": "IBAN’s",
-    "iban_other": "IBAN’s",
-    "nif_one": "NIF / NIE",
-    "nif_few": "NIF / NIE",
-    "nif_other": "NIF / NIE",
-    "nie_one": "NIE",
-    "nie_few": "NIE",
-    "nie_other": "NIE",
-    "credit_card_one": "creditcardnummer",
-    "credit_card_few": "creditcardnummers",
-    "credit_card_other": "creditcardnummers",
-    "ip_address_one": "IP-adres",
-    "ip_address_few": "IP-adressen",
-    "ip_address_other": "IP-adressen"
-  },
-  "when": {
-    "today": "Vandaag",
-    "yesterday": "Gisteren",
-    "daysAgo": "%{count} dagen geleden"
-  },
-  "calendar": {
-    "january": "januari",
-    "february": "februari",
-    "march": "maart",
-    "april": "april",
-    "may": "mei",
-    "june": "juni",
-    "july": "juli",
-    "august": "augustus",
-    "september": "september",
-    "october": "oktober",
-    "november": "november",
-    "december": "december"
+    "email": {
+      "one": "e-mailadres",
+      "other": "e-mailadressen"
+    },
+    "name": {
+      "one": "naam",
+      "other": "namen"
+    },
+    "ssn": {
+      "one": "Amerikaans socialezekerheidsnummer",
+      "other": "Amerikaanse socialezekerheidsnummers"
+    },
+    "phone": {
+      "one": "telefoonnummer",
+      "other": "telefoonnummers"
+    },
+    "iban": {
+      "one": "IBAN",
+      "other": "IBAN’s"
+    },
+    "nif": {
+      "one": "NIF / NIE",
+      "other": "NIF / NIE"
+    },
+    "nie": {
+      "one": "NIE",
+      "other": "NIE"
+    },
+    "credit_card": {
+      "one": "creditcardnummer",
+      "other": "creditcardnummers"
+    },
+    "ip_address": {
+      "one": "IP-adres",
+      "other": "IP-adressen"
+    }
   },
   "catalog": {
     "blurbs": {
@@ -780,8 +948,10 @@
     }
   },
   "imports": {
-    "addedOne": "Toegevoegd aan dit gesprek.",
-    "addedMany": "%{count} bestanden toegevoegd aan dit gesprek.",
+    "added": {
+      "one": "Toegevoegd aan dit gesprek.",
+      "other": "%{count} bestanden toegevoegd aan dit gesprek."
+    },
     "unsupported": "Deze bestandstypen worden niet ondersteund.",
     "capFull": "Dit gesprek heeft al %{limit} bijlagen. Haal er een paar weg om meer toe te voegen.",
     "capRest": "Een gesprek kan tot %{limit} bijlagen hebben; de rest is niet gelezen.",
@@ -862,6 +1032,20 @@
           "lead": "Begin met een lege map.",
           "body": "Koppel de map nu en voeg later bestanden toe. De chat kan ook na het bereiken van de scanlimiet bestanden opslaan."
         }
+      },
+      "v1_7": {
+        "packs": {
+          "lead": "Recipes voor je werk.",
+          "body": "Voeg een pakket toe voor advocatuur, belastingadvies, vastgoedbeheer, zorg, HR, onderzoek, overheid, compliance of marketing. De Recipes noemen bij elk punt het document."
+        },
+        "meaning": {
+          "lead": "Zoeken op betekenis.",
+          "body": "Zet het aan in Instellingen, en vragen aan een plank vinden ook passages die het met andere woorden of in een andere taal zeggen."
+        },
+        "anonymize": {
+          "lead": "Geanonimiseerde kopieën.",
+          "body": "Open een bestand op een plank en maak een kopie waarin elk persoonsgegeven is vervangen, zoals [Persoon 1]. Lees hem, en deel hem dan."
+        }
       }
     }
   },
@@ -893,10 +1077,25 @@
     "writing": "Schrijft op wat je zei…",
     "nothingHeard": "Rebost hoorde niets. Controleer de microfoon en probeer het opnieuw.",
     "micDenied": "Rebost kan de microfoon niet gebruiken. Sta het toe in de privacyinstellingen van je systeem.",
-    "readingAudio": "Audio lezen: %{done} van %{total} minuten",
+    "readingAudio": {
+      "one": "Audio lezen: %{done} van %{count} minuut",
+      "other": "Audio lezen: %{done} van %{count} minuten"
+    },
     "unsupportedAudio": "Dit audioformaat wordt niet ondersteund. Gebruik MP3, M4A, WAV, FLAC of OGG.",
     "failed": "Rebost kon de spraak niet omzetten in tekst. Probeer het opnieuw.",
     "off": "Spraak staat uit. Zet het aan in Instellingen."
+  },
+  "ocr": {
+    "heading": "Talen in gescande documenten",
+    "included": "Inbegrepen bij Rebost",
+    "remove": "Verwijderen",
+    "add": "Een taal toevoegen",
+    "addHelp": "Wordt gedownload van het Tesseract-project op GitHub. Elke taal maakt het lezen van scans iets trager.",
+    "choose": "Kiezen…",
+    "reread": "Gescande documenten opnieuw lezen",
+    "rereadHelp": "Bestanden die als afbeelding zijn gelezen, kunnen zo tekst in de nieuwe taal herkennen.",
+    "rereadButton": "Opnieuw lezen",
+    "rereadStarted": "Gescande documenten worden opnieuw gelezen."
   },
   "lookup": {
     "placeholder": "Zoek op naam of inhoud",
@@ -921,5 +1120,38 @@
     "ready": "Je transcript is klaar",
     "hint": "Controleer het verzoek en klik op Verzenden om de notulen te maken.",
     "transcribing": "Opname wordt uitgeschreven…"
+  },
+  "anonymize": {
+    "action": "Geanonimiseerde kopie…",
+    "title": "Geanonimiseerde kopie",
+    "warning": "Automatische herkenning kan persoonsgegevens missen. Lees de kopie voordat je die deelt.",
+    "replace": "Vervangen in de kopie",
+    "times": {
+      "one": "%{count} keer",
+      "other": "%{count} keer"
+    },
+    "preview": "Voorbeeld",
+    "save": "Kopie bewaren",
+    "saved": "%{file} is op de plank bewaard.",
+    "fileName": "%{name} (geanonimiseerd)",
+    "labels": {
+      "name": "Persoon",
+      "email": "E-mail",
+      "phone": "Telefoon",
+      "iban": "IBAN",
+      "nif": "NIF",
+      "nie": "NIE",
+      "credit_card": "Kaart",
+      "ip_address": "IP",
+      "ssn": "SSN"
+    }
+  },
+  "search": {
+    "title": "Zoeken op betekenis",
+    "help": "Rebost vindt ook fragmenten die een vraag in andere woorden of in een andere taal beantwoorden. Het gebruikt twee kleine AI’s die op deze computer draaien. Vereist een eenmalige download van %{size}.",
+    "download": "Downloaden",
+    "remove": "Verwijderen",
+    "installed": "Op deze computer",
+    "pending": "Nog niet gedownload"
   }
 }

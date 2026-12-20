@@ -101,6 +101,8 @@
       <p class="mt-1 text-[11.5px] text-ink-faint">{t("about.updatesSoftwareCentre")}</p>
     {:else if info?.updates === "packageManager"}
       <p class="mt-1 text-[11.5px] text-ink-faint">{t("about.updatesPackageManager")}</p>
+    {:else if info?.updates === "organization"}
+      <p class="mt-1 text-[11.5px] text-ink-faint">{t("policy.updates")}</p>
     {/if}
     <p class="mt-3 max-w-[320px] text-[13.5px] leading-relaxed text-ink-soft">
       {t("officialLine")}

@@ -9,10 +9,10 @@ This file lists bundled and runtime third-party material. Direct dependencies ar
 ### Tesseract OCR traineddata
 
 - Location: `src-tauri/resources/tessdata/`
-- Project: [tesseract-ocr/tessdata](https://github.com/tesseract-ocr/tessdata)
+- Project: [tesseract-ocr/tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast)
 - License: Apache License 2.0 (`src-tauri/resources/tessdata/LICENSE`)
 
-OCR itself is provided by the `xberg` crate (vendored Tesseract, statically linked). English data is also pulled in via xberg's `bundle-tessdata-eng` feature. Any `*.traineddata` file in that directory is copied at startup and used for OCR.
+OCR itself is provided by the `xberg` crate (vendored Tesseract, statically linked). English data is also pulled in via xberg's `bundle-tessdata-eng` feature. The bundled packs (Catalan, English, Spanish) are copied into app data before a file is read. Languages added in Settings download from the same repository and commit, pinned in `src-tauri/src/ingest/tessdata.rs`. OCR uses every `*.traineddata` file in the app-data folder.
 
 ### llama.cpp (`llama-server`)
 
@@ -44,6 +44,11 @@ Svelte, Vite, Tailwind CSS, marked, DOMPurify, Lucide, svelte-sonner, `@tauri-ap
 **Not part of this repository.** Models are downloaded at the user's request from Hugging Face or Ollama and are subject to **their** licenses (Apache-2.0, MIT, Gemma Terms, and others). The in-app catalog shows the license before install. Installing Rebost does not grant rights to those weights.
 
 The voice model, OpenAI Whisper `small` in whisper.cpp's GGML conversion (`ggerganov/whisper.cpp` on Hugging Face, pinned by commit and SHA-256 in `src-tauri/src/voice/mod.rs`), is MIT-licensed and downloaded only when the person turns voice on.
+
+The search models are downloaded only when the person installs search by meaning, pinned by commit and SHA-256 in `src-tauri/src/semantic/mod.rs`:
+
+- EmbeddingGemma 300M by Google, in ggml-org's GGUF conversion (`ggml-org/embeddinggemma-300m-qat-q8_0-GGUF`). Gemma is provided under and subject to the Gemma Terms of Use found at <https://ai.google.dev/gemma/terms>, including its Prohibited Use Policy.
+- Qwen3 Reranker 0.6B by the Qwen team, in ggml-org's GGUF conversion (`ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF`), Apache-2.0.
 
 ## Disclaimer
 

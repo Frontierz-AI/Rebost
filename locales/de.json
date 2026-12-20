@@ -20,7 +20,7 @@
     "about": "Über Rebost",
     "settings": "Einstellungen…",
     "newConversation": "Neue Unterhaltung",
-    "searchConversations": "Search Conversations",
+    "searchConversations": "Unterhaltungen durchsuchen",
     "chat": "Chats",
     "shelves": "Regale",
     "recipes": "Rezepte",
@@ -66,7 +66,9 @@
     "name_cs": "Tschechisch",
     "name_el": "Griechisch",
     "name_da": "Dänisch",
-    "name_fi": "Finnisch"
+    "name_fi": "Finnisch",
+    "name_eu": "Baskisch",
+    "name_gl": "Galicisch"
   },
   "settings": {
     "title": "Einstellungen",
@@ -88,6 +90,13 @@
     "saved": "Gespeichert",
     "online": "Online",
     "onlineHelp": "Erlaubt Chat, im öffentlichen Web zu recherchieren. Jede Suchanfrage oder Adresse wird vor dem Senden zur Bestätigung angezeigt. Die Antworten entstehen auf diesem Computer.",
+    "searchProvider": "Websuche",
+    "searchProviderHelp": "Wohin die Websuchen von Chat gehen, zusätzlich zu Wikipedia.",
+    "braveKey": "Brave-Search-API-Schlüssel",
+    "braveKeyHelp": "Aus deinem Brave-Search-API-Konto. Rebost speichert ihn in seinen Einstellungen auf diesem Computer.",
+    "searxngUrl": "SearXNG-Adresse",
+    "searxngUrlHelp": "Dein eigener SearXNG-Server mit aktivierten JSON-Ergebnissen. Er kann auf diesem Computer oder in deinem Netzwerk laufen.",
+    "save": "Speichern",
     "ai": "KI",
     "downloadAgain": "Erneut herunterladen",
     "installedHere": "auf diesem Computer installiert",
@@ -128,8 +137,10 @@
     "removeAi": "Entfernen…",
     "removeAiConfirm": "%{name} von diesem Computer entfernen? Dadurch werden %{size} frei. Sie können die KI später erneut laden.",
     "removeAiAction": "Entfernen",
-    "installedOne": "1 KI · %{size} auf diesem Computer",
-    "installedMany": "%{count} KIs · %{size} auf diesem Computer",
+    "installed": {
+      "one": "%{count} KI · %{size} auf diesem Computer",
+      "other": "%{count} KIs · %{size} auf diesem Computer"
+    },
     "openAiFolder": "Ordner öffnen",
     "aiDidntStart": "Die KI wurde geladen, ist auf diesem Computer aber nicht gestartet. Klicke auf Verwenden, um es erneut zu versuchen, oder wähle eine andere KI."
   },
@@ -160,6 +171,16 @@
     "changeShort": "Ändern",
     "tooSmall": "Hier ist nicht genug Platz für diese KI. Wähle einen Ordner auf einem anderen Laufwerk.",
     "keptCopies": "Deine KIs sind jetzt im neuen Ordner. Von einigen hat Rebost eine Kopie im alten Ordner gelassen, weil es nicht sicher bestätigen konnte, dass sie gelöscht werden dürfen. Du kannst sie dort selbst löschen."
+  },
+  "policy": {
+    "setByOrganization": "Von deiner Organisation festgelegt.",
+    "unreadable": "Rebost kann die Einstellungen deiner Organisation in %{path} nicht lesen, daher sind Online und Updates ausgeschaltet. Bitte wende dich an deine IT-Abteilung.",
+    "aiMissingTitle": "Die KI deiner Organisation ist nicht verfügbar",
+    "aiMissing": "Rebost findet die KI nicht, die deine Organisation ausgewählt hat. Bitte wende dich an deine IT-Abteilung.",
+    "aiMissingFile": "Rebost findet %{file} nicht in %{folder}. Bitte wende dich an deine IT-Abteilung.",
+    "searchUnavailable": "Die Suche nach Bedeutung ist nicht verfügbar, solange deine Organisation den Ordner für KIs verwaltet.",
+    "voiceUnavailable": "Die Spracheingabe ist nicht verfügbar, solange deine Organisation den Ordner für KIs verwaltet.",
+    "updates": "Updates kommen von deiner Organisation."
   },
   "apiAccess": {
     "heading": "Diese KI in anderen Apps verwenden",
@@ -215,21 +236,30 @@
     "startedToday": "Heute begonnen",
     "startedYesterday": "Gestern begonnen",
     "startedOn": "Begonnen am %{when}",
-    "oneMessage": "1 Nachricht",
-    "manyMessages": "%{count} Nachrichten",
-    "searchConversations": "Search conversations",
-    "clearSearch": "Clear search",
-    "searchResults": "Search results",
-    "searchTitles": "Titles",
-    "searchMessages": "Messages",
-    "searchNoResults": "No conversations match “%{query}”",
+    "messageCount": {
+      "one": "%{count} Nachricht",
+      "other": "%{count} Nachrichten"
+    },
+    "searchConversations": "Unterhaltungen durchsuchen",
+    "clearSearch": "Suche löschen",
+    "searchResults": "Suchergebnisse",
+    "searchTitles": "Titel",
+    "searchMessages": "Nachrichten",
+    "searchNoResults": "Keine Unterhaltung passt zu „%{query}“",
     "searching": "Suche läuft…",
-    "oneConversationFound": "1 conversation found",
-    "manyConversationsFound": "%{count} conversations found",
-    "oneMoreMatch": "+1 more match",
-    "manyMoreMatches": "+%{count} more matches",
-    "manyMoreMatchesAtLeast": "At least %{count} more matches",
-    "searchRoleYou": "You",
+    "conversationsFound": {
+      "one": "%{count} Unterhaltung gefunden",
+      "other": "%{count} Unterhaltungen gefunden"
+    },
+    "moreMatches": {
+      "one": "+%{count} weiterer Treffer",
+      "other": "+%{count} weitere Treffer"
+    },
+    "moreMatchesAtLeast": {
+      "one": "Mindestens %{count} weiterer Treffer",
+      "other": "Mindestens %{count} weitere Treffer"
+    },
+    "searchRoleYou": "Du",
     "downloadConversation": "Diese Unterhaltung herunterladen",
     "installFirstTitle": "Installiere zuerst eine KI",
     "installFirstBody": "Rebost braucht eine KI auf diesem Computer, um antworten zu können.",
@@ -264,7 +294,7 @@
     "preparingAnswer": "Antwort wird vorbereitet…",
     "answerComplete": "Antwort fertig. Prüfe die Antwort und ihre Quellen.",
     "reviewOnline": "Online-Anfrage prüfen",
-    "queryLeaves": "Diese Suchanfrage wird genau so an Wikipedia, DuckDuckGo und You.com gesendet. Prüfe, ob sie private Informationen enthält.",
+    "queryLeaves": "Diese Suchanfrage wird genau so an %{to} gesendet. Prüfe, ob sie private Informationen enthält.",
     "urlLeaves": "Rebost wird die Website kontaktieren, um diese Adresse zu öffnen. Prüfe die vollständige Adresse auf private Informationen.",
     "allowOnce": "Einmal erlauben",
     "keepLocal": "Nur lokale Informationen verwenden",
@@ -293,18 +323,22 @@
     "writtenByRebost": "von Rebost geschrieben",
     "writtenByRebostTitle": "Rebost hat diese Datei aus einer früheren Antwort geschrieben. Sie ist kein unabhängiger Beleg.",
     "saveSourcesHeading": "Quellen",
-    "reviewMoves_one": "Rebost möchte %{count} Datei in %{shelf} verschieben",
-    "reviewMoves_few": "Rebost möchte %{count} Dateien in %{shelf} verschieben",
-    "reviewMoves_other": "Rebost möchte %{count} Dateien in %{shelf} verschieben",
-    "moved_one": "%{count} Datei verschoben.",
-    "moved_few": "%{count} Dateien verschoben.",
-    "moved_other": "%{count} Dateien verschoben.",
-    "movesUndone_one": "%{count} Datei zurückgelegt.",
-    "movesUndone_few": "%{count} Dateien zurückgelegt.",
-    "movesUndone_other": "%{count} Dateien zurückgelegt.",
-    "movesLeft_one": "Rebost hat %{count} Datei gelassen, wo sie ist, weil sich die Datei oder ihr alter Platz geändert hatte.",
-    "movesLeft_few": "Rebost hat %{count} Dateien gelassen, wo sie sind, weil sich die Dateien oder ihr alter Platz geändert hatten.",
-    "movesLeft_other": "Rebost hat %{count} Dateien gelassen, wo sie sind, weil sich die Dateien oder ihr alter Platz geändert hatten.",
+    "reviewMoves": {
+      "one": "Rebost möchte %{count} Datei in %{shelf} verschieben",
+      "other": "Rebost möchte %{count} Dateien in %{shelf} verschieben"
+    },
+    "moved": {
+      "one": "%{count} Datei verschoben.",
+      "other": "%{count} Dateien verschoben."
+    },
+    "movesUndone": {
+      "one": "%{count} Datei zurückgelegt.",
+      "other": "%{count} Dateien zurückgelegt."
+    },
+    "movesLeft": {
+      "one": "Rebost hat %{count} Datei gelassen, wo sie ist, weil sich die Datei oder ihr alter Platz geändert hatte.",
+      "other": "Rebost hat %{count} Dateien gelassen, wo sie sind, weil sich die Dateien oder ihr alter Platz geändert hatten."
+    },
     "movesSafe": "Nichts wird gelöscht, und die Dateien bleiben im Ordner dieses Regals.",
     "moveFiles": "Dateien verschieben",
     "dontMove": "Nicht verschieben",
@@ -437,8 +471,10 @@
     "removeSyncedHint": "Aus diesem Regal entfernen (Dateien bleiben auf der Festplatte)",
     "moreSynced": "Weitere synchronisierte Ordner",
     "showAllRows": "Alle Zeilen zum Lesen oder zur Tastaturnavigation anzeigen",
-    "addedOne": "1 Datei hinzugefügt.",
-    "addedMany": "%{count} Dateien hinzugefügt.",
+    "added": {
+      "one": "%{count} Datei hinzugefügt.",
+      "other": "%{count} Dateien hinzugefügt."
+    },
     "options": "Regaloptionen"
   },
   "documents": {
@@ -501,7 +537,48 @@
     "resetAction": "Dieses Recipe zurücksetzen",
     "resetConfirm": "Den ursprünglichen Namen und die ursprüngliche Anweisung dieses Recipes wiederherstellen?",
     "needsShelf": "Regal verwenden",
-    "insertFile": "Dateifeld einfügen"
+    "insertFile": "Dateifeld einfügen",
+    "packsTitle": "Recipes für deine Arbeit",
+    "addPack": "Hinzufügen",
+    "packAdded": "Hinzugefügt",
+    "packs": {
+      "law": {
+        "name": "Anwaltskanzleien",
+        "description": "Prüfe Verträge, erstelle die Chronologie eines Falls und finde Klauseln in all deinen Dateien."
+      },
+      "advisory": {
+        "name": "Steuerberatung und Buchhaltung",
+        "description": "Behalte Fristen im Blick, prüfe die Unterlagen eines Mandanten und erkläre Behördenschreiben in einfachen Worten."
+      },
+      "property": {
+        "name": "Hausverwaltungen",
+        "description": "Schreibe Protokolle von Eigentümerversammlungen, verfolge offene Reparaturen und behalte Fristen im Blick."
+      },
+      "health": {
+        "name": "Praxen für Gesundheit und Therapie",
+        "description": "Schreibe Sitzungsnotizen, erkläre Patienten Dokumente und fasse den Verlauf eines Patienten zusammen."
+      },
+      "hr": {
+        "name": "Personalwesen",
+        "description": "Antworte auf Basis des Tarifvertrags, erkläre dem Team eine Richtlinie und plane eine erste Woche."
+      },
+      "research": {
+        "name": "Journalismus und Recherche",
+        "description": "Halte fest, wer wer ist, prüfe Behauptungen an deinen Quellen und erstelle Chronologien."
+      },
+      "public": {
+        "name": "Gemeinden und Schulen",
+        "description": "Beantworte Anliegen von Bürgern anhand deiner Vorschriften, schreibe Elternbriefe und fasse Vorgänge zusammen."
+      },
+      "compliance": {
+        "name": "Compliance (ISO 27001, ENS)",
+        "description": "Finde Nachweise für eine Kontrolle, führe das Richtlinienregister und erkenne Lücken gegenüber Anforderungen."
+      },
+      "communication": {
+        "name": "Marketing und Kommunikation",
+        "description": "Plane Kampagnen, schreibe Ankündigungen und erstelle FAQs aus deinen Dokumenten."
+      }
+    }
   },
   "defaults": {
     "recipes": {
@@ -540,6 +617,102 @@
       "tidy-shelf": {
         "name": "Dieses Regal aufräumen",
         "prompt": "Räum die Dateien in diesem Regal auf: Sortiere sie nach Thema in einige Ordner und benenne Dateien um, deren Name nicht sagt, was sie sind."
+      },
+      "contract-checklist": {
+        "name": "Vertragscheckliste",
+        "prompt": "Prüfe «@ Vertrag» aus diesem Regal Punkt für Punkt: Parteien, Gegenstand, Laufzeit und Verlängerung, Preis und Zahlung, Vertragsstrafen, Haftungsbegrenzung, Kündigung, anwendbares Recht und Gerichtsstand sowie Datenschutz. Zitiere zu jedem Punkt den Vertrag und nenne Klausel oder Seite. Schreib „Fehlt“, wo er nichts sagt, und schließe mit allem, was ungewöhnlich ist."
+      },
+      "timeline": {
+        "name": "Chronologie",
+        "prompt": "Erstelle eine Chronologie zu «Fall oder Thema» aus den Dokumenten in diesem Regal: eine Tabelle in zeitlicher Reihenfolge mit dem genauen Datum, was passiert ist, wer beteiligt war und aus welchem Dokument es stammt. Weise auf Daten hin, die zwischen Dokumenten nicht übereinstimmen, und sag klar, wenn etwas Wichtiges kein Datum hat."
+      },
+      "clause-finder": {
+        "name": "Klausel finden",
+        "prompt": "Finde alle Klauseln zu «Thema» in den Dokumenten in diesem Regal. Zitiere jede mit Dokument und Abschnitt und erkläre dann, worin sie sich unterscheiden. Wenn kein Dokument das Thema behandelt, sag es klar."
+      },
+      "deadlines": {
+        "name": "Termine und Fristen",
+        "prompt": "Liste die Fristen und Fälligkeiten aus den Dokumenten in diesem Regal als Tabelle in zeitlicher Reihenfolge auf: genaues Datum, was fällig ist, wer handeln muss und das Dokument. Wenn eine Frist ab einem anderen Datum läuft, zitiere die Regel, statt das Datum auszurechnen. Wenn es keine gibt, sag es klar."
+      },
+      "missing-documents": {
+        "name": "Fehlende Unterlagen",
+        "prompt": "Prüfe, welche dieser Unterlagen für «Mandant» in diesem Regal liegen. Nenne zu jeder die Datei und den Zeitraum, den sie abdeckt, oder schreib „Fehlt“. Schließe mit einer Liste dessen, was fehlt.\n\nUnterlagen:\n«Liste hier einfügen»"
+      },
+      "explain-letter": {
+        "name": "Schreiben für Mandanten erklären",
+        "prompt": "Erkläre meinem Mandanten «@ Schreiben oder Bescheid» aus diesem Regal in einfachen Worten: was es ist, was er tun muss, bis wann und was passiert, wenn er es nicht tut. Übernimm Beträge, Daten und Aktenzeichen genau. Wenn das Schreiben etwas nicht sagt, sag das, statt zu raten."
+      },
+      "owners-meeting-minutes": {
+        "name": "Protokoll der Eigentümerversammlung",
+        "prompt": "Schreib das Protokoll dieser Eigentümerversammlung aus meinen Notizen: Datum und Ort, Anwesende und Vertretene, dann jeden Tagesordnungspunkt mit Beschluss und Abstimmung (dafür, dagegen, Enthaltungen). Schließe mit offenen Aufgaben und wer sie übernimmt. Übernimm Namen, Beträge und Daten genau wie in den Notizen und markiere, was die Notizen nicht angeben, als fehlend.\n\nNotizen:\n«Notizen hier einfügen»"
+      },
+      "open-repairs": {
+        "name": "Offene Reparaturen",
+        "prompt": "Liste die noch offenen Reparaturen und Schäden aus den Dokumenten in diesem Regal als Tabelle auf: was, wo, seit wann, wer zuständig ist und den letzten Stand mit Datum und Dokument. Lass die weg, die laut Dokumenten erledigt sind, und sag, wenn es unklar ist."
+      },
+      "session-note": {
+        "name": "Sitzungsnotiz",
+        "prompt": "Mach aus meinen Notizen zu dieser Sitzung eine strukturierte Notiz: Anlass, woran wir gearbeitet haben, die eigenen Worte des Patienten, vereinbarte Aufgaben und der Plan für die nächste Sitzung. Nutze nur, was in den Notizen steht: keine Diagnose und kein Rat, die dort nicht vorkommen. Schreib „nicht notiert“ bei jedem Abschnitt, den die Notizen nicht abdecken.\n\nNotizen:\n«Notizen hier einfügen»"
+      },
+      "explain-to-patient": {
+        "name": "Dokument für Patienten erklären",
+        "prompt": "Erkläre «@ Dokument» aus diesem Regal einem Patienten in ruhiger, einfacher Sprache: was darin steht, was er tun muss und wann. Übernimm Daten, Dosierungen und Uhrzeiten genau so, wie sie dort stehen. Gib keinen medizinischen Rat über das Dokument hinaus und sag klar, was es nicht abdeckt."
+      },
+      "patient-history": {
+        "name": "Patientenverlauf",
+        "prompt": "Fasse den Verlauf von «Patientenkennung» aus den Dokumenten in diesem Regal in zeitlicher Reihenfolge zusammen: Termine, Anlässe, Behandlungen und Dosierungen, Ergebnisse und vereinbarte nächste Schritte, jeweils mit genauem Datum und dem Dokument, aus dem es stammt. Nutze nur, was in den Dokumenten steht, und weise auf Fehlendes oder Unklares hin."
+      },
+      "collective-agreement": {
+        "name": "Was der Tarifvertrag sagt",
+        "prompt": "Was sagen der Tarifvertrag und die Richtlinien in diesem Regal zu «Thema»? Zitiere jede relevante Stelle mit Dokument und Paragraf und nenne genaue Tage, Beträge und Daten. Wenn sie Unterschiedliches sagen, zeig beides. Wenn sie das Thema nicht behandeln, sag es klar."
+      },
+      "staff-note": {
+        "name": "Mitarbeiterinfo zu einer Richtlinie",
+        "prompt": "Schreib eine Mitteilung an die Belegschaft zu «@ Richtlinie» aus diesem Regal: was sich ändert, wen es betrifft, ab wann und an wen man sich wenden kann. Einfache Sprache, unter 200 Wörtern, mit Daten genau wie in der Richtlinie. Wenn die Richtlinie etwas davon nicht angibt, schreib „noch offen“, statt zu raten."
+      },
+      "onboarding-plan": {
+        "name": "Plan für die erste Woche",
+        "prompt": "Entwirf einen Plan für die erste Woche einer neuen Person als «Rolle» anhand der Dokumente in diesem Regal: Tag für Tag, was zu lesen ist, wen sie treffen soll, was einzurichten ist und welche Richtlinien sie durchgehen soll, jeweils mit dem passenden Dokument. Schließe mit dem, was Neue brauchen und die Dokumente nicht abdecken."
+      },
+      "whos-who": {
+        "name": "Wer ist wer",
+        "prompt": "Erstelle eine Wer-ist-wer-Übersicht zu «Thema» aus den Dokumenten in diesem Regal: jede genannte Person, Firma und Institution, ihre Rolle und die Dokumente, in denen sie vorkommt. Übernimm Namen genau wie geschrieben und weise darauf hin, wenn zwei Namen dieselbe Person oder Stelle sein könnten."
+      },
+      "claim-check": {
+        "name": "Behauptung prüfen",
+        "prompt": "Prüfe diese Behauptung anhand der Dokumente in diesem Regal: «Behauptung». Sag, ob sie sie stützen, widerlegen oder nicht behandeln, und zitiere die entscheidenden Stellen mit ihrem Dokument. Wenn nur ein Teil gestützt wird, sag welcher."
+      },
+      "resident-reply": {
+        "name": "Antwort an Bürger",
+        "prompt": "Entwirf eine Antwort auf dieses Anliegen eines Bürgers auf Grundlage der Vorschriften in diesem Regal. Sei klar und höflich, nenne die geltende Vorschrift mit Dokument und Paragraf und schließe mit dem nächsten Schritt und seiner Frist. Wenn die Vorschriften das Anliegen nicht abdecken, sag es klar.\n\nAnliegen:\n«Anliegen hier einfügen»"
+      },
+      "family-note": {
+        "name": "Elternbrief",
+        "prompt": "Schreib einen kurzen Elternbrief zu «Thema» anhand der Dokumente in diesem Regal: was, wann, wo, was mitzubringen oder zu tun ist und an wen man sich wendet. Unter 150 Wörtern, herzlich und klar, mit Daten und Uhrzeiten genau wie geschrieben. Wenn die Dokumente etwas davon nicht angeben, schreib „noch offen“."
+      },
+      "case-summary": {
+        "name": "Vorgang zusammenfassen",
+        "prompt": "Fasse «@ Vorgang» aus diesem Regal zusammen: was beantragt wird und von wem, die bisherigen Schritte mit Datum und was noch offen ist, samt Fristen. Übernimm Daten und Aktenzeichen genau und sag klar, wenn etwas nicht in der Akte steht."
+      },
+      "control-evidence": {
+        "name": "Nachweise für eine Kontrolle",
+        "prompt": "Finde in diesem Regal die Nachweise für die Kontrolle «Kontroll-ID und Name». Zitiere jede belegende Stelle mit Dokument und Abschnitt. Sag dann, ob die Kontrolle vollständig, teilweise oder gar nicht abgedeckt ist, und liste die fehlenden Nachweise auf."
+      },
+      "policy-register": {
+        "name": "Richtlinienregister",
+        "prompt": "Liste die Richtlinien und Verfahren in diesem Regal als Registertabelle auf: Titel, Verantwortliche, Version, Freigabedatum, nächstes Überprüfungsdatum und Geltungsbereich, jeweils mit dem Dokument. Schreib „nicht angegeben“, wo ein Dokument es nicht sagt. Markiere dann die, deren nächste Überprüfung vor dem «heutigen Datum» liegt."
+      },
+      "policy-gaps": {
+        "name": "Lücken einer Richtlinie",
+        "prompt": "Vergleiche «@ Richtlinie» aus diesem Regal mit den Anforderungen unten. Sag zu jeder Anforderung, ob die Richtlinie sie vollständig, teilweise oder gar nicht abdeckt, und zitiere Stelle und Abschnitt. Nenne die Lücken zuerst.\n\nAnforderungen:\n«Anforderungen hier einfügen»"
+      },
+      "announcement": {
+        "name": "Ankündigung",
+        "prompt": "Schreib eine Ankündigung zu «Thema» auf Grundlage von «@ Dokument» aus diesem Regal: eine Überschrift, ein Einstiegssatz, der sagt, was neu ist, die wichtigsten Fakten mit genauen Daten, Preisen und Zahlen und wo man mehr erfährt. Nutze nur Fakten aus dem Dokument und sag, welche fehlen, statt sie zu erfinden."
+      },
+      "faq": {
+        "name": "FAQ",
+        "prompt": "Schreib 8 bis 10 häufige Fragen zu «Produkt oder Dienstleistung» und beantworte jede nur anhand der Dokumente in diesem Regal, mit Angabe der Fundstelle. Übernimm Preise, Daten und Bedingungen genau. Wenn die Dokumente eine Frage nicht beantworten, sag es klar."
       }
     }
   },
@@ -585,8 +758,10 @@
     "nothingFound": "Für diese Suche wurde nichts gefunden.",
     "noneToShow": "Derzeit sind keine KIs verfügbar.",
     "showingOf": "%{visible} von %{total}",
-    "oneAi": "1 KI",
-    "manyAis": "%{count} KIs",
+    "aiCount": {
+      "one": "%{count} KI",
+      "other": "%{count} KIs"
+    },
     "caption": "KIs aus öffentlichen Katalogen",
     "colName": "Name",
     "colPublisher": "Anbieter",
@@ -680,7 +855,6 @@
     "recipeTooLong": "Dieses Recipe ist zu lang. Höchstens 12.000 Zeichen.",
     "typeDelete": "Gib DELETE ein, um zu bestätigen.",
     "engineLogMissing": "Auf diesem Computer gibt es noch kein Protokoll.",
-    "folderNotFound": "Ordner nicht gefunden.",
     "promptTooLong": "Die Frage und die House rules sind zu lang, um von dieser KI auf einmal gelesen zu werden. Kürze sie oder wähle eine KI, die mehr Text verarbeiten kann.",
     "attachmentsFailed": "Einige Anhänge konnten nicht gelesen werden. Lass Rebost diese Dateien erneut einlesen, bevor du Fragen dazu stellst.",
     "aiBusy": "Warten Sie, bis der Download fertig ist, und versuchen Sie es erneut.",
@@ -693,64 +867,58 @@
     "modelsFolderNameTaken": "In diesem Ordner liegt schon eine andere Datei mit dem Namen einer deiner KIs. Wähle einen anderen Ordner.",
     "modelsFolderNoAis": "Deine KIs sind nicht in diesem Ordner. Wähle den Ordner, in dem sie liegen, oder verwende Rebosts eigenen Ordner.",
     "modelsFolderNested": "Dieser Ordner liegt im Ordner deiner KIs oder enthält ihn. Wähle einen eigenen Ordner.",
+    "setByOrganization": "Von deiner Organisation festgelegt. Das lässt sich hier nicht ändern.",
     "openFailed": "Rebost konnte das nicht öffnen. Prüfe, welche App diesen Dateityp öffnet, und versuche es erneut.",
     "saveEmpty": "Es gibt keinen Text zum Speichern.",
     "saveIncomplete": "Bitte die KI, die gesamte Datei in einem einzigen Codeblock zu schreiben.",
     "saveFailed": "Rebost konnte die Datei nicht speichern. Versuche es erneut.",
     "saveUndoChanged": "Rebost hat die Datei behalten, weil sie nach dem Speichern geändert wurde.",
-    "selectionChanged": "Die Auswahl hat sich geändert. Öffne die Dateien erneut und prüfe die aktuelle Version."
+    "selectionChanged": "Die Auswahl hat sich geändert. Öffne die Dateien erneut und prüfe die aktuelle Version.",
+    "searchKey": "Gib den API-Schlüssel aus deinem Brave-Search-Konto ein.",
+    "searchAddress": "Gib die vollständige Adresse deines SearXNG-Servers ein, beginnend mit http:// oder https://.",
+    "fileChanged": "Die Datei hat sich geändert, während du die Kopie geprüft hast. Öffne die anonymisierte Kopie erneut."
   },
   "pii": {
     "heading": "Persönliche Daten",
     "more": "Weitere persönliche Daten",
     "filesContain": "Dateien mit persönlichen Daten: %{count}",
     "empty": "Rebost hat in dieser Datei keine persönlichen Daten gefunden, die es erkennen kann.",
-    "email_one": "E-Mail-Adresse",
-    "email_few": "E-Mail-Adressen",
-    "email_other": "E-Mail-Adressen",
-    "name_one": "Name",
-    "name_few": "Namen",
-    "name_other": "Namen",
-    "ssn_one": "US-Sozialversicherungsnummer",
-    "ssn_few": "US-Sozialversicherungsnummern",
-    "ssn_other": "US-Sozialversicherungsnummern",
-    "phone_one": "Telefonnummer",
-    "phone_few": "Telefonnummern",
-    "phone_other": "Telefonnummern",
-    "iban_one": "IBAN",
-    "iban_few": "IBANs",
-    "iban_other": "IBANs",
-    "nif_one": "NIF / NIE",
-    "nif_few": "NIF / NIE",
-    "nif_other": "NIF / NIE",
-    "nie_one": "NIE",
-    "nie_few": "NIE",
-    "nie_other": "NIE",
-    "credit_card_one": "Kreditkartennummer",
-    "credit_card_few": "Kreditkartennummern",
-    "credit_card_other": "Kreditkartennummern",
-    "ip_address_one": "IP-Adresse",
-    "ip_address_few": "IP-Adressen",
-    "ip_address_other": "IP-Adressen"
-  },
-  "when": {
-    "today": "Heute",
-    "yesterday": "Gestern",
-    "daysAgo": "Vor %{count} Tagen"
-  },
-  "calendar": {
-    "january": "Januar",
-    "february": "Februar",
-    "march": "März",
-    "april": "April",
-    "may": "Mai",
-    "june": "Juni",
-    "july": "Juli",
-    "august": "August",
-    "september": "September",
-    "october": "Oktober",
-    "november": "November",
-    "december": "Dezember"
+    "email": {
+      "one": "E-Mail-Adresse",
+      "other": "E-Mail-Adressen"
+    },
+    "name": {
+      "one": "Name",
+      "other": "Namen"
+    },
+    "ssn": {
+      "one": "US-Sozialversicherungsnummer",
+      "other": "US-Sozialversicherungsnummern"
+    },
+    "phone": {
+      "one": "Telefonnummer",
+      "other": "Telefonnummern"
+    },
+    "iban": {
+      "one": "IBAN",
+      "other": "IBANs"
+    },
+    "nif": {
+      "one": "NIF / NIE",
+      "other": "NIF / NIE"
+    },
+    "nie": {
+      "one": "NIE",
+      "other": "NIE"
+    },
+    "credit_card": {
+      "one": "Kreditkartennummer",
+      "other": "Kreditkartennummern"
+    },
+    "ip_address": {
+      "one": "IP-Adresse",
+      "other": "IP-Adressen"
+    }
   },
   "catalog": {
     "blurbs": {
@@ -780,8 +948,10 @@
     }
   },
   "imports": {
-    "addedOne": "Zu dieser Unterhaltung hinzugefügt.",
-    "addedMany": "%{count} Dateien zu dieser Unterhaltung hinzugefügt.",
+    "added": {
+      "one": "Zu dieser Unterhaltung hinzugefügt.",
+      "other": "%{count} Dateien zu dieser Unterhaltung hinzugefügt."
+    },
     "unsupported": "Diese Dateitypen werden nicht unterstützt.",
     "capFull": "Diese Unterhaltung hat bereits %{limit} angehängte Dateien. Entferne einige, um weitere hinzuzufügen.",
     "capRest": "Eine Unterhaltung nimmt bis zu %{limit} angehängte Dateien auf; der Rest wurde nicht gelesen.",
@@ -862,6 +1032,20 @@
           "lead": "Mit einem leeren Ordner beginnen.",
           "body": "Verknüpfe ihn jetzt und füge später Dateien hinzu. Auch wenn das Scanlimit erreicht ist, kann der Chat weiter Dateien speichern."
         }
+      },
+      "v1_7": {
+        "packs": {
+          "lead": "Recipes für deine Arbeit.",
+          "body": "Füge ein Paket für Recht, Steuerberatung, Hausverwaltung, Gesundheit, Personal, Recherche, Verwaltung, Compliance oder Marketing hinzu. Seine Recipes nennen zu jedem Punkt das Dokument."
+        },
+        "meaning": {
+          "lead": "Suche nach Bedeutung.",
+          "body": "Schalte sie in den Einstellungen ein, dann finden Fragen an ein Regal auch Stellen, die es mit anderen Worten oder in einer anderen Sprache sagen."
+        },
+        "anonymize": {
+          "lead": "Anonymisierte Kopien.",
+          "body": "Öffne eine Datei in einem Regal und erstelle eine Kopie, in der jede persönliche Angabe ersetzt ist, etwa durch [Person 1]. Lies sie, dann teile sie."
+        }
       }
     }
   },
@@ -893,10 +1077,25 @@
     "writing": "Schreibt auf, was du gesagt hast…",
     "nothingHeard": "Rebost hat nichts gehört. Prüfe das Mikrofon und versuche es noch einmal.",
     "micDenied": "Rebost kann das Mikrofon nicht nutzen. Erlaube es in den Datenschutzeinstellungen des Systems.",
-    "readingAudio": "Audio wird gelesen: %{done} von %{total} Minuten",
+    "readingAudio": {
+      "one": "Audio wird gelesen: %{done} von %{count} Minute",
+      "other": "Audio wird gelesen: %{done} von %{count} Minuten"
+    },
     "unsupportedAudio": "Dieses Audioformat wird nicht unterstützt. Verwende MP3, M4A, WAV, FLAC oder OGG.",
     "failed": "Rebost konnte die Sprache nicht in Text umwandeln. Versuche es noch einmal.",
     "off": "Die Spracheingabe ist aus. Schalte sie in den Einstellungen ein."
+  },
+  "ocr": {
+    "heading": "Sprachen in gescannten Dokumenten",
+    "included": "In Rebost enthalten",
+    "remove": "Entfernen",
+    "add": "Sprache hinzufügen",
+    "addHelp": "Wird vom Tesseract-Projekt auf GitHub heruntergeladen. Jede Sprache macht das Lesen von Scans etwas langsamer.",
+    "choose": "Auswählen…",
+    "reread": "Gescannte Dokumente neu lesen",
+    "rereadHelp": "Als Bild gelesene Dateien können so Text in der neuen Sprache erkennen.",
+    "rereadButton": "Neu lesen",
+    "rereadStarted": "Gescannte Dokumente werden neu gelesen."
   },
   "lookup": {
     "placeholder": "Name oder Inhalt suchen",
@@ -921,5 +1120,38 @@
     "ready": "Dein Transkript ist fertig",
     "hint": "Prüfe die Anfrage und klicke auf Senden, um das Protokoll zu erstellen.",
     "transcribing": "Aufnahme wird transkribiert…"
+  },
+  "anonymize": {
+    "action": "Anonymisierte Kopie…",
+    "title": "Anonymisierte Kopie",
+    "warning": "Die automatische Erkennung kann persönliche Daten übersehen. Lies die Kopie, bevor du sie weitergibst.",
+    "replace": "In der Kopie ersetzen",
+    "times": {
+      "one": "%{count}-mal",
+      "other": "%{count}-mal"
+    },
+    "preview": "Vorschau",
+    "save": "Kopie speichern",
+    "saved": "%{file} wurde im Regal gespeichert.",
+    "fileName": "%{name} (anonymisiert)",
+    "labels": {
+      "name": "Person",
+      "email": "E-Mail",
+      "phone": "Telefon",
+      "iban": "IBAN",
+      "nif": "NIF",
+      "nie": "NIE",
+      "credit_card": "Karte",
+      "ip_address": "IP",
+      "ssn": "SSN"
+    }
+  },
+  "search": {
+    "title": "Suche nach Bedeutung",
+    "help": "Rebost findet auch Abschnitte, die eine Frage mit anderen Worten oder in einer anderen Sprache beantworten. Dafür laufen zwei kleine KIs auf diesem Computer. Braucht einen einmaligen Download von %{size}.",
+    "download": "Herunterladen",
+    "remove": "Entfernen",
+    "installed": "Auf diesem Computer",
+    "pending": "Noch nicht geladen"
   }
 }

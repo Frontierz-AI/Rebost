@@ -234,12 +234,12 @@ fn find_llama_server_walk(
     }
 }
 
-fn pid_file(data_dir: &Path) -> PathBuf {
-    data_dir.join("engine").join("llama-server.pid")
+fn pid_file(data_dir: &Path, role: &str) -> PathBuf {
+    data_dir.join("engine").join(format!("{role}.pid"))
 }
 
-pub(crate) fn write_server_pid(data_dir: &Path, pid: u32) {
-    let path = pid_file(data_dir);
+pub(crate) fn write_server_pid(data_dir: &Path, role: &str, pid: u32) {
+    let path = pid_file(data_dir, role);
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
@@ -248,24 +248,42 @@ pub(crate) fn write_server_pid(data_dir: &Path, pid: u32) {
     }
 }
 
-fn read_server_pid(data_dir: &Path) -> Option<u32> {
-    let text = std::fs::read_to_string(pid_file(data_dir)).ok()?;
-    text.trim().parse().ok()
+/// Every pid file under `engine/`, with the pid it names.
+fn recorded_pids(data_dir: &Path) -> Vec<(PathBuf, u32)> {
+    let Ok(entries) = std::fs::read_dir(data_dir.join("engine")) else {
+        return Vec::new();
+    };
+    entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "pid"))
+        .filter_map(|path| {
+            let pid = std::fs::read_to_string(&path).ok()?.trim().parse().ok()?;
+            Some((path, pid))
+        })
+        .collect()
 }
 
-/// Kill leftover llama-server processes.
+/// Kill leftover llama-server processes that this copy of Rebost did not start.
 ///
-/// The fast path is the PID we wrote last. If that file is missing (upgrade
-/// from a build that never wrote one, or a spawn that crashed first), scan
-/// for `llama-server` binaries under this app-data directory.
+/// The fast path is the PID each server wrote last. If none was written
+/// (upgrade from a build that never wrote one, or a spawn that crashed
+/// first), scan for `llama-server` binaries under this app-data directory.
+/// A server this process started is stopped by its owner, never here, so
+/// restarting Chat leaves the search servers running.
 pub(crate) fn kill_stale_llama_servers(data_dir: &Path) {
-    let path = pid_file(data_dir);
-    if let Some(pid) = read_server_pid(data_dir) {
-        kill_recorded_pid(data_dir, pid);
-        let _ = std::fs::remove_file(&path);
+    let recorded = recorded_pids(data_dir);
+    if recorded.is_empty() {
+        kill_orphans_under_data_dir(data_dir);
         return;
     }
-    kill_orphans_under_data_dir(data_dir);
+    for (path, pid) in recorded {
+        if started_here(pid) {
+            continue;
+        }
+        kill_recorded_pid(data_dir, pid);
+        let _ = std::fs::remove_file(&path);
+    }
 }
 
 fn kill_recorded_pid(data_dir: &Path, pid: u32) {
@@ -294,7 +312,9 @@ fn kill_orphans_under_data_dir(data_dir: &Path) {
     let pids: Vec<u32> = sys
         .processes()
         .iter()
-        .filter(|(_, process)| is_our_llama_server(process, data_dir))
+        .filter(|(_, process)| {
+            is_our_llama_server(process, data_dir) && process.parent() != Some(own_pid())
+        })
         .map(|(pid, _)| pid.as_u32())
         .collect();
     for pid in pids {
@@ -334,6 +354,25 @@ fn process_is_our_llama(data_dir: &Path, pid: u32) -> bool {
     );
     sys.process(pid)
         .is_some_and(|process| is_our_llama_server(process, data_dir))
+}
+
+fn own_pid() -> sysinfo::Pid {
+    sysinfo::Pid::from_u32(std::process::id())
+}
+
+fn started_here(pid: u32) -> bool {
+    use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
+
+    let pid = Pid::from_u32(pid);
+    let Ok(mut sys) = System::new() else {
+        return false;
+    };
+    sys.refresh_processes_specifics(
+        ProcessesToUpdate::Some(&[pid]),
+        true,
+        ProcessRefreshKind::nothing(),
+    );
+    sys.process(pid).and_then(|process| process.parent()) == Some(own_pid())
 }
 
 fn process_is_alive(pid: u32) -> bool {
@@ -497,26 +536,49 @@ mod tests {
     }
 
     #[test]
-    fn pid_file_roundtrip() {
+    fn pid_files_roundtrip_per_role() {
         let dir = tempfile::tempdir().unwrap();
-        write_server_pid(dir.path(), 4242);
-        assert_eq!(read_server_pid(dir.path()), Some(4242));
+        write_server_pid(dir.path(), "llama-server", 4242);
+        write_server_pid(dir.path(), "llama-server-embed", 4343);
+        let mut pids: Vec<u32> = recorded_pids(dir.path())
+            .into_iter()
+            .map(|(_, pid)| pid)
+            .collect();
+        pids.sort();
+        assert_eq!(pids, [4242, 4343]);
     }
 
     #[test]
-    fn kill_stale_clears_a_dead_pid_file() {
+    fn kill_stale_clears_dead_pid_files() {
         let dir = tempfile::tempdir().unwrap();
-        write_server_pid(dir.path(), 999_999_999);
+        write_server_pid(dir.path(), "llama-server", 999_999_999);
+        write_server_pid(dir.path(), "llama-server-rerank", 999_999_998);
         kill_stale_llama_servers(dir.path());
-        assert!(read_server_pid(dir.path()).is_none());
-        assert!(!pid_file(dir.path()).exists());
+        assert!(recorded_pids(dir.path()).is_empty());
     }
 
     #[test]
     fn kill_stale_without_pid_file_does_not_panic() {
         let dir = tempfile::tempdir().unwrap();
         kill_stale_llama_servers(dir.path());
-        assert!(!pid_file(dir.path()).exists());
+        assert!(!pid_file(dir.path(), "llama-server").exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn kill_stale_leaves_servers_this_process_started() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let server = dir.path().join("llama-server");
+        std::fs::write(&server, "#!/bin/sh\nsleep 30\n").unwrap();
+        std::fs::set_permissions(&server, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let mut child = std::process::Command::new(&server).spawn().unwrap();
+        write_server_pid(dir.path(), "llama-server-embed", child.id());
+        kill_stale_llama_servers(dir.path());
+        assert!(child.try_wait().unwrap().is_none());
+        assert_eq!(recorded_pids(dir.path()).len(), 1);
+        child.kill().unwrap();
+        child.wait().unwrap();
     }
 
     #[test]

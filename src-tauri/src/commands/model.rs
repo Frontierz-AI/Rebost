@@ -82,6 +82,7 @@ pub async fn models_search(
     engine: State<'_, Arc<Engine>>,
     query: String,
 ) -> CmdResult<Vec<ModelSearchResult>> {
+    ctx.policy.may_change_ai().map_err(friendly)?;
     let profile = MachineProfile::detect(&ctx.models_dir());
     models::search_models(engine.catalog_client(), &query, &profile)
         .await
@@ -158,15 +159,17 @@ pub async fn model_reveal(
     ctx: State<'_, Arc<Ctx>>,
     file: Option<String>,
 ) -> CmdResult<()> {
-    let dir = ctx.ready_models_dir().map_err(friendly)?;
+    if ctx.models_folder_missing() {
+        return Err(friendly(crate::models_folder::MISSING));
+    }
+    let dir = ctx.models_dir();
     let Some(file) = file else {
         return crate::host::open(&app, dir.to_string_lossy().to_string()).await;
     };
     let installed = {
         let settings = crate::core::read_lock(&ctx.settings);
-        settings
-            .active_model
-            .iter()
+        ctx.active_model_in(&settings)
+            .into_iter()
             .chain(&settings.other_models)
             .any(|model| model.file == file)
     };
@@ -298,9 +301,7 @@ pub async fn models_folder_recheck(engine: State<'_, Arc<Engine>>) -> CmdResult<
         return Ok(false);
     }
     if engine.status().state == crate::engine::EngineState::NoModel
-        && crate::core::read_lock(&engine.ctx().settings)
-            .active_model
-            .is_some()
+        && engine.ctx().active_model().is_some()
     {
         engine
             .inner()

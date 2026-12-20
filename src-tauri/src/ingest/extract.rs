@@ -175,14 +175,14 @@ pub enum BlockKind {
 pub struct ExtractorSettings {
     /// Directory holding `*.traineddata` packs used at extract time.
     pub tessdata_dir: Option<PathBuf>,
-    /// Bundled packs copied into `tessdata_dir` on the first extract.
+    /// Bundled packs, copied into `tessdata_dir` whenever one is missing.
     pub tessdata_bundle: Option<PathBuf>,
     /// Extraction timeout per file. Long PDFs get more, see [`timeout_for`].
     pub timeout_secs: u64,
 }
 
-/// Time allowed per PDF page, enough for a scanned page through OCR in
-/// every bundled language while other files are being read too.
+/// Time allowed per PDF page, enough for a scanned page through OCR in all
+/// the languages Settings offers while other files are being read too.
 const SECS_PER_PDF_PAGE: u64 = 20;
 
 /// Upper bound for one file, however many pages it has.
@@ -286,29 +286,22 @@ fn copy_traineddata(bundle: &Path, dest: &Path) {
         if dest_file.exists() {
             continue;
         }
+        log::info!("copying OCR file {name}");
         if let Err(error) = std::fs::copy(&source, &dest_file) {
             log::warn!("copying {name}: {error}");
         }
     }
 }
 
+/// Copies any bundled pack missing from `tessdata_dir`, so the bundled
+/// languages are read even when other languages were added first.
 fn ensure_tessdata(settings: &ExtractorSettings) {
-    let Some(dest) = settings.tessdata_dir.as_ref() else {
-        return;
-    };
-    if tessdata_has_packs(dest) {
-        return;
-    }
-    let Some(bundle) = settings.tessdata_bundle.as_ref() else {
+    let (Some(dest), Some(bundle)) = (&settings.tessdata_dir, &settings.tessdata_bundle) else {
         return;
     };
     let _guard = TESSDATA_COPY
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    if tessdata_has_packs(dest) {
-        return;
-    }
-    log::info!("copying OCR language packs for first extract");
     copy_traineddata(bundle, dest);
 }
 
@@ -575,8 +568,7 @@ pub(crate) fn blocks_from_markdown(content: &str) -> Vec<Block> {
 fn tidy(text: &str, max: usize) -> String {
     let cleaned = text.split_whitespace().collect::<Vec<_>>().join(" ");
     if cleaned.chars().count() > max {
-        let cut: String = cleaned.chars().take(max).collect();
-        format!("{}…", cut.trim_end())
+        format!("{}…", crate::limits::clip_chars(&cleaned, max).trim_end())
     } else {
         cleaned
     }
@@ -593,7 +585,7 @@ fn clip_summary_piece(text: &str, max: usize) -> String {
     if char_len(text) <= max {
         return text.to_string();
     }
-    let cut: String = text.chars().take(max).collect();
+    let cut = crate::limits::clip_chars(text, max);
     if let Some(at) = cut.rfind(['.', '!', '?']) {
         if at >= max / 3 {
             return cut[..=at].trim_end().to_string();
@@ -1183,17 +1175,18 @@ mod tests {
     }
 
     #[test]
-    fn tessdata_copies_into_empty_dest() {
+    fn bundled_packs_join_added_ones() {
         let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/tessdata");
         let dir = tempfile::tempdir().unwrap();
         let dest = dir.path().join("tessdata");
-        assert!(!tessdata_has_packs(&dest));
+        std::fs::create_dir_all(&dest).unwrap();
+        std::fs::write(dest.join("por.traineddata"), "added").unwrap();
         ensure_tessdata(&ExtractorSettings {
             tessdata_dir: Some(dest.clone()),
             tessdata_bundle: Some(src),
             timeout_secs: 30,
         });
-        assert!(tessdata_has_packs(&dest));
+        assert_eq!(ocr_languages(Some(&dest)), ["eng", "cat", "por", "spa"]);
         assert!(
             dest.join("LICENSE").is_file(),
             "Apache-2.0 LICENSE should copy with the packs"

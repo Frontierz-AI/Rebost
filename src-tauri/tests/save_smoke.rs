@@ -11,7 +11,6 @@ use common::*;
 use rebost::chat::save_doc::SaveStatus;
 use rebost::chat::ChatService;
 use rebost::engine::Engine;
-use rebost::settings::InstalledModel;
 
 #[ignore = "needs REBOST_ENGINE_ARCHIVE and REBOST_TEST_MODEL"]
 #[tokio::test(flavor = "multi_thread")]
@@ -23,21 +22,7 @@ async fn a_document_request_saves_the_answer_to_the_shelf() {
     let shelf_id = make_shelf(&app, "Contracts");
     ingest_file(&app, &shelf_id, &fixture_contract_md(app.dir.path())).await;
 
-    let model_file = "smoke-model.gguf".to_string();
-    std::fs::create_dir_all(app.ctx.models_dir()).unwrap();
-    #[cfg(unix)]
-    std::os::unix::fs::symlink(&model_path, app.ctx.models_dir().join(&model_file)).unwrap();
-    #[cfg(windows)]
-    std::fs::copy(&model_path, app.ctx.models_dir().join(&model_file)).unwrap();
-    app.ctx.settings.write().unwrap().active_model = Some(InstalledModel {
-        projector: None,
-        file: model_file,
-        name: "Smoke test model".into(),
-        source: "local".into(),
-        reference: "local/smoke".into(),
-        license: None,
-        size_bytes: std::fs::metadata(&model_path).map(|m| m.len()).unwrap_or(0),
-    });
+    use_local_model(&app.ctx, model_path.as_ref(), "smoke-model.gguf");
     let engine = Engine::new(app.ctx.clone());
     engine.ensure_ready().await.expect("engine ready");
     let chat = ChatService::new(app.ctx.clone(), engine.clone());

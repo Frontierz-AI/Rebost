@@ -22,7 +22,15 @@ import {
   type ThinkLevel,
   type ThreadMeta,
 } from "./api";
-import { reduceChatEvent, type ChatPendingMap } from "./chat-reducer";
+import {
+  isOutboundPlaceholder,
+  NEW_THREAD,
+  outboundPlaceholderId,
+  pendingForThread,
+  reduceChatEvent,
+  type ChatPendingMap,
+} from "./chat-reducer";
+import { confirmDanger } from "./native-dialog";
 import {
   loadPreferredShelf,
   savePreferredShelf,
@@ -31,7 +39,7 @@ import {
 } from "./shelf-preference";
 import { clipChars, PROMPT_MAX_CHARS } from "./text-cap";
 import { applyTextSize, parseTextSize, persistTextSize, stepTextSize } from "./text-size";
-import { applyLocale, parseAppLocale, parseLocalePref, type LocalePref } from "./i18n.svelte";
+import { applyLocale, parseAppLocale, parseLocalePref, t, type LocalePref } from "./i18n.svelte";
 import { whatsNewItems } from "./whats-new";
 
 export type View = "chat" | "shelves" | "recipes" | "settings";
@@ -59,8 +67,8 @@ export const app = $state({
   whatsNew: false,
   /** "Turn on voice" is open. */
   voiceOffer: null as { audio: boolean; finish: (ok: boolean) => void } | null,
-  /** Minutes transcribed, by document id, while an audio file is read. */
-  audioProgress: {} as Record<string, { done: number; total: number }>,
+  /** Minutes transcribed (`done` of `count`), by document id, while an audio file is read. */
+  audioProgress: {} as Record<string, { done: number; count: number }>,
 });
 
 export const chatState = $state({
@@ -130,7 +138,7 @@ export async function chooseShelf(shelfId: string | null) {
       if (navigation === chatState.navigation) await chooseShelf(shelfId);
       return;
     }
-    delete chatState.selections.new;
+    delete chatState.selections[NEW_THREAD];
     chatState.selectedShelfId = shelfId;
     rememberPreferredShelf(shelfId);
     return;
@@ -179,7 +187,7 @@ export function fillDraft(text: string) {
 function clearConversation() {
   rememberDraft();
   chatState.navigation += 1;
-  delete chatState.selections.new;
+  delete chatState.selections[NEW_THREAD];
   chatState.activeThreadId = null;
   chatState.messages = [];
   chatState.uploadShelf = null;
@@ -198,21 +206,21 @@ export function closeConversation() {
 export function startRecipe(prompt: string, selection?: FileSelection) {
   clearConversation();
   chatState.selectedShelfId = selection?.shelfId ?? preferredShelfForNew();
-  if (selection) chatState.selections.new = selection;
+  if (selection) chatState.selections[NEW_THREAD] = selection;
   fillDraft(prompt);
   app.view = "chat";
 }
 
 /** Same as the Chat sidebar +: a new empty conversation. */
 export async function newConversation() {
-  if (!app.ready || app.onboarding || chatState.outbound["new"]) return;
+  if (!app.ready || app.onboarding || chatState.outbound[NEW_THREAD]) return;
   if (creatingThread?.navigation === chatState.navigation) return;
   app.view = "chat";
   closeConversation();
   await ensureActiveThread().catch(notifyInvokeError);
 }
 
-export function goView(view: View) {
+function goView(view: View) {
   if (!app.ready || app.onboarding) return;
   app.view = view;
   if (view === "shelves") app.openShelfId = null;
@@ -325,6 +333,24 @@ export function invalidateSettingsLoads() {
 /** The last AI downloaded but did not start; it waits under Also installed. */
 export function aiDidntStart(): boolean {
   return app.engine.state === "no-model" && app.engine.detail === "ai-didnt-start";
+}
+
+/** The organization chose the AI, and it isn't where its policy says. */
+export function organizationAiMissing(): boolean {
+  const settings = app.settings;
+  return (
+    !!settings?.policy?.ai &&
+    (!settings.activeModel || !!settings.activeModelMissing || !!settings.modelsFolder?.missing)
+  );
+}
+
+/** Why Chat has no AI to answer with: catalog keys for a title, a line, and the button to Settings. */
+export function needsAiCopy(): { title: string; body: string; action: string } {
+  if (organizationAiMissing())
+    return { title: "policy.aiMissingTitle", body: "policy.aiMissing", action: "nav.settings" };
+  if (aiDidntStart())
+    return { title: "chat.aiDidntStartTitle", body: "chat.aiDidntStart", action: "nav.settings" };
+  return { title: "chat.installFirstTitle", body: "chat.installFirstBody", action: "chat.install" };
 }
 
 export async function refreshSettings() {
@@ -445,7 +471,7 @@ export async function beginModelInstall(
 }
 
 function rememberDraft() {
-  chatState.drafts[chatState.activeThreadId ?? "new"] = chatState.draft;
+  chatState.drafts[chatState.activeThreadId ?? NEW_THREAD] = chatState.draft;
 }
 
 export async function ensureActiveThread(): Promise<string> {
@@ -458,9 +484,10 @@ export async function ensureActiveThread(): Promise<string> {
     .then(async (thread) => {
       if (chatState.navigation === navigation && !chatState.activeThreadId) {
         chatState.activeThreadId = thread.id;
-        if (chatState.selections.new) {
-          chatState.selections[thread.id] = chatState.selections.new;
-          delete chatState.selections.new;
+        const selection = chatState.selections[NEW_THREAD];
+        if (selection) {
+          chatState.selections[thread.id] = selection;
+          delete chatState.selections[NEW_THREAD];
         }
         chatState.messages = [];
         chatState.hasOlder = false;
@@ -529,11 +556,150 @@ export function openCreateShelf() {
   app.view = "shelves";
 }
 
-function dropFlag(map: Record<string, boolean>, key: string): Record<string, boolean> {
-  if (!map[key]) return map;
-  const next = { ...map };
-  delete next[key];
-  return next;
+/** Send the composer's draft, images and file selection, creating the conversation first if needed. */
+export async function sendMessage() {
+  const navigation = chatState.navigation;
+  const draft = chatState.draft;
+  const text = draft.trim();
+  const shelfId = chatState.selectedShelfId;
+  let key = chatState.activeThreadId ?? NEW_THREAD;
+  const images = [...(chatState.imageDrafts[key] ?? [])];
+  const selection = chatState.selections[key];
+  const optimisticId = `local-${crypto.randomUUID()}`;
+  chatState.outbound[key] = true;
+  try {
+    if (key === NEW_THREAD) {
+      const threadId = await ensureActiveThread();
+      for (const flags of [chatState.outbound, chatState.cancelWhenQueued]) {
+        if (!flags[NEW_THREAD]) continue;
+        delete flags[NEW_THREAD];
+        flags[threadId] = true;
+      }
+      key = threadId;
+    }
+    chatState.pending[key] = {
+      messageId: outboundPlaceholderId(key),
+      threadId: key,
+      text: "",
+      thinking: "",
+      phase: "queued",
+    };
+    if (chatState.navigation === navigation) {
+      chatState.messages.push({
+        selection,
+        images,
+        id: optimisticId,
+        role: "user",
+        text: text || t("images.defaultPrompt"),
+        ts: new Date().toISOString(),
+        shelfId,
+        sources: [],
+        status: "done",
+      });
+      chatState.draft = "";
+    }
+    chatState.sentDrafts[key] = draft;
+    chatState.sentImages[key] = images;
+    chatState.imageDrafts[key] = [];
+    await api.chatSend(
+      key,
+      text,
+      shelfId,
+      images.map((image) => image.id),
+      selection,
+    );
+  } catch (error) {
+    chatState.imageDrafts[key] = images;
+    delete chatState.sentImages[key];
+    delete chatState.sentDrafts[key];
+    delete chatState.outbound[key];
+    delete chatState.pending[key];
+    delete chatState.cancelWhenQueued[key];
+    delete chatState.cancelWhenQueued[NEW_THREAD];
+    if (chatState.navigation === navigation) {
+      chatState.messages = chatState.messages.filter((m) => m.id !== optimisticId);
+      if (!chatState.draft) fillDraft(draft);
+    } else chatState.drafts[key] = draft;
+    notifyInvokeError(error);
+  }
+}
+
+/** Put the question behind a stopped or failed answer back in the composer. */
+export function retryAnswer(message: StoredMessage) {
+  const index = chatState.messages.findIndex((m) => m.id === message.id);
+  const question = chatState.messages
+    .slice(0, index)
+    .reverse()
+    .find((m) => m.role === "user");
+  if (!question) {
+    chatState.draftFocus += 1;
+    return;
+  }
+  fillDraft(question.text);
+  const thread = chatState.activeThreadId;
+  if (!thread) return;
+  chatState.imageDrafts[thread] = [...(question.images ?? [])];
+  if (question.selection) chatState.selections[thread] = question.selection;
+  else delete chatState.selections[thread];
+}
+
+/** Stop the open conversation's answer, or cancel it once the backend has queued it. */
+export function stopAnswer() {
+  const inFlight = pendingForThread(chatState.pending, chatState.activeThreadId);
+  if (inFlight && !isOutboundPlaceholder(inFlight.messageId)) {
+    api.chatCancel(inFlight.messageId).catch(notifyInvokeError);
+    return;
+  }
+  chatState.cancelWhenQueued[chatState.activeThreadId ?? NEW_THREAD] = true;
+}
+
+/** Delete a conversation, asking first when it holds five messages or more. */
+export async function deleteThread(threadId: string) {
+  const thread = app.threads.find((item) => item.id === threadId);
+  const count =
+    threadId === chatState.activeThreadId
+      ? Math.max(thread?.messageCount ?? 0, chatState.messages.length)
+      : (thread?.messageCount ?? 0);
+  if (count >= 5 && !(await confirmDanger(t("chat.deleteConversation"), t("chat.delete")))) return;
+  try {
+    await api.threadDelete(threadId);
+    delete chatState.selections[threadId];
+    if (thread?.uploadShelfId) forgetShelfDocuments(thread.uploadShelfId);
+    if (chatState.activeThreadId === threadId) {
+      chatState.activeThreadId = null;
+      chatState.messages = [];
+      chatState.uploadShelf = null;
+      chatState.hasOlder = false;
+    }
+    const inFlight = chatState.pending[threadId];
+    if (inFlight && !isOutboundPlaceholder(inFlight.messageId)) {
+      api.chatCancel(inFlight.messageId).catch(notifyInvokeError);
+    } else if (chatState.outbound[threadId]) {
+      chatState.cancelWhenQueued[threadId] = true;
+    }
+    delete chatState.pending[threadId];
+    delete chatState.outbound[threadId];
+    await refreshThreads();
+  } catch (error) {
+    notifyInvokeError(error);
+  }
+}
+
+export async function renameThread(threadId: string, title: string) {
+  try {
+    await api.threadRename(threadId, title);
+    await refreshThreads();
+  } catch (error) {
+    notifyInvokeError(error);
+  }
+}
+
+export async function exportThread(threadId: string) {
+  try {
+    await api.threadExport(threadId);
+  } catch (error) {
+    notifyInvokeError(error);
+  }
 }
 
 function handleChatEvent(event: ChatEvent) {
@@ -578,8 +744,8 @@ function handleChatEvent(event: ChatEvent) {
     api.chatCancel(event.messageId).catch((error) => logInvokeError(error, "cancel queued"));
   }
   if (event.kind === "queued" || event.kind === "done" || event.kind === "error") {
-    chatState.outbound = dropFlag(chatState.outbound, event.threadId);
-    chatState.cancelWhenQueued = dropFlag(chatState.cancelWhenQueued, event.threadId);
+    delete chatState.outbound[event.threadId];
+    delete chatState.cancelWhenQueued[event.threadId];
   }
   const result = reduceChatEvent(chatState.pending, event);
   chatState.pending = result.pending;
@@ -778,7 +944,7 @@ async function initialize() {
     if (event.status !== "reading") delete app.audioProgress[event.documentId];
   });
   subscribe(events.audioProgress, ({ documentId, done, total }) => {
-    app.audioProgress[documentId] = { done, total };
+    app.audioProgress[documentId] = { done, count: total };
   });
   subscribe(events.approval, (event) => {
     if ("resolved" in event) delete chatState.approvals[event.threadId];
@@ -813,7 +979,11 @@ async function initialize() {
     await Promise.all([refreshShelves(), refreshThreads(), refreshSettings()]);
     const engineStatus = await api.engineStatus();
     app.engine = engineStatus;
-    app.onboarding = !(app.settings?.onboardingDone || app.settings?.activeModel);
+    // Installing an AI finishes onboarding; the organization's was never installed here.
+    app.onboarding = !(
+      app.settings?.onboardingDone ||
+      (app.settings?.activeModel && !app.settings.policy?.ai)
+    );
 
     // Chat is home: reopen the most recent conversation, or a numbered one
     // for screenshots (`VITE_START_THREAD=1` is the top of the list).

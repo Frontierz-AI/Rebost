@@ -191,7 +191,7 @@ pub fn split_hf_reference(reference: &str) -> (&str, Option<&str>) {
 
 /// True when `name` is the single-file GGUF for `quant` (`…-Q6_K.gguf`,
 /// `…-UD-IQ3_XXS.gguf`). `Q8_0` does not match `Q8_0_Old`.
-fn file_has_quant(name: &str, quant: &str) -> bool {
+pub(super) fn file_has_quant(name: &str, quant: &str) -> bool {
     let base = name.rsplit('/').next().unwrap_or(name).to_ascii_uppercase();
     let Some(stem) = base.strip_suffix(".GGUF") else {
         return false;

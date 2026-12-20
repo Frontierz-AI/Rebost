@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
-export type ColorScheme = "light" | "dark";
+type ColorScheme = "light" | "dark";
 
 const listeners = new Set<(scheme: ColorScheme) => void>();
 let current: ColorScheme = "light";

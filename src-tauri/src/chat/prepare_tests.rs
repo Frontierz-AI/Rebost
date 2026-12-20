@@ -4,7 +4,6 @@ use crate::engine::ToolCall;
 use crate::ingest::extract::ExtractorSettings;
 use crate::ingest::ProcessJob;
 use crate::paths::Paths;
-use crate::types::SourceType;
 
 struct Fixture {
     ctx: Arc<Ctx>,
@@ -33,21 +32,9 @@ async fn shelf_with_file(name: &str, body: &str) -> Fixture {
         .unwrap()
         .to_string_lossy()
         .to_string();
-    crate::ingest::process_file(
-        &ctx,
-        &ProcessJob {
-            shelf_id: shelf.id.clone(),
-            source_id: crate::shelf::Shelf::IMPORTED_SOURCE.to_string(),
-            source_type: SourceType::Imported,
-            source_label: "Imported".into(),
-            abs_path: abs,
-            rel_path: rel,
-            force: false,
-            epoch: 0,
-        },
-    )
-    .await
-    .unwrap();
+    crate::ingest::process_file(&ctx, &ProcessJob::imported(&shelf.id, abs, rel))
+        .await
+        .unwrap();
     Fixture {
         ctx,
         shelf,
@@ -97,6 +84,7 @@ fn tool_ctx<'a>(
         exclude_message_ids: &[],
         organize_shelf_id: None,
         user_formats: &[],
+        question_lang: crate::i18n::AppLocale::En,
     }
 }
 
@@ -125,6 +113,7 @@ fn tool_ctx_used<'a>(
         exclude_message_ids: &[],
         organize_shelf_id: None,
         user_formats: &[],
+        question_lang: crate::i18n::AppLocale::En,
     }
 }
 
@@ -176,6 +165,7 @@ async fn search_results_are_local_highlighted_and_bound_to_the_selected_version(
         &[],
         Some(&selection),
     )
+    .await
     .unwrap();
     assert!(turn.focused && turn.requires_citations);
     assert_eq!(turn.sources.len(), 1);
@@ -235,6 +225,7 @@ async fn repeated_questions_cannot_hide_a_distinct_answer_behind_shared_boilerpl
         &[],
         None,
     )
+    .await
     .unwrap();
     assert!(turn.sources[0].body.contains("7391"));
 }
@@ -329,6 +320,7 @@ async fn prepare_turn_puts_shelf_passages_in_the_prompt() {
         &[],
         None,
     )
+    .await
     .unwrap();
     assert!(
         !prepared.sources.is_empty(),
@@ -385,16 +377,7 @@ async fn prepare_turn_keeps_the_library_shelf_and_appends_uploads() {
     .unwrap();
     crate::ingest::process_file(
         &fixture.ctx,
-        &ProcessJob {
-            shelf_id: upload.id.clone(),
-            source_id: crate::shelf::Shelf::IMPORTED_SOURCE.to_string(),
-            source_type: SourceType::Imported,
-            source_label: "Imported".into(),
-            abs_path: dest,
-            rel_path: "invoice.md".into(),
-            force: false,
-            epoch: 0,
-        },
+        &ProcessJob::imported(&upload.id, dest, "invoice.md".into()),
     )
     .await
     .unwrap();
@@ -411,6 +394,7 @@ async fn prepare_turn_keeps_the_library_shelf_and_appends_uploads() {
         &[],
         None,
     )
+    .await
     .unwrap();
     assert!(
         prepared
@@ -471,6 +455,7 @@ async fn prepare_turn_upload_only_does_not_name_uploaded_files() {
         &[],
         None,
     )
+    .await
     .unwrap();
     let system = prepared.messages[0].as_text();
     assert!(system.contains("Files in this conversation"));
@@ -515,6 +500,7 @@ async fn prepare_turn_keeps_the_upload_to_its_share() {
         &[],
         None,
     )
+    .await
     .unwrap();
     let budget = prepared.budget;
     let share = focus::upload_budget_chars(budget, true, false, false);
@@ -605,6 +591,7 @@ async fn prepare_turn_searches_when_the_file_is_too_long() {
         &[],
         None,
     )
+    .await
     .unwrap();
     assert!(
         !prepared.sources.is_empty(),
@@ -649,6 +636,7 @@ async fn prepare_turn_fuses_extra_queries_when_the_file_is_long() {
         &[],
         None,
     )
+    .await
     .unwrap();
     assert!(prepared
         .sources
@@ -661,16 +649,7 @@ async fn add_library_file(fixture: &Fixture, name: &str, body: &str) {
     std::fs::write(&dest, body).unwrap();
     crate::ingest::process_file(
         &fixture.ctx,
-        &ProcessJob {
-            shelf_id: fixture.shelf.id.clone(),
-            source_id: crate::shelf::Shelf::IMPORTED_SOURCE.to_string(),
-            source_type: SourceType::Imported,
-            source_label: "Imported".into(),
-            abs_path: dest,
-            rel_path: name.into(),
-            force: false,
-            epoch: 0,
-        },
+        &ProcessJob::imported(&fixture.shelf.id, dest, name.into()),
     )
     .await
     .unwrap();
@@ -699,6 +678,7 @@ async fn prepare_turn_keeps_citation_ids_on_a_short_follow_up() {
         &[],
         None,
     )
+    .await
     .unwrap();
     let mac = first
         .sources
@@ -731,6 +711,7 @@ async fn prepare_turn_keeps_citation_ids_on_a_short_follow_up() {
         &[],
         None,
     )
+    .await
     .unwrap();
     let mac = follow
         .sources
@@ -803,6 +784,7 @@ async fn prepare_turn_does_not_stuff_earlier_chats() {
         &[],
         None,
     )
+    .await
     .unwrap();
     let user = prepared
         .messages
@@ -981,6 +963,7 @@ async fn search_chats_returns_notes_from_other_threads_on_the_same_shelf() {
         exclude_message_ids: &[],
         organize_shelf_id: None,
         user_formats: &[],
+        question_lang: crate::i18n::AppLocale::En,
     };
     let call = ToolCall::function(
         "c1",
@@ -1044,6 +1027,7 @@ async fn search_chats_finds_earlier_turns_of_this_thread() {
         exclude_message_ids: &skip,
         organize_shelf_id: None,
         user_formats: &[],
+        question_lang: crate::i18n::AppLocale::En,
     };
     let call = ToolCall::function(
         "c1",
@@ -1071,16 +1055,7 @@ async fn add_upload_file(
     std::fs::write(&dest, body).unwrap();
     crate::ingest::process_file(
         &fixture.ctx,
-        &ProcessJob {
-            shelf_id: upload.id.clone(),
-            source_id: crate::shelf::Shelf::IMPORTED_SOURCE.to_string(),
-            source_type: SourceType::Imported,
-            source_label: "Imported".into(),
-            abs_path: dest,
-            rel_path: name.into(),
-            force: false,
-            epoch: 0,
-        },
+        &ProcessJob::imported(&upload.id, dest, name.into()),
     )
     .await
     .unwrap();
@@ -1168,6 +1143,7 @@ async fn prepare_turn_covers_a_named_attached_file() {
         &[doc_id],
         None,
     )
+    .await
     .unwrap();
     let upload_text = prepared
         .sources
@@ -1478,6 +1454,7 @@ async fn small_context_reclaims_unused_history_without_clipping_the_question() {
         &[],
         None,
     )
+    .await
     .unwrap();
     assert!(
         !turn.sources.is_empty(),
@@ -1637,9 +1614,9 @@ async fn a_pending_save_is_written_only_when_the_turn_is_done() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn save_is_offered_for_file_requests_with_or_without_a_shelf() {
+async fn save_is_offered_wherever_a_file_can_be_written() {
     let fixture = shelf_with_file("brief.md", "The office moves to Gràcia in March.").await;
-    let ask = |text: &str, shelf: Option<&str>, upload: Option<&str>| {
+    let ask = async |text: &str, shelf: Option<&str>, upload: Option<&str>| {
         prepare_turn(
             &fixture.ctx,
             "t_offer",
@@ -1652,13 +1629,15 @@ async fn save_is_offered_for_file_requests_with_or_without_a_shelf() {
             &[],
             None,
         )
+        .await
         .unwrap()
     };
     let turn = ask(
         "Write a short report about the move",
         Some(&fixture.shelf.id),
         None,
-    );
+    )
+    .await;
     assert!(turn.allow_save);
     let system = turn.messages[0].as_text();
     assert!(system.contains("tool that saves documents"), "{system}");
@@ -1667,21 +1646,15 @@ async fn save_is_offered_for_file_requests_with_or_without_a_shelf() {
         "the prompt does not name tools"
     );
 
-    let plain = ask("When does the office move?", Some(&fixture.shelf.id), None);
-    assert!(!plain.allow_save);
-    assert!(!plain.messages[0]
-        .as_text()
-        .contains("tool that saves documents"));
-
-    let no_shelf = ask("Write a short report", None, None);
+    let no_shelf = ask("Write a short report", None, None).await;
     assert!(no_shelf.allow_save);
 
     let upload = crate::core::write_lock(&fixture.ctx.library)
         .ensure_conversation_shelf(&fixture.ctx.paths, "t_offer")
         .unwrap();
-    let upload_only = ask("Write a short report", None, Some(&upload.id));
+    let upload_only = ask("Write a short report", None, Some(&upload.id)).await;
     assert!(upload_only.allow_save);
-    let page = ask("Crea un archivo .html con un juego simple", None, None);
+    let page = ask("Crea un archivo .html con un juego simple", None, None).await;
     assert!(page.allow_save);
     assert_eq!(page.user_formats, [save_doc::DocFormat::Html]);
 }
@@ -1713,6 +1686,7 @@ async fn a_document_rebost_wrote_is_labelled_in_the_prompt() {
         &[],
         None,
     )
+    .await
     .unwrap();
     let written = turn
         .sources

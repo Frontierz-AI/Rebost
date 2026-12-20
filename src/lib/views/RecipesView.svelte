@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { api, type Recipe } from "$lib/api";
+  import { api, type Recipe, type RecipePack } from "$lib/api";
   import { previewParts } from "$lib/placeholders";
   import { notifyInvokeError, startRecipe } from "$lib/stores.svelte";
   import { PROMPT_MAX_CHARS } from "$lib/text-cap";
@@ -11,12 +11,15 @@
     RotateCcw,
     X,
     Pencil,
+    Plus,
+    Check,
   } from "@lucide/svelte";
   import { confirmDanger } from "$lib/native-dialog";
   import { t } from "$lib/i18n.svelte";
   import { shot } from "$lib/shot-control.svelte";
 
   let recipes = $state<Recipe[]>([]);
+  let packs = $state<RecipePack[]>([]);
   let formOpen = $state(shot.recipeNew || import.meta.env.VITE_START_RECIPE === "new");
   let editingId = $state<string | null>(null);
   let formName = $state("");
@@ -37,6 +40,7 @@
 
   $effect(() => {
     refresh().catch(notifyInvokeError);
+    api.recipePacks().then((list) => (packs = list), notifyInvokeError);
   });
 
   function use(recipe: Recipe) {
@@ -98,9 +102,9 @@
     }
   }
 
-  async function restoreDefaults() {
+  async function addShipped(added: Promise<Recipe[]>) {
     try {
-      recipes = await api.recipesRestoreDefaults();
+      recipes = await added;
     } catch (error) {
       notifyInvokeError(error);
     }
@@ -272,9 +276,56 @@
   </div>
 
   <div class="mt-5 flex justify-center">
-    <button type="button" class="btn-ghost !px-3 !py-1.5 !text-[12px]" onclick={restoreDefaults}>
+    <button
+      type="button"
+      class="btn-ghost !px-3 !py-1.5 !text-[12px]"
+      onclick={() => addShipped(api.recipesRestoreDefaults())}
+    >
       <RotateCcw size={12.5} aria-hidden="true" />
       {t("recipes.restore")}
     </button>
   </div>
+
+  {#if packs.length > 0}
+    <section class="mt-10" aria-labelledby="recipe-packs">
+      <h2 id="recipe-packs" class="text-[15px] font-semibold text-ink">
+        {t("recipes.packsTitle")}
+      </h2>
+      <ul class="card mt-3 divide-y divide-paper-line" role="list">
+        {#each packs as pack (pack.id)}
+          {@const added = pack.recipes.every((id) => recipes.some((recipe) => recipe.id === id))}
+          <li class="flex items-center gap-4 px-5 py-4">
+            <div class="min-w-0 flex-1">
+              <p id="recipe-pack-{pack.id}" class="text-[13.5px] font-semibold text-ink">
+                {t(`recipes.packs.${pack.id}.name`)}
+              </p>
+              <p class="mt-0.5 text-[12.5px] text-ink-soft">
+                {t(`recipes.packs.${pack.id}.description`)}
+              </p>
+              <div class="mt-2 flex flex-wrap gap-1.5">
+                {#each pack.recipes as id (id)}
+                  <span class="chip bg-paper-soft text-ink-soft">
+                    {t(`defaults.recipes.${id}.name`)}
+                  </span>
+                {/each}
+              </div>
+            </div>
+            <button
+              type="button"
+              class="btn-outline !h-8 shrink-0 !px-3.5 !text-[12px]"
+              aria-describedby="recipe-pack-{pack.id}"
+              disabled={added}
+              onclick={() => addShipped(api.recipesAddPack(pack.id))}
+            >
+              {#if added}
+                <Check size={13} aria-hidden="true" />{t("recipes.packAdded")}
+              {:else}
+                <Plus size={13} aria-hidden="true" />{t("recipes.addPack")}
+              {/if}
+            </button>
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
 </div>

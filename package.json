@@ -1,7 +1,7 @@
 {
   "name": "rebost",
   "private": true,
-  "version": "1.6.0",
+  "version": "1.7.0",
   "license": "MIT",
   "description": "Private AI that works with your files.",
   "author": {
@@ -26,7 +26,7 @@
   "engines": {
     "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
-  "packageManager": "pnpm@12.29.0",
+  "packageManager": "pnpm@12.30.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -52,10 +52,11 @@
     "svelte-sonner": "^1.2.3"
   },
   "devDependencies": {
+    "@sveltejs/ts-content-mapper": "^0.2.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@tailwindcss/vite": "^4.3.5",
     "@tauri-apps/cli": "^2.13.1",
-    "@typescript/native": "npm:typescript@^7.0.2",
+    "@typescript/native": "npm:typescript@^7.1.2",
     "jsdom": "^31.3.0",
     "oxlint": "^1.98.0",
     "prettier": "^3.10.3",

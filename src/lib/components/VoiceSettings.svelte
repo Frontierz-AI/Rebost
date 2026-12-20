@@ -72,6 +72,12 @@
   <SettingsGroup>
     <p class="px-4 py-3 text-[12.5px] leading-snug text-ink-soft">{t("voice.cpuUnsupported")}</p>
   </SettingsGroup>
+{:else if app.settings?.policy?.modelsFolder}
+  <SettingsGroup>
+    <p class="px-4 py-3 text-[12.5px] leading-snug text-ink-soft">
+      {t("policy.voiceUnavailable")}
+    </p>
+  </SettingsGroup>
 {:else}
   <SettingsGroup>
     <SettingsRow id="voice-enabled" title={t("voice.enable")} help={t("voice.help", { size })}>

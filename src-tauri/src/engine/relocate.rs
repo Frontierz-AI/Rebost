@@ -37,6 +37,7 @@ impl Engine {
     /// kept because the rule couldn't prove them redundant. Progress arrives
     /// as `rebost://models-move` events.
     pub async fn set_models_folder(self: &Arc<Self>, chosen: Option<PathBuf>) -> Result<usize> {
+        self.ctx.policy.may_change_ai()?;
         let _install = self
             .install_lock
             .try_lock()
@@ -174,7 +175,7 @@ mod tests {
     use crate::core::Ctx;
     use crate::ingest::extract::ExtractorSettings;
     use crate::paths::Paths;
-    use crate::settings::{InstalledModel, Settings, VisionProjector};
+    use crate::settings::{test_model, Settings, VisionProjector};
     use std::path::Path;
 
     #[derive(Default)]
@@ -203,23 +204,11 @@ mod tests {
         std::fs::write(dir.join(file), bytes).unwrap();
     }
 
-    fn model(file: &str) -> InstalledModel {
-        InstalledModel {
-            projector: None,
-            file: file.into(),
-            name: file.into(),
-            source: "huggingface".into(),
-            reference: format!("org/{file}"),
-            license: None,
-            size_bytes: 1,
-        }
-    }
-
     #[tokio::test(flavor = "multi_thread")]
     async fn installed_ais_move_to_the_chosen_folder_and_back() {
         let dir = tempfile::tempdir().unwrap();
         let default = dir.path().join("appdata").join("models");
-        let mut other = model("a.gguf");
+        let mut other = test_model("a.gguf");
         other.projector = Some(VisionProjector {
             file: "vision-1.gguf".into(),
             size_bytes: 2,
@@ -269,7 +258,7 @@ mod tests {
         let default = dir.path().join("appdata").join("models");
         write(&default, "a.gguf", b"only copy");
         let settings = Settings {
-            other_models: vec![model("a.gguf")],
+            other_models: vec![test_model("a.gguf")],
             ..Default::default()
         };
         let (engine, _) = engine_with(dir.path(), settings);
@@ -294,7 +283,7 @@ mod tests {
         let default = dir.path().join("appdata").join("models");
         write(&default, "a.gguf", b"weights");
         let settings = Settings {
-            other_models: vec![model("a.gguf")],
+            other_models: vec![test_model("a.gguf")],
             ..Default::default()
         };
         let (engine, _) = engine_with(dir.path(), settings);
@@ -324,7 +313,7 @@ mod tests {
         write(&default, "a.gguf", b"weights");
         write(&default, "b.gguf", b"other weights");
         let settings = Settings {
-            other_models: vec![model("a.gguf"), model("b.gguf")],
+            other_models: vec![test_model("a.gguf"), test_model("b.gguf")],
             ..Default::default()
         };
         let (engine, _) = engine_with(dir.path(), settings);
@@ -356,7 +345,7 @@ mod tests {
         let unplugged = dir.path().join("Unplugged");
         let settings = Settings {
             models_folder: Some(unplugged.clone()),
-            other_models: vec![model("b.gguf")],
+            other_models: vec![test_model("b.gguf")],
             ..Default::default()
         };
         let (engine, _) = engine_with(dir.path(), settings);
@@ -405,14 +394,14 @@ mod tests {
 
     #[test]
     fn missing_files_are_forgotten_and_the_next_ai_takes_over() {
-        let mut active = model("a.gguf");
+        let mut active = test_model("a.gguf");
         active.projector = Some(VisionProjector {
             file: "vision-1.gguf".into(),
             size_bytes: 1,
         });
         let mut settings = Settings {
             active_model: Some(active),
-            other_models: vec![model("b.gguf"), model("c.gguf")],
+            other_models: vec![test_model("b.gguf"), test_model("c.gguf")],
             context_budget_chars: Some(9),
             ..Default::default()
         };

@@ -19,6 +19,7 @@
 //! ├── engine/                 pinned llama.cpp build
 //! ├── recipes.json            the saved-prompt library
 //! ├── settings.json
+//! ├── data-version            one-time rewrites already run (see `migrate`)
 //! ├── instance.lock           exclusive lock while Rebost is open
 //! └── logs/
 //! ```
@@ -237,17 +238,13 @@ pub(crate) fn backup_path(path: &Path) -> PathBuf {
     ))
 }
 
-/// Keep the last valid JSON snapshot. Callers serialize read-modify-write operations.
+/// The previous snapshot stays as `.bak` for readers to fall back on.
+/// Callers serialize read-modify-write operations.
 pub fn write_json(path: &Path, value: &impl serde::Serialize) -> anyhow::Result<()> {
     let contents = serde_json::to_vec_pretty(value)?;
-    if let Ok(previous) = std::fs::read(path) {
-        if serde_json::from_slice::<serde_json::Value>(&previous).is_ok() {
-            atomic_write(&backup_path(path), previous)?;
-        } else {
-            // Preserve the damaged snapshot for recovery instead of overwriting it.
-            let damaged = path.with_extension(format!("corrupt-{}", uuid::Uuid::new_v4()));
-            atomic_write(&damaged, previous)?;
-        }
+    match std::fs::copy(path, backup_path(path)) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error.into()),
+        _ => {}
     }
     atomic_write(path, contents)?;
     Ok(())

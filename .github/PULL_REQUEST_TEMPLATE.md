@@ -11,4 +11,4 @@ What does this change, and why?
 
 ## Notes
 
-Supported platforms: macOS and Windows 10/11. Linux is not a supported platform.
+Supported platforms: macOS 13.3+ (Apple Silicon), Windows 10/11 (x64 and ARM64), and Linux (x86_64 and aarch64).

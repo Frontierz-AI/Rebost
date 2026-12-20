@@ -12,24 +12,15 @@ pub const THINKING_MAX_CHARS: usize = 8_000;
 pub const PROMPT_MAX_CHARS: usize = 12_000;
 
 pub fn clip_chars(text: &str, max: usize) -> String {
-    let count = text.chars().count();
-    if count <= max {
-        text.to_string()
-    } else {
-        text.chars().take(max).collect()
-    }
+    text.chars().take(max).collect()
 }
 
 /// Clip to `max` characters and end with an ellipsis when cut.
 pub fn clip_chars_ellipsis(text: &str, max: usize) -> String {
-    let count = text.chars().count();
-    if count <= max {
+    if text.chars().count() <= max {
         return text.to_string();
     }
-    format!(
-        "{}…",
-        text.chars().take(max.saturating_sub(1)).collect::<String>()
-    )
+    format!("{}…", clip_chars(text, max.saturating_sub(1)))
 }
 
 #[cfg(test)]

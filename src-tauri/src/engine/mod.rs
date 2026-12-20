@@ -19,6 +19,7 @@ mod process;
 mod ready;
 mod reasoning;
 mod relocate;
+pub(crate) mod server;
 mod stream;
 mod think;
 pub(crate) mod tune;
@@ -65,12 +66,12 @@ pub struct ApiAccess {
 }
 
 /// Random per launch: 244 bits from two v4 UUIDs.
-fn new_api_key() -> String {
+pub(crate) fn new_api_key() -> String {
     let (a, b) = (uuid::Uuid::new_v4(), uuid::Uuid::new_v4());
     format!("rebost-{}{}", a.simple(), b.simple())
 }
 
-fn engine_client(api_key: &str) -> reqwest::Client {
+pub(crate) fn engine_client(api_key: &str) -> reqwest::Client {
     let mut headers = reqwest::header::HeaderMap::new();
     let mut auth = reqwest::header::HeaderValue::from_str(&format!("Bearer {api_key}"))
         .expect("API key is ASCII");
@@ -304,36 +305,38 @@ impl Engine {
     }
 
     pub fn new(ctx: Arc<Ctx>) -> Arc<Self> {
-        // A move the last run left half done: finish or undo it, under the
-        // same rule, before anything looks at the models folder.
-        let models_dir = ctx.models_dir();
-        match crate::models_folder::recover(ctx.paths.base(), &models_dir) {
-            Some(crate::models_folder::Recovered::Finished { kept }) => {
-                log::warn!("finished an interrupted AI move; kept {kept} old file(s)");
-                ctx.models_move_kept
-                    .store(kept, std::sync::atomic::Ordering::Relaxed);
+        // The person's own folder and AIs wait, untouched, while the
+        // organization's folder is in use.
+        if ctx.policy.models_folder.is_none() {
+            // A move the last run left half done: finish or undo it, under the
+            // same rule, before anything looks at the models folder.
+            let models_dir = ctx.models_dir();
+            match crate::models_folder::recover(ctx.paths.base(), &models_dir) {
+                Some(crate::models_folder::Recovered::Finished { kept }) => {
+                    log::warn!("finished an interrupted AI move; kept {kept} old file(s)");
+                    ctx.models_move_kept
+                        .store(kept, std::sync::atomic::Ordering::Relaxed);
+                }
+                Some(crate::models_folder::Recovered::RolledBack) => {
+                    log::warn!("undid an interrupted AI move")
+                }
+                None => {}
             }
-            Some(crate::models_folder::Recovered::RolledBack) => {
-                log::warn!("undid an interrupted AI move")
+            // An unplugged models drive must not make installed AIs look deleted.
+            let forgot = !ctx.models_folder_missing()
+                && crate::core::write_lock(&ctx.settings).forget_missing_models(&models_dir);
+            if forgot {
+                ctx.save_settings();
             }
-            None => {}
         }
-        // An unplugged models drive must not make installed AIs look deleted.
-        let forgot = !ctx.models_folder_missing()
-            && crate::core::write_lock(&ctx.settings).forget_missing_models(&models_dir);
-        if forgot {
-            ctx.save_settings();
-        }
-        let model_name = crate::core::read_lock(&ctx.settings)
-            .active_model
-            .as_ref()
-            .map(|m| m.name.clone());
+        let model_name = ctx.active_model().map(|m| m.name);
         let state = if model_name.is_some() {
             EngineState::Stopped
         } else {
             EngineState::NoModel
         };
         kill_stale_llama_servers(ctx.paths.base());
+        binary::remove_old_builds(&ctx.paths.engine_dir());
         let api_key = new_api_key();
         Arc::new(Self {
             vision: std::sync::Mutex::new(None),
@@ -414,10 +417,7 @@ impl Engine {
     }
 
     fn set_status(&self, state: EngineState, detail: Option<String>) {
-        let model_name = crate::core::read_lock(&self.ctx.settings)
-            .active_model
-            .as_ref()
-            .map(|m| m.name.clone());
+        let model_name = self.active_model().map(|m| m.name);
         let status = EngineStatus {
             vision: if state == EngineState::Ready {
                 self.vision_limits()
@@ -435,9 +435,7 @@ impl Engine {
     }
 
     fn active_model(&self) -> Option<InstalledModel> {
-        crate::core::read_lock(&self.ctx.settings)
-            .active_model
-            .clone()
+        self.ctx.active_model()
     }
 }
 

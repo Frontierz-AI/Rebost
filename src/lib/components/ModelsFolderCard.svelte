@@ -44,6 +44,8 @@
   onDestroy(() => stopListening?.());
 
   const working = $derived(picking || !!moving || checking);
+  /** The organization chose the AI or its folder, so the folder stays where it is. */
+  const managed = $derived(!!app.settings?.policy?.ai);
   const movePercent = $derived(
     moving && moving.total > 0 ? Math.min(100, Math.round((moving.done / moving.total) * 100)) : 0,
   );
@@ -151,7 +153,9 @@
   <h2 id="models-folder-heading" class="mb-1 text-[15px] font-semibold text-ink">
     {t("modelsFolder.heading")}
   </h2>
-  <p class="mb-4 text-[12.5px] leading-snug text-ink-soft">{t("modelsFolder.help")}</p>
+  <p class="mb-4 text-[12.5px] leading-snug text-ink-soft">
+    {t(managed ? "policy.setByOrganization" : "modelsFolder.help")}
+  </p>
 
   {#if moving}
     <div
@@ -212,12 +216,14 @@
         <button type="button" class="btn-outline" onclick={recheck} disabled={working}>
           {t("modelsFolder.tryAgain")}
         </button>
-        <button type="button" class="btn-ghost" onclick={choose} disabled={working || busy}>
-          {t("modelsFolder.chooseAnother")}
-        </button>
-        <button type="button" class="btn-ghost" onclick={useDefault} disabled={working || busy}>
-          {t("modelsFolder.useDefault")}
-        </button>
+        {#if !managed}
+          <button type="button" class="btn-ghost" onclick={choose} disabled={working || busy}>
+            {t("modelsFolder.chooseAnother")}
+          </button>
+          <button type="button" class="btn-ghost" onclick={useDefault} disabled={working || busy}>
+            {t("modelsFolder.useDefault")}
+          </button>
+        {/if}
       </div>
     </div>
   {:else}
@@ -250,17 +256,19 @@
           ></span>
           <FolderOpen size={15} aria-hidden="true" />
         </button>
-        <button
-          type="button"
-          class="btn-outline !h-8 !px-3.5 !text-[12px]"
-          onclick={choose}
-          disabled={working || busy}
-        >
-          {t("modelsFolder.change")}
-        </button>
+        {#if !managed}
+          <button
+            type="button"
+            class="btn-outline !h-8 !px-3.5 !text-[12px]"
+            onclick={choose}
+            disabled={working || busy}
+          >
+            {t("modelsFolder.change")}
+          </button>
+        {/if}
       </div>
     </div>
-    {#if folder.custom}
+    {#if folder.custom && !managed}
       <button
         type="button"
         class="btn-ghost mt-2 -ml-3 !text-[12px]"

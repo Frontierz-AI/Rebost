@@ -96,7 +96,7 @@ export class LatestRequest {
   }
 }
 
-export type SearchKeyAction =
+type SearchKeyAction =
   | { kind: "move"; index: number }
   | { kind: "open"; index: number }
   | { kind: "clear" }

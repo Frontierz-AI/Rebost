@@ -23,12 +23,15 @@ pub mod ingest;
 pub mod instance;
 pub mod limits;
 pub mod menu;
+mod migrate;
 pub mod models_folder;
 pub mod paths;
 pub mod pii;
+pub mod policy;
 pub mod recipes;
 pub mod reset;
 pub mod search;
+pub mod semantic;
 pub mod settings;
 pub mod shelf;
 pub mod snapshot;
@@ -63,7 +66,7 @@ impl Events for TauriEvents {
     }
 }
 
-/// Bundled OCR packs — copied into app data on first extract, not at boot.
+/// Bundled OCR packs — copied into app data before an extract, not at boot.
 fn find_bundled_tessdata(app: &tauri::App) -> Option<std::path::PathBuf> {
     let mut candidates: Vec<std::path::PathBuf> = Vec::new();
     if let Ok(resource_dir) = app.path().resource_dir() {
@@ -152,6 +155,12 @@ pub fn run() {
         Err(error) => eprintln!("Rebost: workspace reset failed: {error}"),
     }
 
+    let default_panic = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        log::error!("{info}");
+        default_panic(info);
+    }));
+
     let builder = tauri::Builder::default()
         .plugin(
             tauri_plugin_log::Builder::new()
@@ -214,7 +223,7 @@ pub fn run() {
             let mut paths = Paths::new(&data_dir);
             paths.set_bundled_engine_dirs(bundled_engine_dirs(app));
             let events: Arc<dyn Events> = Arc::new(TauriEvents(app.handle().clone()));
-            let ctx = Ctx::new(
+            let ctx = Ctx::with_policy(
                 paths,
                 events,
                 ExtractorSettings {
@@ -222,6 +231,7 @@ pub fn run() {
                     tessdata_bundle: find_bundled_tessdata(app),
                     timeout_secs: 300,
                 },
+                crate::policy::Policy::load(),
             )?;
             let engine = Engine::new(ctx.clone());
             if let Err(error) = crate::chat::images::cleanup_drafts(&ctx.paths) {
@@ -241,9 +251,11 @@ pub fn run() {
                     loop {
                         tokio::time::sleep(std::time::Duration::from_secs(15)).await;
                         ctx.voice.drop_if_idle();
+                        ctx.semantic.stop_if_idle(&ctx).await;
                     }
                 });
             }
+            tauri::async_runtime::spawn(crate::semantic::backfill(ctx.clone()));
 
             // Startup: bring every Shelf source in sync (new/changed/removed
             // files while Rebost was closed).
@@ -320,6 +332,8 @@ pub fn run() {
             commands::document_card,
             commands::document_text,
             commands::shelf_search,
+            commands::document_anonymize_preview,
+            commands::document_anonymize_save,
             commands::document_reprocess,
             commands::shelf_retry_failed,
             #[cfg(target_os = "macos")]
@@ -368,6 +382,7 @@ pub fn run() {
             commands::settings_get,
             commands::settings_set_house_rules,
             commands::settings_set_allow_online_research,
+            commands::settings_set_web_search,
             commands::settings_set_text_size,
             commands::settings_set_ui_locale,
             commands::settings_finish_onboarding,
@@ -376,9 +391,14 @@ pub fn run() {
             commands::voice_turn_off,
             commands::voice_remove,
             commands::voice_set_language,
+            commands::search_models_install,
+            commands::search_models_remove,
             commands::voice_dictate_start,
             commands::voice_dictate_stop,
             commands::voice_dictate_cancel,
+            commands::ocr_add_language,
+            commands::ocr_remove_language,
+            commands::ocr_read_scans_again,
             commands::settings_reset_workspace,
             commands::redact_text,
             commands::text_has_pii,
@@ -389,6 +409,8 @@ pub fn run() {
             commands::recipe_update,
             commands::recipe_delete,
             commands::recipes_restore_defaults,
+            commands::recipe_packs,
+            commands::recipes_add_pack,
             commands::recipe_reset_default,
             snapshot::dev_snapshot,
             snapshot::dev_shot_ready,

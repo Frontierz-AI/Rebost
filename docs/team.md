@@ -15,3 +15,5 @@ Each Shelf scans up to 1,000 files by default. You can raise that to 2,500, 5,00
 Counts of personal information are counts, not a legal opinion.
 
 Rebost uses the network to find or install an AI and to check for a newer release. Documents on a Shelf are not uploaded, and Online stays off until it is turned on in Settings.
+
+An IT department installing Rebost on many computers can ship the AI and set Online and updates for everyone: [deployment.md](deployment.md).

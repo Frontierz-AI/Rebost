@@ -69,9 +69,29 @@ for dmg in "${dmgs[@]}"; do
   echo "sha256 $(shasum -a 256 "$dmg" | awk '{print $1}')  $(basename "$dmg")"
 done
 
+# Organizations deploy a .pkg through MDM (docs/deployment.md). It needs a
+# "Developer ID Installer" certificate, which a signing keychain may not have.
+INSTALLER_IDENTITY="$(security find-identity -v | sed -n 's/.*"\(Developer ID Installer: [^"]*\)".*/\1/p' | head -n 1)"
+if [[ -n "$INSTALLER_IDENTITY" ]]; then
+  pkg="${dmgs[0]%.dmg}.pkg"
+  echo
+  echo "Building ${pkg}…"
+  productbuild --component "${PREFIX}/macos/Rebost.app" /Applications --sign "$INSTALLER_IDENTITY" "$pkg"
+  xcrun notarytool submit "$pkg" \
+    --apple-id "$APPLE_ID" \
+    --password "$APPLE_PASSWORD" \
+    --team-id "$APPLE_TEAM_ID" \
+    --wait
+  xcrun stapler staple "$pkg"
+  echo "sha256 $(shasum -a 256 "$pkg" | awk '{print $1}')  $(basename "$pkg")  (attach it too)"
+else
+  echo
+  echo "No Developer ID Installer identity in the keychain; skipping the .pkg for organizations."
+fi
+
 echo
 node scripts/latest-json.mjs --bundle-dir "${PREFIX}/macos" --triple "$TRIPLE"
 echo
-echo "Attach the DMG, the renamed darwin .app.tar.gz from dist/rebost-v*, and dist/latest.json"
-echo "to the GitHub Release (merge fragments from every platform first:"
+echo "Attach the DMG, the renamed darwin .app.tar.gz and .sig from src-tauri/target/updater,"
+echo "and release/latest.json to the GitHub Release (merge fragments from every platform first:"
 echo "  node scripts/latest-json.mjs --combine)."

@@ -93,6 +93,9 @@
   </keywords>
 
   <releases>
+    <release version="1.7.0" date="2026-12-20">
+      <description><p>Recipe packs for nine kinds of work, search that also finds passages written in other words or in another language, and anonymized copies of Shelf files. Organizations can set Rebost up for every computer with a policy file.</p></description>
+    </release>
     <release version="1.6.0" date="2026-12-18">
       <description><p>Rebost runs on llama.cpp 1.2.0. With thinking off, AIs that only offer thinking levels answer sooner.</p></description>
     </release>

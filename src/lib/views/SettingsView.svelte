@@ -17,6 +17,7 @@
     invalidateSettingsLoads,
     beginModelInstall,
     notifyInvokeError,
+    organizationAiMissing,
     refreshSettings,
     logInvokeError,
     setTextSize,
@@ -41,6 +42,7 @@
     Search,
     SlidersHorizontal,
     Stethoscope,
+    TriangleAlert,
     Wrench,
   } from "@lucide/svelte";
   import DownloadProgress from "$lib/components/DownloadProgress.svelte";
@@ -50,7 +52,10 @@
   import InstalledModels from "$lib/components/InstalledModels.svelte";
   import ModelsFolderCard from "$lib/components/ModelsFolderCard.svelte";
   import ApiAccessCard from "$lib/components/ApiAccessCard.svelte";
+  import SearchModelsSettings from "$lib/components/SearchModelsSettings.svelte";
   import VoiceSettings from "$lib/components/VoiceSettings.svelte";
+  import WebSearchSettings from "$lib/components/WebSearchSettings.svelte";
+  import OcrLanguages from "$lib/components/OcrLanguages.svelte";
   import SettingsGroup from "$lib/components/SettingsGroup.svelte";
   import SettingsRow from "$lib/components/SettingsRow.svelte";
   import { installedBytes } from "$lib/installed-models";
@@ -138,7 +143,8 @@
   // Settings opens on what needs attention: an AI to install or a folder to find.
   function startPane(): Pane {
     if (showDiag) return "advanced";
-    const needsAi = !app.settings?.activeModel || app.settings.modelsFolder?.missing;
+    const needsAi =
+      !app.settings?.activeModel || app.settings.modelsFolder?.missing || organizationAiMissing();
     return showExplore || needsAi ? "ai" : "general";
   }
   let pane = $state<Pane>(startPane());
@@ -325,6 +331,18 @@
         <h2 class="mb-4 text-[18px] font-semibold text-ink">
           {t(panes.find((item) => item.id === pane)?.label ?? "settings.title")}
         </h2>
+        {#if app.settings?.policy?.unreadable}
+          <p
+            class="mb-4 flex items-start gap-2 rounded-xl border border-amber-350/70 bg-amber-350/10 px-4 py-3 text-[13px] text-ink dark:border-amber-350/30"
+          >
+            <TriangleAlert
+              size={18}
+              class="mt-px shrink-0 text-amber-550 dark:text-amber-350"
+              aria-hidden="true"
+            />
+            {t("policy.unreadable", { path: app.settings.policy.unreadable })}
+          </p>
+        {/if}
 
         {#if pane === "general"}
           <SettingsGroup>
@@ -395,6 +413,7 @@
               </div>
             </SettingsRow>
           </SettingsGroup>
+          {#if app.settings}<OcrLanguages ocr={app.settings.ocr} />{/if}
           <SettingsGroup>
             <SettingsRow
               id="about"
@@ -455,7 +474,9 @@
             <SettingsRow
               id="online-research"
               title={t("settings.online")}
-              help={t("settings.onlineHelp")}
+              help={app.settings?.policy?.online
+                ? `${t("settings.onlineHelp")} ${t("policy.setByOrganization")}`
+                : t("settings.onlineHelp")}
             >
               <input
                 name="online-research"
@@ -464,11 +485,16 @@
                 class="switch"
                 aria-labelledby="online-research-title"
                 aria-describedby="online-research-help"
+                disabled={app.settings?.policy?.online}
                 bind:checked={onlineResearch}
                 onchange={() => void saveOnline()}
               />
             </SettingsRow>
+            {#if onlineResearch && app.settings}
+              <WebSearchSettings search={app.settings.webSearch} />
+            {/if}
           </SettingsGroup>
+          {#if app.settings}<SearchModelsSettings search={app.settings.search} />{/if}
         {:else if pane === "voice"}
           {#if app.settings}<VoiceSettings voice={app.settings.voice} />{/if}
         {:else if pane === "ai"}
@@ -481,7 +507,7 @@
                 <Cpu size={12.5} />
                 {machine.profile.cpu} · {formatBytes(machine.profile.totalRamBytes)} memory
               </p>
-              {#if runsEmulatedOnArm(machine.profile)}
+              {#if runsEmulatedOnArm(machine.profile) && !app.settings?.policy?.updatesOff}
                 <div
                   class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-paper-line bg-paper-soft px-4 py-3 text-sm"
                 >
@@ -544,43 +570,51 @@
                 </div>
               {/if}
             </InstalledModels>
-            {#if machine && machine.suggestions.length > 0}
-              <div class="mt-5">
-                <ModelSuggestionCards
-                  suggestions={machine.suggestions}
-                  installing={!!modelDownload}
-                  heading={app.settings?.activeModel
-                    ? t("settings.otherAis")
-                    : t("settings.suggested")}
-                  lede={app.settings?.activeModel
-                    ? t("settings.otherAisLede")
-                    : t("settings.suggestedLede")}
-                  onInstall={installRec}
-                />
+            {#if app.settings?.policy?.ai}
+              <p class="mt-4 text-[12.5px] leading-snug text-ink-soft">
+                {t(app.settings.activeModel ? "policy.setByOrganization" : "policy.aiMissing")}
+              </p>
+            {:else}
+              {#if machine && machine.suggestions.length > 0}
+                <div class="mt-5">
+                  <ModelSuggestionCards
+                    suggestions={machine.suggestions}
+                    installing={!!modelDownload}
+                    heading={app.settings?.activeModel
+                      ? t("settings.otherAis")
+                      : t("settings.suggested")}
+                    lede={app.settings?.activeModel
+                      ? t("settings.otherAisLede")
+                      : t("settings.suggestedLede")}
+                    onInstall={installRec}
+                  />
+                </div>
+              {/if}
+
+              <div
+                class="mt-5 flex flex-wrap items-center gap-4 border-t border-navy-950/10 pt-5 dark:border-white/10"
+              >
+                <div class="min-w-0 flex-1">
+                  <h3 class="text-[15px] font-semibold text-ink">
+                    {t("settings.exploreHeading")}
+                  </h3>
+                  <p class="mt-0.5 text-[12.5px] leading-snug text-ink-soft">
+                    {t("settings.exploreLede")}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  class="btn-outline shrink-0"
+                  aria-haspopup="dialog"
+                  aria-expanded={showExplore}
+                  aria-controls={showExplore ? "explore-models-dialog" : undefined}
+                  onclick={() => (showExplore = true)}
+                >
+                  <Search size={13.5} aria-hidden="true" />
+                  {t("settings.browseAis")}
+                </button>
               </div>
             {/if}
-
-            <div
-              class="mt-5 flex flex-wrap items-center gap-4 border-t border-navy-950/10 pt-5 dark:border-white/10"
-            >
-              <div class="min-w-0 flex-1">
-                <h3 class="text-[15px] font-semibold text-ink">{t("settings.exploreHeading")}</h3>
-                <p class="mt-0.5 text-[12.5px] leading-snug text-ink-soft">
-                  {t("settings.exploreLede")}
-                </p>
-              </div>
-              <button
-                type="button"
-                class="btn-outline shrink-0"
-                aria-haspopup="dialog"
-                aria-expanded={showExplore}
-                aria-controls={showExplore ? "explore-models-dialog" : undefined}
-                onclick={() => (showExplore = true)}
-              >
-                <Search size={13.5} aria-hidden="true" />
-                {t("settings.browseAis")}
-              </button>
-            </div>
           </section>
           {#if !app.settings?.modelsFolder?.missing}
             {@render folderSection()}

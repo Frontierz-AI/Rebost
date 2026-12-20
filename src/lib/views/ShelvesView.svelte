@@ -56,7 +56,6 @@
   let openDoc = $state<DocumentMeta | null>(null);
   let openedStartDoc = $state(false);
   let openCard = $state<Card | null>(null);
-  let extractedText = $state<string | null>(null);
   let deleting = $state(false);
   let renamingId = $state<string | null>(null);
   let renameName = $state("");
@@ -189,7 +188,6 @@
     const request = ++fileRequest;
     openDoc = doc;
     openCard = null;
-    extractedText = null;
     if (doc.status === "ready") {
       try {
         const card = await api.documentCard(doc.shelfId, doc.id);
@@ -201,7 +199,7 @@
   }
 
   async function unlinkSource(shelfView: ShelfView, linked: LinkedView) {
-    const { path, sourceId } = linked;
+    const { sourceId } = linked;
     const label = linkedFolderName(linked);
     const ok = await confirmDanger(
       t("shelves.removeFolder", { name: label }),
@@ -209,9 +207,9 @@
     );
     if (!ok) return;
     try {
-      await api.shelfRemoveSource(shelfView.id, { sourceId, path });
+      await api.shelfRemoveSource(shelfView.id, sourceId);
       if (filterSource === sourceId) filterSource = null;
-      if (sourceId && openDoc?.sourceId === sourceId) openDoc = null;
+      if (openDoc?.sourceId === sourceId) openDoc = null;
       forgetShelfDocuments(shelfView.id);
       await refreshShelves();
       if (app.openShelfId === shelfView.id) await loadDocuments(shelfView.id);
@@ -765,10 +763,5 @@
 {/if}
 
 {#if openDoc}
-  <DocumentDrawer
-    doc={openDoc}
-    card={openCard}
-    bind:extractedText
-    onClose={() => (openDoc = null)}
-  />
+  <DocumentDrawer doc={openDoc} card={openCard} onClose={() => (openDoc = null)} />
 {/if}

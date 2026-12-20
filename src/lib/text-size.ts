@@ -18,21 +18,9 @@ export function textSizeLabel(size: TextSize): string {
   }
 }
 
-export const TEXT_SIZE_LABELS: Record<TextSize, string> = {
-  get default() {
-    return textSizeLabel("default");
-  },
-  get large() {
-    return textSizeLabel("large");
-  },
-  get larger() {
-    return textSizeLabel("larger");
-  },
-};
-
 export const TEXT_SIZE_KEY = "rebost.textSize";
 
-export const TEXT_SIZE_SCALE: Record<TextSize, number> = {
+const TEXT_SIZE_SCALE: Record<TextSize, number> = {
   default: 1,
   large: 1.15,
   larger: 1.3,

@@ -7,7 +7,7 @@ export function sourceLocation(source: SourcePassage): string {
   return [page, source.section].filter(Boolean).join(" · ");
 }
 
-export type SourceChip = {
+type SourceChip = {
   key: string;
   sids: string[];
   source: SourcePassage;

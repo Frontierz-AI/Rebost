@@ -3,6 +3,7 @@
 use crate::chat::conversations::Conversations;
 use crate::ingest::excerpt::OPEN_WINDOW_NEXT;
 use crate::search::gate::{self, passage_cost};
+use crate::search::hybrid::{retrieve, Retrieval};
 use crate::types::SourcePassage;
 
 use super::super::focus::{attachment_caps, body_is_file_prefix, is_open_window, slice_from_char};
@@ -11,7 +12,7 @@ use super::{
     MIN_TOOL_CHARS,
 };
 
-pub(super) fn search_shelf(tool: &ToolCtx<'_>, query: &str) -> ToolOutcome {
+pub(super) async fn search_shelf(tool: &ToolCtx<'_>, query: &str) -> ToolOutcome {
     let shelf_ids = tool.shelf_ids();
     if shelf_ids.is_empty() {
         return ToolOutcome::reply("No Shelf is selected.");
@@ -37,27 +38,30 @@ pub(super) fn search_shelf(tool: &ToolCtx<'_>, query: &str) -> ToolOutcome {
             .filter(|f| f.shelf_id == *shelf_id)
             .map(|f| (f.id.clone(), f.file_name.clone()))
             .collect();
-        let (hits, named) =
-            match tool
-                .ctx
-                .search
-                .search_and_merge_named(query, shelf_id, &files, plan.search_limit)
-            {
-                Ok(pair) => pair,
-                Err(error) => {
-                    log::warn!("search_shelf: {error:#}");
-                    return ToolOutcome::reply(
-                        "Search didn't work. Try different words, or open a named file.",
-                    );
-                }
-            };
         let relaxed = crate::core::read_lock(&tool.ctx.library)
             .shelf(shelf_id)
             .is_some_and(|s| s.thread_id.is_some());
-        let hits = if relaxed {
-            gate::gate_passages(hits, &[], &named, attachment_caps(tool.think), false)
-        } else {
-            gate::gate_passages(hits, &tokens, &named, plan.caps, false)
+        let retrieval = Retrieval {
+            queries: &[query],
+            shelf_id,
+            files: &files,
+            limit: plan.search_limit,
+            focus: &[],
+            overlap_tokens: if relaxed { &[] } else { &tokens },
+            caps: if relaxed {
+                attachment_caps(tool.think)
+            } else {
+                plan.caps
+            },
+        };
+        let hits = match retrieve(tool.ctx, retrieval).await {
+            Ok(hits) => hits,
+            Err(error) => {
+                log::warn!("search_shelf: {error:#}");
+                return ToolOutcome::reply(
+                    "Search didn't work. Try different words, or open a named file.",
+                );
+            }
         };
         let hits = super::super::neighbors::widen_neighbor_passages(
             tool.ctx,

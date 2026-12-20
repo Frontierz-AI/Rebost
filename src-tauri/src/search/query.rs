@@ -133,7 +133,7 @@ fn hyphen_join_variants(text: &str) -> Vec<String> {
     out
 }
 
-fn hit_key(hit: &SourcePassage) -> (&str, Option<u32>, Option<&str>, &str) {
+pub(super) fn hit_key(hit: &SourcePassage) -> (&str, Option<u32>, Option<&str>, &str) {
     (
         &hit.document_id,
         hit.page_start,
@@ -144,7 +144,7 @@ fn hit_key(hit: &SourcePassage) -> (&str, Option<u32>, Option<&str>, &str) {
 
 /// Each distinct excerpt can vote once per query, even when boilerplate
 /// occurs on dozens of pages. Different endings can carry different terms.
-fn fuse_passage_lists(lists: &[Vec<SourcePassage>]) -> Vec<SourcePassage> {
+pub(super) fn fuse_passage_lists(lists: &[Vec<SourcePassage>]) -> Vec<SourcePassage> {
     const K: f32 = 60.0;
     let mut scores = HashMap::new();
     for list in lists {
@@ -527,29 +527,18 @@ impl SearchIndex {
         scored.into_iter().map(|(_, id)| id).collect()
     }
 
-    /// Shelf search plus extra passages from files the question names.
-    pub fn search_and_merge_named(
+    /// One hit list per query, each with extra passages from files the query
+    /// names, and the files named.
+    pub fn search_lists(
         &self,
-        message: &str,
+        queries: &[&str],
         shelf_id: &str,
         files: &[(String, String)],
         limit: usize,
-    ) -> Result<(Vec<SourcePassage>, Vec<String>)> {
-        self.search_fused([message], shelf_id, files, limit)
-    }
-
-    /// Fuse the question and its related searches, including files each names.
-    pub fn search_fused(
-        &self,
-        queries: impl IntoIterator<Item = impl AsRef<str>>,
-        shelf_id: &str,
-        files: &[(String, String)],
-        limit: usize,
-    ) -> Result<(Vec<SourcePassage>, Vec<String>)> {
+    ) -> Result<(Vec<Vec<SourcePassage>>, Vec<String>)> {
         let mut lists = Vec::new();
         let mut named = Vec::new();
         for query in queries {
-            let query = query.as_ref();
             let mut hits = self.search_passages(query, shelf_id, limit)?;
             for id in self.named_document_ids(query, files) {
                 hits.extend(self.search_passages_in(query, shelf_id, Some(&id), 12)?);
@@ -559,7 +548,56 @@ impl SearchIndex {
             }
             lists.push(hits);
         }
-        Ok((fuse_passage_lists(&lists), named))
+        Ok((lists, named))
+    }
+
+    /// Every passage of one document.
+    pub(crate) fn document_passages(&self, document_id: &str) -> Result<Vec<SourcePassage>> {
+        let searcher = self.reader.searcher();
+        let query = TermQuery::new(
+            Term::from_field_text(self.fields.document_id, document_id),
+            IndexRecordOption::Basic,
+        );
+        let count = searcher.search(&query, &Count)?;
+        self.read_passages(&searcher, &query, count.max(1))
+    }
+
+    /// The passages whose vectors are closest to `query`, best first, scored
+    /// by cosine. Passages re-cut since they were embedded are left out
+    /// until their document is embedded again.
+    pub fn vector_hits(
+        &self,
+        shelf_id: &str,
+        query: &[f32],
+        limit: usize,
+    ) -> Result<Vec<SourcePassage>> {
+        let nearest = self.vectors.nearest(shelf_id, query, limit);
+        let mut passages: HashMap<&str, HashMap<u64, SourcePassage>> = HashMap::new();
+        let mut hits = Vec::new();
+        for (document_id, key, score) in &nearest {
+            if !passages.contains_key(document_id.as_str()) {
+                let by_key = self
+                    .document_passages(document_id)?
+                    .into_iter()
+                    .map(|passage| {
+                        let key = super::vectors::passage_key(
+                            passage.section.as_deref(),
+                            passage.page_start,
+                            &passage.body,
+                        );
+                        (key, passage)
+                    })
+                    .collect();
+                passages.insert(document_id, by_key);
+            }
+            if let Some(passage) = passages[document_id.as_str()].get(key) {
+                hits.push(SourcePassage {
+                    score: *score,
+                    ..passage.clone()
+                });
+            }
+        }
+        Ok(hits)
     }
 
     /// True when at least one passage for this document is in the index.
@@ -835,8 +873,9 @@ impl SearchIndex {
 
 #[cfg(test)]
 mod tests {
+    use crate::ingest::ProcessJob;
     use crate::search::{searchable_filename, SearchIndex};
-    use crate::types::{DocStatus, DocumentMeta, Passage, SourceType};
+    use crate::types::{DocumentMeta, Passage};
 
     fn index() -> (tempfile::TempDir, SearchIndex) {
         let dir = tempfile::tempdir().unwrap();
@@ -845,31 +884,8 @@ mod tests {
     }
 
     fn meta_named(id: &str, shelf: &str, file_name: &str) -> DocumentMeta {
-        DocumentMeta {
-            id: id.into(),
-            written_by_rebost: false,
-            shelf_id: shelf.into(),
-            source_id: "imported".into(),
-            source_type: SourceType::Imported,
-            path: format!("/{file_name}"),
-            rel_path: file_name.into(),
-            file_name: file_name.into(),
-            format: "md".into(),
-            size_bytes: 32,
-            mtime_ms: 0,
-            hash: format!("sha256:{id}"),
-            status: DocStatus::Ready,
-            error: None,
-            passage_count: 1,
-            pages: None,
-            pii_total: 0,
-            pii_categories: Default::default(),
-            ocr: false,
-            extraction: 0,
-            updated_at: "2026-01-01T00:00:00Z".into(),
-            source_label: "Imported".into(),
-            former_ids: Vec::new(),
-        }
+        ProcessJob::imported(shelf, format!("/{file_name}").into(), file_name.into())
+            .metadata(id.into())
     }
 
     fn meta(id: &str, shelf: &str) -> DocumentMeta {
@@ -1170,9 +1186,8 @@ mod tests {
             named.contains(&"services".to_string()),
             "expected the named services file, got {named:?}"
         );
-        let (hits, _) = search
-            .search_and_merge_named(query, "s1", &files, 8)
-            .unwrap();
+        let (lists, _) = search.search_lists(&[query], "s1", &files, 8).unwrap();
+        let hits = super::fuse_passage_lists(&lists);
         assert!(!hits.is_empty());
         assert_eq!(hits[0].document_id, "services");
     }
@@ -1285,6 +1300,117 @@ mod tests {
         assert!(fused[0].score > 4.0);
     }
 
+    fn axis(i: usize) -> Vec<f32> {
+        let mut vector = vec![0.0; crate::search::vectors::DIMS];
+        vector[i] = 1.0;
+        vector
+    }
+
+    fn first_passage_key(search: &SearchIndex, id: &str) -> u64 {
+        let passage = &search.document_passages(id).unwrap()[0];
+        crate::search::vectors::passage_key(
+            passage.section.as_deref(),
+            passage.page_start,
+            &passage.body,
+        )
+    }
+
+    #[test]
+    fn vector_hits_resolve_to_index_passages_and_go_with_the_document() {
+        let (_dir, search) = index();
+        add(
+            &search,
+            "d1",
+            "s1",
+            "Pact",
+            "Either party may end this agreement.",
+        );
+        add(&search, "d2", "s1", "Menu", "Lunch is served at noon.");
+        let key = |id: &str| first_passage_key(&search, id);
+        search
+            .vectors
+            .write(
+                "s1",
+                "d1",
+                "sha256:d1",
+                &[(key("d1"), axis(0)), (7, axis(1))],
+            )
+            .unwrap();
+        search
+            .vectors
+            .write("s1", "d2", "sha256:d2", &[(key("d2"), axis(2))])
+            .unwrap();
+
+        let hits = search.vector_hits("s1", &axis(0), 3).unwrap();
+        assert_eq!(hits[0].document_id, "d1");
+        assert_eq!(hits[0].body, "Either party may end this agreement.");
+        assert!((hits[0].score - 1.0).abs() < 0.01);
+        // Key 7 names no passage in the index, so only the two real ones come back.
+        assert_eq!(hits.len(), 2);
+
+        search.remove_document("d1").unwrap();
+        let left: Vec<_> = search
+            .vector_hits("s1", &axis(0), 3)
+            .unwrap()
+            .into_iter()
+            .map(|hit| hit.document_id)
+            .collect();
+        assert_eq!(left, ["d2"]);
+        search.remove_shelf("s1").unwrap();
+        assert!(search.vector_hits("s1", &axis(2), 3).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_file_read_again_is_embedded_again() {
+        let (_dir, search) = index();
+        add(&search, "d1", "s1", "Scan", "Ths pge was scnned.");
+        let key = first_passage_key(&search, "d1");
+        search
+            .vectors
+            .write("s1", "d1", "sha256:d1", &[(key, axis(0))])
+            .unwrap();
+        assert!(search.vectors.is_current("s1", "d1", "sha256:d1"));
+        add(&search, "d1", "s1", "Scan", "This page was scanned.");
+        assert!(!search.vectors.is_current("s1", "d1", "sha256:d1"));
+    }
+
+    #[test]
+    fn passages_found_by_meaning_join_the_word_hits() {
+        let (_dir, search) = index();
+        add(
+            &search,
+            "d1",
+            "s1",
+            "Pact",
+            "Either party may terminate this agreement.",
+        );
+        add(
+            &search,
+            "d2",
+            "s1",
+            "Telework",
+            "Staff can work from home on Fridays.",
+        );
+        for (id, vector) in [("d1", axis(0)), ("d2", axis(1))] {
+            let key = first_passage_key(&search, id);
+            search
+                .vectors
+                .write("s1", id, "sha256:x", &[(key, vector)])
+                .unwrap();
+        }
+        let (mut lists, _) = search.search_lists(&["terminate"], "s1", &[], 8).unwrap();
+        // Closest to d2, then d1.
+        let mut question = axis(1);
+        question[0] = 0.5;
+        lists.push(search.vector_hits("s1", &question, 8).unwrap());
+        let fused: Vec<_> = super::fuse_passage_lists(&lists)
+            .into_iter()
+            .map(|hit| hit.document_id)
+            .collect();
+        // Found both ways first, then by meaning alone.
+        assert_eq!(fused, ["d1", "d2"]);
+    }
+
     #[test]
     fn fused_search_keeps_hits_from_each_query() {
         let (_dir, search) = index();
@@ -1303,9 +1429,10 @@ mod tests {
             "Bad leaver clauses apply on termination.",
         );
         let files = vec![("d1".into(), "a.md".into()), ("d2".into(), "b.md".into())];
-        let (hits, _) = search
-            .search_fused(["zebra east", "bad leaver termination"], "s1", &files, 8)
+        let (lists, _) = search
+            .search_lists(&["zebra east", "bad leaver termination"], "s1", &files, 8)
             .unwrap();
+        let hits = super::fuse_passage_lists(&lists);
         let ids: std::collections::HashSet<_> =
             hits.iter().map(|h| h.document_id.as_str()).collect();
         assert!(ids.contains("d1"), "{ids:?}");

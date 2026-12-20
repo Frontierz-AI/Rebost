@@ -20,7 +20,7 @@
     "about": "Om Rebost",
     "settings": "Indstillinger…",
     "newConversation": "Ny samtale",
-    "searchConversations": "Search Conversations",
+    "searchConversations": "Søg i samtaler",
     "chat": "Chat",
     "shelves": "Hylder",
     "recipes": "Opskrifter",
@@ -66,7 +66,9 @@
     "name_cs": "Tjekkisk",
     "name_el": "Græsk",
     "name_da": "Dansk",
-    "name_fi": "Finsk"
+    "name_fi": "Finsk",
+    "name_eu": "Baskisk",
+    "name_gl": "Galicisk"
   },
   "settings": {
     "title": "Indstillinger",
@@ -88,6 +90,13 @@
     "saved": "Gemt",
     "online": "Online",
     "onlineHelp": "Tillad søgning på det offentlige web. Hver søgning eller adresse vises til godkendelse før afsendelse. Svarene skrives på denne computer.",
+    "searchProvider": "Websøgning",
+    "searchProviderHelp": "Hvor Chats websøgninger går hen, ud over Wikipedia.",
+    "braveKey": "API-nøgle til Brave Search",
+    "braveKeyHelp": "Fra din Brave Search API-konto. Rebost gemmer den i sine indstillinger på denne computer.",
+    "searxngUrl": "SearXNG-adresse",
+    "searxngUrlHelp": "Din egen SearXNG-server med JSON-resultater slået til. Den kan køre på denne computer eller på dit netværk.",
+    "save": "Gem",
     "ai": "AI",
     "downloadAgain": "Download igen",
     "installedHere": "installeret på denne computer",
@@ -128,8 +137,10 @@
     "removeAi": "Fjern…",
     "removeAiConfirm": "Fjern %{name} fra denne computer? Det frigør %{size}. Du kan downloade den igen senere.",
     "removeAiAction": "Fjern",
-    "installedOne": "1 AI · %{size} på denne computer",
-    "installedMany": "%{count} AI'er · %{size} på denne computer",
+    "installed": {
+      "one": "%{count} AI · %{size} på denne computer",
+      "other": "%{count} AI'er · %{size} på denne computer"
+    },
     "openAiFolder": "Åbn mappe",
     "aiDidntStart": "AI'en blev hentet, men den startede ikke på denne computer. Klik på Brug for at prøve igen, eller vælg en anden AI."
   },
@@ -160,6 +171,16 @@
     "changeShort": "Skift",
     "tooSmall": "Der er ikke plads til denne AI her. Vælg en mappe på et andet drev.",
     "keptCopies": "Dine AI'er ligger nu i den nye mappe. Rebost har ladet en kopi af nogle ligge i den gamle mappe, fordi den ikke kunne bekræfte, at de var sikre at slette. Du kan selv slette dem der."
+  },
+  "policy": {
+    "setByOrganization": "Indstillet af din organisation.",
+    "unreadable": "Rebost kan ikke læse din organisations indstillinger i %{path}, så Online og opdateringer er slået fra. Bed din it-afdeling om hjælp.",
+    "aiMissingTitle": "Din organisations AI er ikke tilgængelig",
+    "aiMissing": "Rebost kan ikke finde den AI, din organisation har valgt. Bed din it-afdeling om hjælp.",
+    "aiMissingFile": "Rebost kan ikke finde %{file} i %{folder}. Bed din it-afdeling om hjælp.",
+    "searchUnavailable": "Søgning efter betydning er ikke tilgængelig, så længe din organisation styrer mappen til AI'er.",
+    "voiceUnavailable": "Tale er ikke tilgængelig, så længe din organisation styrer mappen til AI'er.",
+    "updates": "Opdateringer kommer fra din organisation."
   },
   "apiAccess": {
     "heading": "Brug denne AI fra andre apps",
@@ -215,21 +236,30 @@
     "startedToday": "Startet i dag",
     "startedYesterday": "Startet i går",
     "startedOn": "Startet %{when}",
-    "oneMessage": "1 besked",
-    "manyMessages": "%{count} beskeder",
-    "searchConversations": "Search conversations",
-    "clearSearch": "Clear search",
-    "searchResults": "Search results",
-    "searchTitles": "Titles",
-    "searchMessages": "Messages",
-    "searchNoResults": "No conversations match “%{query}”",
+    "messageCount": {
+      "one": "%{count} besked",
+      "other": "%{count} beskeder"
+    },
+    "searchConversations": "Søg i samtaler",
+    "clearSearch": "Ryd søgning",
+    "searchResults": "Søgeresultater",
+    "searchTitles": "Titler",
+    "searchMessages": "Beskeder",
+    "searchNoResults": "Ingen samtaler matcher »%{query}«",
     "searching": "Søger…",
-    "oneConversationFound": "1 conversation found",
-    "manyConversationsFound": "%{count} conversations found",
-    "oneMoreMatch": "+1 more match",
-    "manyMoreMatches": "+%{count} more matches",
-    "manyMoreMatchesAtLeast": "At least %{count} more matches",
-    "searchRoleYou": "You",
+    "conversationsFound": {
+      "one": "%{count} samtale fundet",
+      "other": "%{count} samtaler fundet"
+    },
+    "moreMatches": {
+      "one": "+%{count} resultat mere",
+      "other": "+%{count} resultater mere"
+    },
+    "moreMatchesAtLeast": {
+      "one": "Mindst %{count} resultat mere",
+      "other": "Mindst %{count} resultater mere"
+    },
+    "searchRoleYou": "Du",
     "downloadConversation": "Hent denne samtale",
     "installFirstTitle": "Installer en AI først",
     "installFirstBody": "Chat skal bruge en AI på denne computer, før den kan svare.",
@@ -264,7 +294,7 @@
     "preparingAnswer": "Forbereder et svar…",
     "answerComplete": "Svaret er klart. Gennemgå svaret og kilderne.",
     "reviewOnline": "Gennemgå onlineanmodning",
-    "queryLeaves": "Denne præcise søgning sendes til Wikipedia, DuckDuckGo og You.com. Kontrollér, at den ikke indeholder private oplysninger.",
+    "queryLeaves": "Denne præcise søgning sendes til %{to}. Kontrollér, at den ikke indeholder private oplysninger.",
     "urlLeaves": "Rebost kontakter webstedet for at åbne denne adresse. Kontrollér, at hele adressen er fri for private oplysninger.",
     "allowOnce": "Tillad én gang",
     "keepLocal": "Brug kun lokale oplysninger",
@@ -293,18 +323,22 @@
     "writtenByRebost": "skrevet af Rebost",
     "writtenByRebostTitle": "Rebost skrev denne fil ud fra et tidligere svar. Den er ikke et uafhængigt belæg.",
     "saveSourcesHeading": "Kilder",
-    "reviewMoves_one": "Rebost vil flytte %{count} fil i %{shelf}",
-    "reviewMoves_few": "Rebost vil flytte %{count} filer i %{shelf}",
-    "reviewMoves_other": "Rebost vil flytte %{count} filer i %{shelf}",
-    "moved_one": "Flyttede %{count} fil.",
-    "moved_few": "Flyttede %{count} filer.",
-    "moved_other": "Flyttede %{count} filer.",
-    "movesUndone_one": "Lagde %{count} fil tilbage.",
-    "movesUndone_few": "Lagde %{count} filer tilbage.",
-    "movesUndone_other": "Lagde %{count} filer tilbage.",
-    "movesLeft_one": "Rebost lod %{count} fil blive, hvor den er, fordi filen eller dens gamle plads havde ændret sig.",
-    "movesLeft_few": "Rebost lod %{count} filer blive, hvor de er, fordi filerne eller deres gamle plads havde ændret sig.",
-    "movesLeft_other": "Rebost lod %{count} filer blive, hvor de er, fordi filerne eller deres gamle plads havde ændret sig.",
+    "reviewMoves": {
+      "one": "Rebost vil flytte %{count} fil i %{shelf}",
+      "other": "Rebost vil flytte %{count} filer i %{shelf}"
+    },
+    "moved": {
+      "one": "Flyttede %{count} fil.",
+      "other": "Flyttede %{count} filer."
+    },
+    "movesUndone": {
+      "one": "Lagde %{count} fil tilbage.",
+      "other": "Lagde %{count} filer tilbage."
+    },
+    "movesLeft": {
+      "one": "Rebost lod %{count} fil blive, hvor den er, fordi filen eller dens gamle plads havde ændret sig.",
+      "other": "Rebost lod %{count} filer blive, hvor de er, fordi filerne eller deres gamle plads havde ændret sig."
+    },
     "movesSafe": "Intet slettes, og filerne bliver i denne hyldes mappe.",
     "moveFiles": "Flyt filer",
     "dontMove": "Flyt ikke",
@@ -437,8 +471,10 @@
     "removeSyncedHint": "Fjern fra denne hylde (filerne bliver på disken)",
     "moreSynced": "Flere synkroniserede mapper",
     "showAllRows": "Vis alle rækker til læsning eller tastaturnavigation",
-    "addedOne": "1 fil tilføjet.",
-    "addedMany": "%{count} filer tilføjet.",
+    "added": {
+      "one": "%{count} fil tilføjet.",
+      "other": "%{count} filer tilføjet."
+    },
     "options": "Indstillinger for hylden"
   },
   "documents": {
@@ -501,7 +537,48 @@
     "resetAction": "Nulstil denne Recipe",
     "resetConfirm": "Gendan det oprindelige navn og den oprindelige tekst for denne Recipe?",
     "needsShelf": "Brug en hylde",
-    "insertFile": "Indsæt filfelt"
+    "insertFile": "Indsæt filfelt",
+    "packsTitle": "Recipes til dit arbejde",
+    "addPack": "Tilføj",
+    "packAdded": "Tilføjet",
+    "packs": {
+      "law": {
+        "name": "Advokatfirmaer",
+        "description": "Gennemgå kontrakter, opbyg tidslinjen i en sag, og find klausuler i alle dine filer."
+      },
+      "advisory": {
+        "name": "Revisorer og skatterådgivere",
+        "description": "Hold styr på frister, tjek en klients papirer, og forklar breve fra myndigheder i enkle ord."
+      },
+      "property": {
+        "name": "Ejendomsadministration",
+        "description": "Skriv referater fra ejerforeningsmøder, følg åbne reparationer, og hold styr på frister."
+      },
+      "health": {
+        "name": "Sundheds- og terapipraksisser",
+        "description": "Skriv sessionsnotater, forklar dokumenter for patienter, og opsummer en patients forløb."
+      },
+      "hr": {
+        "name": "HR og personale",
+        "description": "Svar ud fra overenskomsten, forklar en politik for medarbejderne, og planlæg en første uge."
+      },
+      "research": {
+        "name": "Journalister og forskere",
+        "description": "Kortlæg, hvem der er hvem, tjek påstande mod dine kilder, og opbyg tidslinjer."
+      },
+      "public": {
+        "name": "Kommuner og skoler",
+        "description": "Svar borgere ud fra jeres regler, skriv beskeder til forældre, og opsummer sager."
+      },
+      "compliance": {
+        "name": "Compliance (ISO 27001, ENS)",
+        "description": "Find dokumentation for en kontrol, hold politikregistret ajour, og find huller i forhold til kravene."
+      },
+      "communication": {
+        "name": "Marketing og kommunikation",
+        "description": "Planlæg kampagner, skriv nyheder, og lav ofte stillede spørgsmål ud fra dine dokumenter."
+      }
+    }
   },
   "defaults": {
     "recipes": {
@@ -540,6 +617,102 @@
       "tidy-shelf": {
         "name": "Ryd op på denne hylde",
         "prompt": "Ryd op i filerne på denne hylde: sorter dem i nogle få mapper efter emne, og omdøb filer, hvis navn ikke siger, hvad de er."
+      },
+      "contract-checklist": {
+        "name": "Kontraktgennemgang",
+        "prompt": "Gennemgå «@ kontrakt» fra denne hylde punkt for punkt: parter, formål, løbetid og forlængelse, pris og betaling, bod, ansvarsbegrænsning, opsigelse, lovvalg og værneting samt databeskyttelse. Citér kontrakten for hvert punkt, og angiv klausul eller side. Skriv “Mangler”, hvor den intet siger, og slut med det, der er usædvanligt."
+      },
+      "timeline": {
+        "name": "Tidslinje",
+        "prompt": "Lav en tidslinje over «sag eller emne» ud fra dokumenterne på denne hylde: en tabel i datorækkefølge med den præcise dato, hvad der skete, hvem der var involveret, og hvilket dokument det kommer fra. Påpeg datoer, der ikke stemmer mellem dokumenterne, og sig tydeligt, når noget vigtigt mangler en dato."
+      },
+      "clause-finder": {
+        "name": "Find en klausul",
+        "prompt": "Find alle klausuler om «emne» i dokumenterne på denne hylde. Citér hver enkelt med dokument og afsnit, og forklar derefter, hvordan de adskiller sig. Hvis intet dokument dækker det, så sig det ligeud."
+      },
+      "deadlines": {
+        "name": "Datoer og frister",
+        "prompt": "Opstil fristerne og forfaldsdatoerne i dokumenterne på denne hylde som en tabel i datorækkefølge: præcis dato, hvad der forfalder, hvem der skal handle, og dokumentet. Når en frist regnes fra en anden dato, så citér reglen i stedet for at regne datoen ud. Hvis der ikke er nogen, så sig det ligeud."
+      },
+      "missing-documents": {
+        "name": "Manglende dokumenter",
+        "prompt": "Tjek, hvilke af disse dokumenter for «klient» der ligger på denne hylde. Angiv for hvert af dem filen og den periode, den dækker, eller skriv “Mangler”. Slut med en liste over det, der mangler.\n\nDokumenter:\n«indsæt listen her»"
+      },
+      "explain-letter": {
+        "name": "Forklar et brev for en klient",
+        "prompt": "Forklar «@ brev eller afgørelse» fra denne hylde for min klient i enkle ord: hvad det er, hvad klienten skal gøre, hvornår, og hvad der sker ellers. Bevar præcise beløb, datoer og referencenumre. Hvis brevet ikke siger noget, så sig det i stedet for at gætte."
+      },
+      "owners-meeting-minutes": {
+        "name": "Referat fra ejerforeningsmøde",
+        "prompt": "Skriv referatet af dette ejerforeningsmøde ud fra mine notater: dato og sted, hvem der deltog eller var repræsenteret, derefter hvert punkt med beslutning og afstemning (for, imod, hverken for eller imod). Slut med udestående opgaver, og hvem der står for hver af dem. Bevar navne, beløb og datoer præcis som i notaterne, og markér det, notaterne ikke angiver, som manglende.\n\nNotater:\n«indsæt notaterne her»"
+      },
+      "open-repairs": {
+        "name": "Åbne reparationer",
+        "prompt": "Opstil de reparationer og fejl, der stadig er åbne i dokumenterne på denne hylde, som en tabel: hvad, hvor, siden hvornår, hvem der står for det, og seneste status med dato og dokument. Udelad dem, dokumenterne viser som afsluttede, og sig til, når det er uklart."
+      },
+      "session-note": {
+        "name": "Sessionsnotat",
+        "prompt": "Lav mine notater fra denne session om til et struktureret notat: årsag til konsultationen, hvad vi arbejdede med, patientens egne ord, aftalte opgaver og planen for næste session. Brug kun det, notaterne siger: ingen diagnose eller rådgivning, der ikke står der. Skriv “ikke noteret” ved hver del, notaterne ikke dækker.\n\nNotater:\n«indsæt notaterne her»"
+      },
+      "explain-to-patient": {
+        "name": "Forklar et dokument for en patient",
+        "prompt": "Forklar «@ dokument» fra denne hylde for en patient i et roligt og enkelt sprog: hvad det siger, hvad patienten skal gøre, og hvornår. Bevar datoer, doser og klokkeslæt præcis som skrevet. Tilføj ingen medicinske råd ud over dokumentet, og sig tydeligt, hvad det ikke dækker."
+      },
+      "patient-history": {
+        "name": "Patientforløb",
+        "prompt": "Opsummer forløbet for «patientreference» ud fra dokumenterne på denne hylde, i datorækkefølge: konsultationer, årsager, behandlinger og doser, resultater og aftalte næste skridt, hver med præcis dato og det dokument, det kommer fra. Brug kun det, dokumenterne siger, og påpeg det, der mangler eller er uklart."
+      },
+      "collective-agreement": {
+        "name": "Hvad overenskomsten siger",
+        "prompt": "Hvad siger overenskomsten og politikkerne på denne hylde om «emne»? Citér hvert relevant afsnit med dokument og paragraf, og angiv præcise dage, beløb og datoer. Hvis de siger forskellige ting, så vis begge. Hvis de ikke dækker det, så sig det ligeud."
+      },
+      "staff-note": {
+        "name": "Besked til medarbejdere om en politik",
+        "prompt": "Skriv en besked til medarbejderne om «@ politik» fra denne hylde: hvad der ændres, hvem det gælder, fra hvornår, og hvem man kan spørge. Enkelt sprog, under 200 ord, med datoer præcis som i politikken. Hvis politikken ikke angiver noget af dette, så skriv “afklares senere” i stedet for at gætte."
+      },
+      "onboarding-plan": {
+        "name": "Plan for første uge",
+        "prompt": "Lav en plan for første uge for en ny «rolle» ud fra dokumenterne på denne hylde: dag for dag, hvad der skal læses, hvem man skal møde, hvad der skal sættes op, og hvilke politikker der skal gennemgås, med dokumentet for hvert punkt. Slut med det, en nyansat har brug for, som dokumenterne ikke dækker."
+      },
+      "whos-who": {
+        "name": "Hvem er hvem",
+        "prompt": "Lav en hvem er hvem for «emne» ud fra dokumenterne på denne hylde: hver person, virksomhed og institution, der nævnes, deres rolle og de dokumenter, de optræder i. Bevar navnene præcis som skrevet, og sig til, når to navne kan være samme person eller aktør."
+      },
+      "claim-check": {
+        "name": "Tjek en påstand",
+        "prompt": "Tjek denne påstand mod dokumenterne på denne hylde: «påstand». Sig, om de støtter den, modsiger den eller ikke dækker den, og citér de afgørende afsnit med dokument. Hvis kun en del understøttes, så sig hvilken."
+      },
+      "resident-reply": {
+        "name": "Svar til en borger",
+        "prompt": "Skriv et udkast til svar på denne henvendelse fra en borger ud fra reglerne på denne hylde. Vær klar og høflig, henvis til den regel, der gælder, med dokument og paragraf, og slut med næste skridt og fristen for det. Hvis reglerne ikke dækker henvendelsen, så sig det ligeud.\n\nHenvendelse:\n«indsæt henvendelsen her»"
+      },
+      "family-note": {
+        "name": "Besked til forældre",
+        "prompt": "Skriv en kort besked til forældrene om «emne» ud fra dokumenterne på denne hylde: hvad, hvornår, hvor, hvad man skal medbringe eller gøre, og hvem man kontakter. Under 150 ord, varm og klar, med datoer og klokkeslæt præcis som skrevet. Hvis dokumenterne ikke angiver noget af dette, så skriv “afklares senere”."
+      },
+      "case-summary": {
+        "name": "Resumé af en sag",
+        "prompt": "Opsummer «@ sagsdokument» fra denne hylde: hvad der søges om og af hvem, skridtene indtil nu med datoer, og hvad der mangler, med eventuelle frister. Bevar præcise datoer og sagsnumre, og sig tydeligt, hvis noget ikke står i sagen."
+      },
+      "control-evidence": {
+        "name": "Dokumentation for en kontrol",
+        "prompt": "Find dokumentationen på denne hylde for kontrollen «kontrol-id og navn». Citér hver passage, der understøtter den, med dokument og afsnit. Sig derefter, om kontrollen er dækket helt, delvist eller slet ikke, og opstil den dokumentation, der mangler."
+      },
+      "policy-register": {
+        "name": "Politikregister",
+        "prompt": "Opstil politikkerne og procedurerne på denne hylde som en registertabel: titel, ejer, version, godkendelsesdato, næste revision og omfang, med dokumentet for hver. Skriv “ikke angivet”, hvor et dokument ikke siger det. Markér derefter dem, hvis næste revision ligger før «dags dato»."
+      },
+      "policy-gaps": {
+        "name": "Huller i en politik",
+        "prompt": "Sammenlign «@ politik» fra denne hylde med kravene nedenfor. Sig for hvert krav, om politikken dækker det helt, delvist eller slet ikke, og citér passagen og afsnittet. Start med hullerne.\n\nKrav:\n«indsæt kravene her»"
+      },
+      "announcement": {
+        "name": "Nyhed",
+        "prompt": "Skriv en nyhed om «emne» baseret på «@ dokument» fra denne hylde: en overskrift, en indledning, der siger, hvad der er nyt, de vigtigste fakta med præcise datoer, priser og tal, og hvor man kan læse mere. Brug kun fakta fra dokumentet, og sig, hvilke der mangler, i stedet for at finde på dem."
+      },
+      "faq": {
+        "name": "Ofte stillede spørgsmål",
+        "prompt": "Skriv 8 til 10 ofte stillede spørgsmål om «produkt eller tjeneste», og besvar hvert af dem kun ud fra dokumenterne på denne hylde med henvisning til, hvor det står. Bevar præcise priser, datoer og betingelser. Hvis dokumenterne ikke kan besvare et spørgsmål, så sig det ligeud."
       }
     }
   },
@@ -585,8 +758,10 @@
     "nothingFound": "Ingen resultater for den søgning.",
     "noneToShow": "Ingen AI'er at vise lige nu.",
     "showingOf": "Viser %{visible} af %{total}",
-    "oneAi": "1 AI",
-    "manyAis": "%{count} AI'er",
+    "aiCount": {
+      "one": "%{count} AI",
+      "other": "%{count} AI'er"
+    },
     "caption": "AI'er fra offentlige kataloger",
     "colName": "Navn",
     "colPublisher": "Udgiver",
@@ -680,7 +855,6 @@
     "recipeTooLong": "Dette Recipe er for langt. Hold det på højst 12.000 tegn.",
     "typeDelete": "Skriv DELETE for at bekræfte.",
     "engineLogMissing": "Loggen findes ikke på denne computer endnu.",
-    "folderNotFound": "Mappen blev ikke fundet.",
     "promptTooLong": "Spørgsmålet og House rules er for lange til, at denne AI kan læse dem på én gang. Forkort dem, eller vælg en AI, der kan læse mere tekst.",
     "attachmentsFailed": "Nogle vedhæftede filer kunne ikke læses. Behandl dem igen, før du spørger om dem.",
     "aiBusy": "Vent, til downloaden er færdig, og prøv igen.",
@@ -693,64 +867,58 @@
     "modelsFolderNameTaken": "Mappen indeholder allerede en anden fil med samme navn som en af dine AI'er. Vælg en anden mappe.",
     "modelsFolderNoAis": "Dine AI'er ligger ikke i den mappe. Vælg mappen, de ligger i, eller brug Rebosts egen mappe.",
     "modelsFolderNested": "Den mappe ligger inde i mappen med dine AI'er, eller indeholder den. Vælg en separat mappe.",
+    "setByOrganization": "Indstillet af din organisation. Det kan ikke ændres her.",
     "openFailed": "Rebost kunne ikke åbne det. Tjek, hvilket program der åbner denne filtype, og prøv igen.",
     "saveEmpty": "Der er ingen tekst at gemme.",
     "saveIncomplete": "Bed AI’en om at skrive hele filen i én kodeblok.",
     "saveFailed": "Rebost kunne ikke gemme filen. Prøv igen.",
     "saveUndoChanged": "Rebost beholdt filen, fordi den er blevet ændret efter at være gemt.",
-    "selectionChanged": "Udvalget er ændret. Åbn filerne igen for at tjekke den nyeste version."
+    "selectionChanged": "Udvalget er ændret. Åbn filerne igen for at tjekke den nyeste version.",
+    "searchKey": "Indtast API-nøglen fra din Brave Search-konto.",
+    "searchAddress": "Indtast den fulde adresse på din SearXNG-server, startende med http:// eller https://.",
+    "fileChanged": "Filen blev ændret, mens du gennemgik kopien. Åbn den anonymiserede kopi igen."
   },
   "pii": {
     "heading": "Personoplysninger",
     "more": "Flere personoplysninger",
     "filesContain": "Filer med personoplysninger: %{count}",
     "empty": "Rebost fandt ingen personoplysninger, som det kan genkende i denne fil.",
-    "email_one": "e-mailadresse",
-    "email_few": "e-mailadresser",
-    "email_other": "e-mailadresser",
-    "name_one": "navn",
-    "name_few": "navne",
-    "name_other": "navne",
-    "ssn_one": "amerikansk socialsikringsnummer",
-    "ssn_few": "amerikanske socialsikringsnumre",
-    "ssn_other": "amerikanske socialsikringsnumre",
-    "phone_one": "telefonnummer",
-    "phone_few": "telefonnumre",
-    "phone_other": "telefonnumre",
-    "iban_one": "IBAN",
-    "iban_few": "IBAN'er",
-    "iban_other": "IBAN'er",
-    "nif_one": "NIF / NIE",
-    "nif_few": "NIF / NIE",
-    "nif_other": "NIF / NIE",
-    "nie_one": "NIE",
-    "nie_few": "NIE",
-    "nie_other": "NIE",
-    "credit_card_one": "kortnummer",
-    "credit_card_few": "kortnumre",
-    "credit_card_other": "kortnumre",
-    "ip_address_one": "IP-adresse",
-    "ip_address_few": "IP-adresser",
-    "ip_address_other": "IP-adresser"
-  },
-  "when": {
-    "today": "I dag",
-    "yesterday": "I går",
-    "daysAgo": "For %{count} dage siden"
-  },
-  "calendar": {
-    "january": "januar",
-    "february": "februar",
-    "march": "marts",
-    "april": "april",
-    "may": "maj",
-    "june": "juni",
-    "july": "juli",
-    "august": "august",
-    "september": "september",
-    "october": "oktober",
-    "november": "november",
-    "december": "december"
+    "email": {
+      "one": "e-mailadresse",
+      "other": "e-mailadresser"
+    },
+    "name": {
+      "one": "navn",
+      "other": "navne"
+    },
+    "ssn": {
+      "one": "amerikansk socialsikringsnummer",
+      "other": "amerikanske socialsikringsnumre"
+    },
+    "phone": {
+      "one": "telefonnummer",
+      "other": "telefonnumre"
+    },
+    "iban": {
+      "one": "IBAN",
+      "other": "IBAN'er"
+    },
+    "nif": {
+      "one": "NIF / NIE",
+      "other": "NIF / NIE"
+    },
+    "nie": {
+      "one": "NIE",
+      "other": "NIE"
+    },
+    "credit_card": {
+      "one": "kortnummer",
+      "other": "kortnumre"
+    },
+    "ip_address": {
+      "one": "IP-adresse",
+      "other": "IP-adresser"
+    }
   },
   "catalog": {
     "blurbs": {
@@ -780,8 +948,10 @@
     }
   },
   "imports": {
-    "addedOne": "Føjet til denne samtale.",
-    "addedMany": "%{count} filer er føjet til denne samtale.",
+    "added": {
+      "one": "Føjet til denne samtale.",
+      "other": "%{count} filer er føjet til denne samtale."
+    },
     "unsupported": "Disse filtyper understøttes ikke.",
     "capFull": "Denne samtale har allerede %{limit} vedhæftede filer. Fjern nogle for at tilføje flere.",
     "capRest": "En samtale kan have op til %{limit} vedhæftede filer; resten blev ikke læst.",
@@ -862,6 +1032,20 @@
           "lead": "Start med en tom mappe.",
           "body": "Tilknyt den nu, og tilføj filer senere. Chatten kan stadig gemme filer, når grænsen for scanning er nået."
         }
+      },
+      "v1_7": {
+        "packs": {
+          "lead": "Recipes til dit arbejde.",
+          "body": "Tilføj en pakke til jura, regnskab, ejendomsadministration, sundhed, HR, research, offentlig sektor, compliance eller marketing. Dens Recipes angiver dokumentet for hvert punkt."
+        },
+        "meaning": {
+          "lead": "Søgning efter betydning.",
+          "body": "Slå det til i Indstillinger, så finder spørgsmål til en hylde også afsnit, der siger det samme med andre ord eller på et andet sprog."
+        },
+        "anonymize": {
+          "lead": "Anonymiserede kopier.",
+          "body": "Åbn en fil på en hylde, og lav en kopi, hvor hver personoplysning er erstattet, f.eks. med [Person 1]. Læs den, og del den så."
+        }
       }
     }
   },
@@ -893,10 +1077,25 @@
     "writing": "Skriver det, du sagde…",
     "nothingHeard": "Rebost hørte ingenting. Tjek mikrofonen, og prøv igen.",
     "micDenied": "Rebost kan ikke bruge mikrofonen. Tillad det i systemets privatlivsindstillinger.",
-    "readingAudio": "Læser lyd: %{done} af %{total} minutter",
+    "readingAudio": {
+      "one": "Læser lyd: %{done} af %{count} minut",
+      "other": "Læser lyd: %{done} af %{count} minutter"
+    },
     "unsupportedAudio": "Dette lydformat understøttes ikke. Brug MP3, M4A, WAV, FLAC eller OGG.",
     "failed": "Rebost kunne ikke lave talen om til tekst. Prøv igen.",
     "off": "Tale er slået fra. Slå den til i Indstillinger."
+  },
+  "ocr": {
+    "heading": "Sprog i scannede dokumenter",
+    "included": "Følger med Rebost",
+    "remove": "Fjern",
+    "add": "Tilføj et sprog",
+    "addHelp": "Hentes fra Tesseract-projektet på GitHub. Hvert sprog gør læsning af scanninger en smule langsommere.",
+    "choose": "Vælg…",
+    "reread": "Læs scannede dokumenter igen",
+    "rereadHelp": "Filer, der er læst som billeder, kan få tekst med på det nye sprog.",
+    "rereadButton": "Læs igen",
+    "rereadStarted": "Læser scannede dokumenter igen."
   },
   "lookup": {
     "placeholder": "Søg i navne og indhold",
@@ -921,5 +1120,38 @@
     "ready": "Udskriften er klar",
     "hint": "Tjek anmodningen, og tryk på Send for at få referatet.",
     "transcribing": "Transskriberer optagelsen…"
+  },
+  "anonymize": {
+    "action": "Anonymiseret kopi…",
+    "title": "Anonymiseret kopi",
+    "warning": "Automatisk genkendelse kan overse personoplysninger. Læs kopien, før du deler den.",
+    "replace": "Erstat i kopien",
+    "times": {
+      "one": "%{count} gang",
+      "other": "%{count} gange"
+    },
+    "preview": "Forhåndsvisning",
+    "save": "Gem kopien",
+    "saved": "%{file} blev gemt på hylden.",
+    "fileName": "%{name} (anonymiseret)",
+    "labels": {
+      "name": "Person",
+      "email": "E-mail",
+      "phone": "Telefon",
+      "iban": "IBAN",
+      "nif": "NIF",
+      "nie": "NIE",
+      "credit_card": "Kort",
+      "ip_address": "IP",
+      "ssn": "SSN"
+    }
+  },
+  "search": {
+    "title": "Søgning efter betydning",
+    "help": "Rebost finder også passager, der besvarer et spørgsmål med andre ord eller på et andet sprog. Det bruger to små AI'er, der kører på denne computer. Kræver en engangsdownload på %{size}.",
+    "download": "Download",
+    "remove": "Fjern",
+    "installed": "På denne computer",
+    "pending": "Ikke hentet endnu"
   }
 }

@@ -5,6 +5,9 @@ node_modules/
 dist/
 dist-ssr/
 
+# Installers and updater files from the release scripts
+/release/
+
 # Rust / Tauri build (src-tauri/target is tens of GB — never commit)
 src-tauri/target/
 target/

@@ -1,17 +1,12 @@
-import { dateLocale, t } from "./i18n.svelte";
+import { t } from "./i18n.svelte";
 
 /** Files to scan unless the Shelf has a different setting. */
-export const DEFAULT_FILE_LIMIT = 1_000;
+const DEFAULT_FILE_LIMIT = 1_000;
 
 /** The limits a Shelf can pick. Matches `FILE_LIMIT_CHOICES` in Rust. */
 export const FILE_LIMIT_CHOICES = [1_000, 2_500, 5_000, 10_000] as const;
 
-export const MAX_FILE_LIMIT = 10_000;
-
-/** A file count in the app's language, like 2,500 or 2.500. */
-export function formatCount(n: number): string {
-  return n.toLocaleString(dateLocale());
-}
+const MAX_FILE_LIMIT = 10_000;
 
 /** Only library Shelves have an adjustable scan limit. */
 export function shelfCapMessage(
@@ -19,13 +14,12 @@ export function shelfCapMessage(
   limit = DEFAULT_FILE_LIMIT,
   adjustable = true,
 ): string {
-  const vars = { count: formatCount(queued), limit: formatCount(limit) };
+  const vars = { count: queued, limit };
   if (!adjustable) {
     if (queued <= 0) return t("imports.capFull", vars);
-    const added = t(queued === 1 ? "imports.addedOne" : "imports.addedMany", vars);
-    return `${added} ${t("imports.capRest", vars)}`;
+    return `${t("imports.added", vars)} ${t("imports.capRest", vars)}`;
   }
-  const added = queued ? t(queued === 1 ? "shelves.addedOne" : "shelves.addedMany", vars) : "";
+  const added = queued ? t("shelves.added", vars) : "";
   const next =
     limit < MAX_FILE_LIMIT
       ? t("shelves.capRaise", { setting: t("shelves.fileLimit") })
@@ -41,15 +35,12 @@ export function importFeedback(
   limit = DEFAULT_FILE_LIMIT,
   chat = false,
 ): string | null {
-  const skipped = skippedLong ? t("imports.pathTooLong", { count: formatCount(skippedLong) }) : "";
+  const skipped = skippedLong ? t("imports.pathTooLong", { count: skippedLong }) : "";
   let message = "";
   if (atLimit) message = shelfCapMessage(queued, limit, !chat);
   else if (!queued) return skipped || t("imports.unsupported");
   else if (chat || skipped) {
-    const scope = chat ? "imports" : "shelves";
-    message = t(scope + (queued === 1 ? ".addedOne" : ".addedMany"), {
-      count: formatCount(queued),
-    });
+    message = t(chat ? "imports.added" : "shelves.added", { count: queued });
   }
   return [message, skipped].filter(Boolean).join(" ") || null;
 }

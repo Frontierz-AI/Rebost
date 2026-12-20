@@ -9,7 +9,6 @@ use rebost::chat::{
 use rebost::core::{Ctx, Events};
 use rebost::engine::Engine;
 use rebost::ingest::extract::ExtractorSettings;
-use rebost::settings::InstalledModel;
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -194,17 +193,7 @@ async fn real_model_experience_gate() {
     assert_eq!(doc.status, rebost::types::DocStatus::Ready);
     let ingest_ms = reading.elapsed().as_millis();
     assert!(ingest_ms < threshold("REBOST_MAX_INGEST_MS", 30_000) as u128);
-    let dest = ctx.models_dir().join("quality.gguf");
-    link_model(&model, &dest);
-    ctx.settings.write().unwrap().active_model = Some(InstalledModel {
-        projector: None,
-        file: "quality.gguf".into(),
-        name: "Quality model".into(),
-        source: "local".into(),
-        reference: "local/quality".into(),
-        license: None,
-        size_bytes: model.metadata().unwrap().len(),
-    });
+    use_local_model(&ctx, &model, "quality.gguf");
     let machine = rebost::engine::catalog::MachineProfile::detect(ctx.paths.base());
     let engine = Engine::new(ctx.clone());
     let warm = Instant::now();

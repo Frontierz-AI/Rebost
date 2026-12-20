@@ -838,8 +838,15 @@ mod tests {
         }
         assert!(!organize_intent("What did the March invoice cost?"));
         for locale in rust_i18n::available_locales!() {
-            let prompt = rust_i18n::t!("defaults.recipes.tidy-shelf.prompt", locale = locale);
-            assert!(organize_intent(&prompt), "{locale}: {prompt}");
+            for (id, _) in crate::recipes::SHIPPED {
+                let key = format!("defaults.recipes.{id}.prompt");
+                let prompt = rust_i18n::t!(&key, locale = locale);
+                assert_eq!(
+                    organize_intent(&prompt),
+                    *id == "tidy-shelf",
+                    "{locale} {id}: {prompt}"
+                );
+            }
         }
     }
 

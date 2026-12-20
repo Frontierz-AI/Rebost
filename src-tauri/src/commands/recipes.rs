@@ -51,6 +51,21 @@ pub fn recipes_restore_defaults(
     crate::recipes::restore_defaults(&ctx.paths).map_err(friendly)
 }
 
+/// Recipe packs and the shipped Recipes each one adds.
+#[tauri::command]
+pub fn recipe_packs() -> &'static [crate::recipes::Pack] {
+    crate::recipes::PACKS
+}
+
+/// Add a pack's missing Recipes without replacing edits or custom Recipes.
+#[tauri::command]
+pub fn recipes_add_pack(
+    ctx: State<'_, Arc<Ctx>>,
+    id: String,
+) -> CmdResult<Vec<crate::recipes::Recipe>> {
+    crate::recipes::add_pack(&ctx.paths, &id).map_err(friendly)
+}
+
 #[tauri::command]
 pub fn recipe_reset_default(
     ctx: State<'_, Arc<Ctx>>,

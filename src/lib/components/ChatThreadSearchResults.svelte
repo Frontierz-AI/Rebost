@@ -30,10 +30,7 @@
   function moreLabel(row: SearchRow): string | null {
     const more = moreMatches(row.hit);
     if (!more) return null;
-    if (more.atLeast) return t("chat.manyMoreMatchesAtLeast", { count: more.count });
-    return more.count === 1
-      ? t("chat.oneMoreMatch")
-      : t("chat.manyMoreMatches", { count: more.count });
+    return t(more.atLeast ? "chat.moreMatchesAtLeast" : "chat.moreMatches", { count: more.count });
   }
 </script>
 

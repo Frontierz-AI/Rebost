@@ -38,6 +38,18 @@ pub struct DownloadTicket {
     pub name: String,
 }
 
+/// A model file Rebost pins by URL (with the commit), size and SHA-256, kept
+/// in the models folder so it moves and resets with the AIs.
+pub struct PinnedFile {
+    /// Download id in `rebost://download` events.
+    pub id: &'static str,
+    pub name: &'static str,
+    pub file: &'static str,
+    pub url: &'static str,
+    pub size: u64,
+    pub sha256: &'static str,
+}
+
 /// Cancel the transfer, or skip SHA-256 after the bytes are on disk.
 #[derive(Clone, Default)]
 pub struct DownloadControl {
@@ -596,24 +608,16 @@ async fn fetch_range(
 /// SHA-256 a file on the calling thread. Used for `REBOST_ENGINE_ARCHIVE`
 /// so a local copy is checked the same way as a network download.
 pub fn verify_sha256_blocking(path: &Path, expected: &str) -> Result<()> {
-    use std::io::Read;
-    let mut file = std::fs::File::open(path).with_context(|| path.display().to_string())?;
-    let mut hasher = Sha256::new();
-    let mut buf = vec![0u8; 8 * 1024 * 1024];
-    loop {
-        let n = file.read(&mut buf)?;
-        if n == 0 {
-            break;
-        }
-        hasher.update(&buf[..n]);
-    }
-    let digest = hasher.finalize();
-    let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
-    if hex.eq_ignore_ascii_case(expected) {
-        Ok(())
-    } else {
-        Err(anyhow!("SHA-256 mismatch: got {hex}, expected {expected}"))
-    }
+    let hash = crate::ids::content_hash_file(path).with_context(|| path.display().to_string())?;
+    expect_sha256(hash.trim_start_matches("sha256:"), expected)
+}
+
+fn expect_sha256(hex: &str, expected: &str) -> Result<()> {
+    anyhow::ensure!(
+        hex.eq_ignore_ascii_case(expected),
+        "SHA-256 mismatch: got {hex}, expected {expected}"
+    );
+    Ok(())
 }
 
 async fn verify_sha256(
@@ -650,13 +654,7 @@ async fn verify_sha256(
         }
     }
     emit_progress(hashed, total.or(Some(hashed)), false, None, "verifying");
-    let digest = hasher.finalize();
-    let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
-    if hex.eq_ignore_ascii_case(expected) {
-        Ok(())
-    } else {
-        Err(anyhow!("SHA-256 mismatch: got {hex}, expected {expected}"))
-    }
+    expect_sha256(&crate::ids::hex(&hasher.finalize()), expected)
 }
 
 async fn first_byte(
@@ -1244,15 +1242,7 @@ mod tests {
     #[tokio::test]
     async fn http_download_verifies_sha256() {
         let body = b"rebost-engine-fixture";
-        let expected = {
-            let mut hasher = Sha256::new();
-            hasher.update(body);
-            hasher
-                .finalize()
-                .iter()
-                .map(|b| format!("{b:02x}"))
-                .collect::<String>()
-        };
+        let expected = crate::ids::hex(&Sha256::digest(body));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();
         let server = tokio::spawn(async move {

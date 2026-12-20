@@ -14,7 +14,7 @@ use super::conversations::Conversations;
 use crate::core::Ctx;
 use crate::ingest::{Job, ProcessJob};
 use crate::shelf::Shelf;
-use crate::types::{SourcePassage, SourceType};
+use crate::types::SourcePassage;
 
 /// Longest file stem, in UTF-8 bytes. Leaves room for `-NN.docx` under the
 /// 255-unit file-name limit on every platform.
@@ -141,79 +141,6 @@ impl SaveRequest {
 
 pub(crate) fn file_label(stem: &str, format: DocFormat) -> String {
     format!("{stem}.{}", format.ext())
-}
-
-/// Words that suggest the user wants a file. `save_document` is offered
-/// only then, so a plain question never tempts a small model into it. The
-/// save button covers everything else.
-///
-/// Short words must match whole (`doc` is not `doctor`, `word` is not
-/// `password`, `file` is not `profile`).
-#[rustfmt::skip]
-const SAVE_WORDS: &[&str] = &[
-    "doc", "file", "files", "filen", "cv", "memo", "brief", "notes",
-    "nota", "notas", "acta", "desa", "carta", "fil", "gem", "brev", "dopis", "document",
-    "documents", "documento", "documentos",
-];
-
-/// Stems that match at the start of a word (`document` → `documents`, `documento`).
-#[rustfmt::skip]
-const SAVE_STEMS: &[&str] = &[
-    // en
-    "report", "letter", "draft", "write", "save", "summar", "essay", "proposal",
-    "outline", "checklist", "agenda", "template", "handout", "briefing",
-    // es / ca / pt / it
-    "archivo", "fichero", "informe", "borrador", "redacta", "escrib", "escriu", "guarda", "resum",
-    "propuesta", "proposta", "esquema", "plantilla", "arxiu", "fitxer", "esborrany", "arquivo",
-    "ficheiro", "relatório", "rascunho", "escrev", "salva", "rapporto", "relazione", "lettera",
-    "bozza", "scrivi", "riassunt", "verbale",
-    // fr / de / nl
-    "fichier", "rapport", "lettre", "brouillon", "rédig", "écri", "enregistr", "sauvegard",
-    "résumé", "compte rendu", "dokument", "datei", "bericht", "entwurf", "schreib", "speicher",
-    "zusammenfass", "protokoll", "bestand", "verslag", "schrijf", "opslaan", "samenvatting",
-    // sv / da / nb / fi / cs / el
-    "utkast", "udkast", "skriv", "spara", "lagre", "sammanfatt", "sammendrag", "asiakirja",
-    "dokumentti", "tiedosto", "raportti", "kirje", "luonnos", "kirjoita", "tallenna",
-    "yhteenveto", "soubor", "zpráv", "napiš", "ulož", "shrnutí", "έγγραφ", "αρχεί", "αναφορ",
-    "επιστολ", "γράψ", "αποθήκευ", "περίληψ",
-];
-
-/// Japanese has no spaces between words, so these match anywhere.
-const SAVE_ANYWHERE: &[&str] = &[
-    "文書",
-    "ドキュメント",
-    "ファイル",
-    "報告",
-    "レポート",
-    "手紙",
-    "下書き",
-    "書いて",
-    "保存",
-    "要約",
-    "議事録",
-];
-
-fn save_intent_re() -> &'static regex::Regex {
-    static RE: OnceLock<regex::Regex> = OnceLock::new();
-    RE.get_or_init(|| {
-        let join = |list: &[&str]| {
-            list.iter()
-                .map(|hint| regex::escape(hint))
-                .collect::<Vec<_>>()
-                .join("|")
-        };
-        regex::Regex::new(&format!(
-            r"(?i)\b(?:{})\b|\b(?:{})|{}",
-            join(SAVE_WORDS),
-            join(SAVE_STEMS),
-            join(SAVE_ANYWHERE)
-        ))
-        .expect("save intent")
-    })
-}
-
-pub(crate) fn save_intent(text: &str) -> bool {
-    save_intent_re().is_match(text)
 }
 
 const KNOWN_EXTENSIONS: &[&str] = &[
@@ -674,7 +601,7 @@ pub(crate) fn save_answer(
     }
 }
 
-fn write_to_shelf(
+pub(crate) fn write_to_shelf(
     ctx: &Ctx,
     id: &str,
     stem: &str,
@@ -689,16 +616,7 @@ fn write_to_shelf(
     let (mut saved, path) = write_file(&shelf.managed_path, stem, format, bytes)?;
     let file_name = &saved.file_name;
     let doc_id = crate::ids::document_id(id, Shelf::IMPORTED_SOURCE, file_name);
-    let job = ProcessJob {
-        shelf_id: id.to_owned(),
-        source_id: Shelf::IMPORTED_SOURCE.into(),
-        source_type: SourceType::Imported,
-        source_label: "Imported".into(),
-        abs_path: path,
-        rel_path: file_name.clone(),
-        force: false,
-        epoch: 0,
-    };
+    let job = ProcessJob::imported(id, path, file_name.clone());
     let mut meta = job.metadata(doc_id.clone());
     meta.written_by_rebost = true;
     library.upsert_document(meta.clone());
@@ -953,27 +871,6 @@ mod tests {
     }
 
     #[test]
-    fn save_is_offered_only_when_the_message_asks_for_a_file() {
-        assert!(save_intent("Write a cover letter for the Barcelona job"));
-        assert!(save_intent("Redacta un informe sobre el contracte"));
-        assert!(save_intent("Fes-me un resum de les notes"));
-        assert!(save_intent("報告書を作成して"));
-        assert!(!save_intent("When is the rent due?"));
-        assert!(!save_intent("¿Cuánto cuesta el alquiler?"));
-        assert!(save_intent("Put this in a doc"));
-        assert!(save_intent("Desa-la com a document"));
-        assert!(save_intent("この文書を要約して"));
-        assert!(save_intent("Schreib mir einen Brief"));
-        assert!(!save_intent("Ask the doctor about my password and profile"));
-        assert!(
-            !save_intent("What did the documentary crew film?"),
-            "documentary"
-        );
-        assert!(!save_intent("The meeting starts in five minutes"));
-        assert!(!save_intent("Can you redact the names in this answer?"));
-    }
-
-    #[test]
     fn the_model_picks_markdown_or_text_only_when_the_user_did() {
         let none = formats_mentioned("Write a short report on the lease");
         assert!(none.is_empty());
@@ -1138,7 +1035,6 @@ mod tests {
     #[test]
     fn user_requested_html_overrides_a_model_default() {
         let prompt = "Crea un archivo .html con un juego simple";
-        assert!(save_intent(prompt));
         assert_eq!(
             choose_format(Some(DocFormat::Docx), &formats_mentioned(prompt)),
             DocFormat::Html
@@ -1192,16 +1088,11 @@ mod tests {
         let (_dir, ctx, shelf) = setup();
         let target = SaveTarget::Shelf(shelf.id.clone());
         let cap = crate::shelf::DEFAULT_FILE_LIMIT;
-        let mut job = ProcessJob {
-            shelf_id: shelf.id.clone(),
-            source_id: Shelf::IMPORTED_SOURCE.into(),
-            source_type: SourceType::Imported,
-            source_label: "Imported".into(),
-            abs_path: shelf.managed_path.join("scan.md"),
-            rel_path: "scan.md".into(),
-            force: false,
-            epoch: 0,
-        };
+        let mut job = ProcessJob::imported(
+            &shelf.id,
+            shelf.managed_path.join("scan.md"),
+            "scan.md".into(),
+        );
         {
             let mut library = crate::core::write_lock(&ctx.library);
             for i in 0..76 {

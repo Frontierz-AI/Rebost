@@ -20,7 +20,7 @@
     "about": "O Rebostu",
     "settings": "Nastavení…",
     "newConversation": "Nová konverzace",
-    "searchConversations": "Search Conversations",
+    "searchConversations": "Hledat v konverzacích",
     "chat": "Chat",
     "shelves": "Police",
     "recipes": "Recepty",
@@ -66,7 +66,9 @@
     "name_cs": "Čeština",
     "name_el": "Řečtina",
     "name_da": "Dánština",
-    "name_fi": "Finština"
+    "name_fi": "Finština",
+    "name_eu": "Baskičtina",
+    "name_gl": "Galicijština"
   },
   "settings": {
     "title": "Nastavení",
@@ -88,6 +90,13 @@
     "saved": "Uloženo",
     "online": "Online",
     "onlineHelp": "Umožní Chatu hledat na veřejném webu. Každý dotaz nebo adresa se před odesláním zobrazí ke schválení. Odpovědi vznikají na tomto počítači.",
+    "searchProvider": "Vyhledávání na webu",
+    "searchProviderHelp": "Kam jdou webová vyhledávání z Chatu, kromě Wikipedie.",
+    "braveKey": "Klíč k API Brave Search",
+    "braveKeyHelp": "Najdeš ho ve svém účtu Brave Search API. Rebost ho ukládá do svého nastavení v tomto počítači.",
+    "searxngUrl": "Adresa SearXNG",
+    "searxngUrlHelp": "Tvůj vlastní server SearXNG se zapnutými výsledky ve formátu JSON. Může běžet na tomto počítači nebo ve tvé síti.",
+    "save": "Uložit",
     "ai": "AI",
     "downloadAgain": "Stáhnout znovu",
     "installedHere": "nainstalovaná na tomto počítači",
@@ -128,8 +137,12 @@
     "removeAi": "Odstranit…",
     "removeAiConfirm": "Odstranit %{name} z tohoto počítače? Uvolní se %{size}. Později ji můžete stáhnout znovu.",
     "removeAiAction": "Odstranit",
-    "installedOne": "1 AI · %{size} na tomto počítači",
-    "installedMany": "%{count} AI · %{size} na tomto počítači",
+    "installed": {
+      "one": "%{count} AI · %{size} na tomto počítači",
+      "few": "%{count} AI · %{size} na tomto počítači",
+      "many": "%{count} AI · %{size} na tomto počítači",
+      "other": "%{count} AI · %{size} na tomto počítači"
+    },
     "openAiFolder": "Otevřít složku",
     "aiDidntStart": "AI se stáhla, ale na tomto počítači se nespustila. Klikni na Použít a zkus to znovu, nebo vyber jinou AI."
   },
@@ -160,6 +173,16 @@
     "changeShort": "Změnit",
     "tooSmall": "Tato AI se sem nevejde. Vyber složku na jiném disku.",
     "keptCopies": "Tvé AI jsou teď v nové složce. Rebost ve staré složce nechal kopii některých, protože nemohl ověřit, že je bezpečné je smazat. Můžeš je tam smazat sám."
+  },
+  "policy": {
+    "setByOrganization": "Nastaveno tvou organizací.",
+    "unreadable": "Rebost nemůže přečíst nastavení tvé organizace v %{path}, proto jsou Online a aktualizace vypnuté. Požádej o pomoc IT oddělení.",
+    "aiMissingTitle": "AI tvé organizace není k dispozici",
+    "aiMissing": "Rebost nenašel AI, kterou vybrala tvoje organizace. Požádej o pomoc IT oddělení.",
+    "aiMissingFile": "Rebost nenašel %{file} v %{folder}. Požádej o pomoc IT oddělení.",
+    "searchUnavailable": "Hledání podle významu není k dispozici, dokud složku pro AI spravuje tvoje organizace.",
+    "voiceUnavailable": "Hlas není k dispozici, dokud složku pro AI spravuje tvoje organizace.",
+    "updates": "Aktualizace přicházejí od tvé organizace."
   },
   "apiAccess": {
     "heading": "Používejte tuto AI z jiných aplikací",
@@ -215,21 +238,38 @@
     "startedToday": "Začala dnes",
     "startedYesterday": "Začala včera",
     "startedOn": "Začala %{when}",
-    "oneMessage": "1 zpráva",
-    "manyMessages": "Zpráv: %{count}",
-    "searchConversations": "Search conversations",
-    "clearSearch": "Clear search",
-    "searchResults": "Search results",
-    "searchTitles": "Titles",
-    "searchMessages": "Messages",
-    "searchNoResults": "No conversations match “%{query}”",
+    "messageCount": {
+      "one": "%{count} zpráva",
+      "few": "%{count} zprávy",
+      "many": "%{count} zprávy",
+      "other": "%{count} zpráv"
+    },
+    "searchConversations": "Hledat v konverzacích",
+    "clearSearch": "Vymazat hledání",
+    "searchResults": "Výsledky hledání",
+    "searchTitles": "Názvy",
+    "searchMessages": "Zprávy",
+    "searchNoResults": "Výrazu „%{query}“ neodpovídá žádná konverzace",
     "searching": "Hledá se…",
-    "oneConversationFound": "1 conversation found",
-    "manyConversationsFound": "%{count} conversations found",
-    "oneMoreMatch": "+1 more match",
-    "manyMoreMatches": "+%{count} more matches",
-    "manyMoreMatchesAtLeast": "At least %{count} more matches",
-    "searchRoleYou": "You",
+    "conversationsFound": {
+      "one": "Nalezena %{count} konverzace",
+      "few": "Nalezeny %{count} konverzace",
+      "many": "Nalezeno %{count} konverzace",
+      "other": "Nalezeno %{count} konverzací"
+    },
+    "moreMatches": {
+      "one": "+%{count} další shoda",
+      "few": "+%{count} další shody",
+      "many": "+%{count} další shody",
+      "other": "+%{count} dalších shod"
+    },
+    "moreMatchesAtLeast": {
+      "one": "Nejméně %{count} další shoda",
+      "few": "Nejméně %{count} další shody",
+      "many": "Nejméně %{count} další shody",
+      "other": "Nejméně %{count} dalších shod"
+    },
+    "searchRoleYou": "Vy",
     "downloadConversation": "Stáhnout tuto konverzaci",
     "installFirstTitle": "Nejdřív nainstaluj AI",
     "installFirstBody": "Chat potřebuje na tomto počítači AI, aby mohl odpovídat.",
@@ -264,7 +304,7 @@
     "preparingAnswer": "Připravuje odpověď…",
     "answerComplete": "Odpověď je hotová. Zkontroluj ji a její zdroje.",
     "reviewOnline": "Zkontrolovat online požadavek",
-    "queryLeaves": "Tento dotaz se v nezměněné podobě odešle na Wikipedii, DuckDuckGo a You.com. Ověř, že neobsahuje soukromé informace.",
+    "queryLeaves": "Tento dotaz se v nezměněné podobě odešle na %{to}. Ověř, že neobsahuje soukromé informace.",
     "urlLeaves": "Rebost se připojí k webu, aby otevřel tuto adresu. Zkontroluj celou adresu, zda neobsahuje soukromé informace.",
     "allowOnce": "Povolit jednou",
     "keepLocal": "Použít jen místní informace",
@@ -293,18 +333,30 @@
     "writtenByRebost": "napsal Rebost",
     "writtenByRebostTitle": "Tento soubor napsal Rebost z dřívější odpovědi. Není to nezávislý důkaz.",
     "saveSourcesHeading": "Zdroje",
-    "reviewMoves_one": "Rebost chce přesunout %{count} soubor v polici %{shelf}",
-    "reviewMoves_few": "Rebost chce přesunout %{count} soubory v polici %{shelf}",
-    "reviewMoves_other": "Rebost chce přesunout %{count} souborů v polici %{shelf}",
-    "moved_one": "Přesunut %{count} soubor.",
-    "moved_few": "Přesunuty %{count} soubory.",
-    "moved_other": "Přesunuto %{count} souborů.",
-    "movesUndone_one": "%{count} soubor vrácen zpět.",
-    "movesUndone_few": "%{count} soubory vráceny zpět.",
-    "movesUndone_other": "%{count} souborů vráceno zpět.",
-    "movesLeft_one": "Rebost ponechal %{count} soubor na místě, protože se změnil soubor nebo jeho původní místo.",
-    "movesLeft_few": "Rebost ponechal %{count} soubory na místě, protože se změnily soubory nebo jejich původní místo.",
-    "movesLeft_other": "Rebost ponechal %{count} souborů na místě, protože se změnily soubory nebo jejich původní místo.",
+    "reviewMoves": {
+      "one": "Rebost chce přesunout %{count} soubor v polici %{shelf}",
+      "few": "Rebost chce přesunout %{count} soubory v polici %{shelf}",
+      "many": "Rebost chce přesunout %{count} souboru v polici %{shelf}",
+      "other": "Rebost chce přesunout %{count} souborů v polici %{shelf}"
+    },
+    "moved": {
+      "one": "Přesunut %{count} soubor.",
+      "few": "Přesunuty %{count} soubory.",
+      "many": "Přesunuto %{count} souboru.",
+      "other": "Přesunuto %{count} souborů."
+    },
+    "movesUndone": {
+      "one": "%{count} soubor vrácen zpět.",
+      "few": "%{count} soubory vráceny zpět.",
+      "many": "%{count} souboru vráceno zpět.",
+      "other": "%{count} souborů vráceno zpět."
+    },
+    "movesLeft": {
+      "one": "Rebost ponechal %{count} soubor na místě, protože se změnil soubor nebo jeho původní místo.",
+      "few": "Rebost ponechal %{count} soubory na místě, protože se změnily soubory nebo jejich původní místo.",
+      "many": "Rebost ponechal %{count} souboru na místě, protože se změnily soubory nebo jejich původní místo.",
+      "other": "Rebost ponechal %{count} souborů na místě, protože se změnily soubory nebo jejich původní místo."
+    },
     "movesSafe": "Nic se nemaže a soubory zůstanou ve složce této police.",
     "moveFiles": "Přesunout soubory",
     "dontMove": "Nepřesouvat",
@@ -437,8 +489,12 @@
     "removeSyncedHint": "Odebrat z této police (soubory zůstanou na disku)",
     "moreSynced": "Další synchronizované složky",
     "showAllRows": "Zobrazit všechny řádky pro čtení nebo ovládání klávesnicí",
-    "addedOne": "Přidán 1 soubor.",
-    "addedMany": "Počet přidaných souborů je %{count}.",
+    "added": {
+      "one": "Přidán %{count} soubor.",
+      "few": "Přidány %{count} soubory.",
+      "many": "Přidáno %{count} souboru.",
+      "other": "Přidáno %{count} souborů."
+    },
     "options": "Možnosti police"
   },
   "documents": {
@@ -501,7 +557,48 @@
     "resetAction": "Obnovit tuto Recipe",
     "resetConfirm": "Obnovit původní název a text této Recipe?",
     "needsShelf": "Použít polici",
-    "insertFile": "Vložit pole pro soubor"
+    "insertFile": "Vložit pole pro soubor",
+    "packsTitle": "Recipes pro tvou práci",
+    "addPack": "Přidat",
+    "packAdded": "Přidáno",
+    "packs": {
+      "law": {
+        "name": "Advokátní kanceláře",
+        "description": "Kontroluj smlouvy, sestav časovou osu případu a najdi ustanovení ve všech svých souborech."
+      },
+      "advisory": {
+        "name": "Daňoví poradci a účetní",
+        "description": "Hlídej lhůty, zkontroluj podklady klienta a vysvětli úřední dopisy srozumitelně."
+      },
+      "property": {
+        "name": "Správa nemovitostí",
+        "description": "Piš zápisy ze shromáždění vlastníků, sleduj nevyřízené opravy a hlídej lhůty."
+      },
+      "health": {
+        "name": "Zdravotní a terapeutické praxe",
+        "description": "Piš záznamy ze sezení, vysvětluj pacientům dokumenty a shrň historii pacienta."
+      },
+      "hr": {
+        "name": "Personalistika",
+        "description": "Odpovídej podle kolektivní smlouvy, vysvětli zaměstnancům vnitřní předpis a naplánuj první týden."
+      },
+      "research": {
+        "name": "Novináři a výzkumníci",
+        "description": "Zjisti, kdo je kdo, ověř tvrzení podle svých zdrojů a sestav časové osy."
+      },
+      "public": {
+        "name": "Obce a školy",
+        "description": "Odpovídej občanům podle svých předpisů, piš zprávy pro rodiny a shrnuj spisy."
+      },
+      "compliance": {
+        "name": "Compliance (ISO 27001, ENS)",
+        "description": "Najdi důkazy pro opatření, veď registr politik a odhal mezery vůči požadavkům."
+      },
+      "communication": {
+        "name": "Marketing a komunikace",
+        "description": "Plánuj kampaně, piš oznámení a sestav časté dotazy z vlastních dokumentů."
+      }
+    }
   },
   "defaults": {
     "recipes": {
@@ -540,6 +637,102 @@
       "tidy-shelf": {
         "name": "Ukliď tuto polici",
         "prompt": "Ukliď soubory na této polici: roztřiď je podle tématu do několika složek a přejmenuj soubory, jejichž název neříká, co obsahují."
+      },
+      "contract-checklist": {
+        "name": "Kontrola smlouvy",
+        "prompt": "Projdi smlouvu «@ smlouva» z této police bod po bodu: smluvní strany, předmět, doba trvání a prodloužení, cena a platby, smluvní pokuty, omezení odpovědnosti, ukončení, rozhodné právo a příslušný soud a ochrana osobních údajů. U každého bodu ocituj smlouvu a uveď článek nebo stranu. Kde smlouva nic neříká, napiš „Chybí“, a nakonec uveď, co je neobvyklé."
+      },
+      "timeline": {
+        "name": "Časová osa",
+        "prompt": "Sestav časovou osu případu «název případu nebo téma» z dokumentů na této polici: tabulku v časovém pořadí s přesným datem, co se stalo, kdo byl zapojen a z jakého dokumentu to pochází. Upozorni na data, která si mezi dokumenty odporují, a jasně řekni, když něco důležitého nemá datum."
+      },
+      "clause-finder": {
+        "name": "Najít ustanovení",
+        "prompt": "Najdi všechna ustanovení k tématu «téma» v dokumentech na této polici. Každé ocituj s dokumentem a oddílem a pak vysvětli, čím se liší. Pokud to žádný dokument neřeší, řekni to na rovinu."
+      },
+      "deadlines": {
+        "name": "Data a lhůty",
+        "prompt": "Vypiš lhůty a data splatnosti z dokumentů na této polici do tabulky v časovém pořadí: přesné datum, co je splatné, kdo musí jednat a dokument. Když se lhůta počítá od jiného data, ocituj pravidlo a datum nedopočítávej. Pokud žádné nejsou, řekni to na rovinu."
+      },
+      "missing-documents": {
+        "name": "Chybějící dokumenty",
+        "prompt": "Zkontroluj, které z těchto dokumentů pro klienta «klient» jsou na této polici. U každého uveď soubor a období, které pokrývá, nebo napiš „Chybí“. Nakonec vypiš, co chybí.\n\nDokumenty:\n«vlož sem seznam»"
+      },
+      "explain-letter": {
+        "name": "Vysvětlit dopis klientovi",
+        "prompt": "Vysvětli mému klientovi dopis «@ dopis nebo rozhodnutí» z této police srozumitelně: co to je, co musí udělat, do kdy a co se stane, když to neudělá. Zachovej přesné částky, data a čísla jednací. Pokud dopis něco neuvádí, řekni to a nehádej."
+      },
+      "owners-meeting-minutes": {
+        "name": "Zápis ze shromáždění vlastníků",
+        "prompt": "Napiš zápis z tohoto shromáždění vlastníků podle mých poznámek: datum a místo, kdo byl přítomen nebo zastoupen, pak každý projednaný bod s usnesením a hlasováním (pro, proti, zdrželi se). Na závěr uveď nevyřízené úkoly a kdo je má na starosti. Jména, částky a data přeber přesně z poznámek a co v poznámkách není, označ jako chybějící.\n\nPoznámky:\n«vlož sem poznámky»"
+      },
+      "open-repairs": {
+        "name": "Nevyřízené opravy",
+        "prompt": "Vypiš opravy a závady, které jsou podle dokumentů na této polici stále otevřené, do tabulky: co, kde, od kdy, kdo to řeší a poslední stav s datem a dokumentem. Vynech ty, které dokumenty uvádějí jako uzavřené, a řekni, když to není jasné."
+      },
+      "session-note": {
+        "name": "Záznam ze sezení",
+        "prompt": "Udělej z mých poznámek z tohoto sezení strukturovaný záznam: důvod návštěvy, na čem jsme pracovali, vlastní slova pacienta, dohodnuté úkoly a plán na příští sezení. Použij jen to, co je v poznámkách: žádnou diagnózu ani radu, která tam není. U každé části, kterou poznámky nepokrývají, napiš „nezaznamenáno“.\n\nPoznámky:\n«vlož sem poznámky»"
+      },
+      "explain-to-patient": {
+        "name": "Vysvětlit dokument pacientovi",
+        "prompt": "Vysvětli pacientovi dokument «@ dokument» z této police klidným a jednoduchým jazykem: co v něm stojí, co má udělat a kdy. Data, dávky a časy zachovej přesně tak, jak jsou napsané. Nepřidávej žádné lékařské rady nad rámec dokumentu a jasně řekni, co dokument nepokrývá."
+      },
+      "patient-history": {
+        "name": "Historie pacienta",
+        "prompt": "Shrň historii pacienta «identifikace pacienta» z dokumentů na této polici v časovém pořadí: návštěvy, důvody, léčbu a dávky, výsledky a dohodnuté další kroky, vše s přesným datem a dokumentem, ze kterého to pochází. Použij jen to, co je v dokumentech, a upozorni na to, co chybí nebo není jasné."
+      },
+      "collective-agreement": {
+        "name": "Co říká kolektivní smlouva",
+        "prompt": "Co říkají kolektivní smlouva a vnitřní předpisy na této polici k tématu «téma»? Ocituj každou relevantní pasáž s dokumentem a článkem a uveď přesné dny, částky a data. Pokud se liší, ukaž obojí. Pokud to neřeší, řekni to na rovinu."
+      },
+      "staff-note": {
+        "name": "Oznámení zaměstnancům k předpisu",
+        "prompt": "Napiš oznámení zaměstnancům k předpisu «@ předpis» z této police: co se mění, koho se to týká, odkdy a na koho se obrátit. Jednoduchým jazykem, do 200 slov, s daty přesně podle předpisu. Pokud předpis něco z toho neuvádí, napiš „upřesní se“ a nehádej."
+      },
+      "onboarding-plan": {
+        "name": "Plán prvního týdne",
+        "prompt": "Připrav plán prvního týdne pro nového kolegu na pozici «pozice» podle dokumentů na této polici: den po dni, co si přečíst, s kým se setkat, co nastavit a jaké předpisy projít, u každého bodu s dokumentem. Na závěr uveď, co nováček potřebuje a dokumenty to nepokrývají."
+      },
+      "whos-who": {
+        "name": "Kdo je kdo",
+        "prompt": "Sestav přehled kdo je kdo k tématu «téma» z dokumentů na této polici: každá zmíněná osoba, firma a instituce, její role a dokumenty, kde se objevuje. Jména zachovej přesně tak, jak jsou napsaná, a upozorni, když by dvě jména mohla označovat stejnou osobu nebo subjekt."
+      },
+      "claim-check": {
+        "name": "Ověřit tvrzení",
+        "prompt": "Ověř toto tvrzení podle dokumentů na této polici: «tvrzení». Řekni, jestli ho podporují, vyvracejí, nebo se k němu nevyjadřují, a ocituj rozhodující pasáže s dokumentem. Pokud je podložená jen část, řekni která."
+      },
+      "resident-reply": {
+        "name": "Odpověď občanovi",
+        "prompt": "Navrhni odpověď na tuto žádost občana podle předpisů na této polici. Odpověď ať je jasná a zdvořilá, ocituj příslušný předpis s dokumentem a článkem a zakonči ji dalším krokem a jeho lhůtou. Pokud předpisy žádost neřeší, řekni to na rovinu.\n\nŽádost:\n«vlož sem žádost»"
+      },
+      "family-note": {
+        "name": "Zpráva pro rodiny",
+        "prompt": "Napiš krátkou zprávu pro rodiny k tématu «téma» podle dokumentů na této polici: co, kdy, kde, co si vzít s sebou nebo udělat a na koho se obrátit. Do 150 slov, vlídně a jasně, s daty a časy přesně tak, jak jsou napsané. Pokud dokumenty něco z toho neuvádějí, napiš „upřesní se“."
+      },
+      "case-summary": {
+        "name": "Shrnutí spisu",
+        "prompt": "Shrň spis «@ spis» z této police: co se žádá a kým, dosavadní kroky s daty a co zbývá vyřídit, včetně případných lhůt. Zachovej přesná data a čísla jednací a jasně řekni, pokud něco ve spisu není."
+      },
+      "control-evidence": {
+        "name": "Důkazy pro opatření",
+        "prompt": "Najdi na této polici důkazy pro opatření «ID a název opatření». Ocituj každou podpůrnou pasáž s dokumentem a oddílem. Pak řekni, jestli je opatření pokryté plně, částečně, nebo vůbec ne, a vypiš důkazy, které chybí."
+      },
+      "policy-register": {
+        "name": "Registr politik",
+        "prompt": "Vypiš politiky a postupy na této polici do tabulky registru: název, vlastník, verze, datum schválení, příští revize a rozsah, u každého s dokumentem. Kde dokument údaj neuvádí, napiš „neuvedeno“. Pak označ ty, jejichž příští revize připadá před datum «dnešní datum»."
+      },
+      "policy-gaps": {
+        "name": "Mezery v politice",
+        "prompt": "Porovnej politiku «@ politika» z této police s požadavky níže. U každého požadavku řekni, jestli ho politika pokrývá plně, částečně, nebo vůbec ne, a ocituj pasáž a oddíl. Mezery uveď jako první.\n\nPožadavky:\n«vlož sem požadavky»"
+      },
+      "announcement": {
+        "name": "Oznámení",
+        "prompt": "Napiš oznámení k tématu «téma» na základě dokumentu «@ dokument» z této police: titulek, úvodní větu, která řekne, co je nového, klíčová fakta s přesnými daty, cenami a čísly a kde se dozvědět víc. Použij jen fakta z dokumentu a řekni, která chybí, nic si nevymýšlej."
+      },
+      "faq": {
+        "name": "Časté dotazy",
+        "prompt": "Napiš 8 až 10 častých dotazů k nabídce «produkt nebo služba» a na každý odpověz jen podle dokumentů na této polici s uvedením, kde to stojí. Zachovej přesné ceny, data a podmínky. Pokud dokumenty na některý dotaz neodpovídají, řekni to na rovinu."
       }
     }
   },
@@ -585,8 +778,12 @@
     "nothingFound": "Tomuto hledání nic neodpovídá.",
     "noneToShow": "Právě teď tu žádná AI není.",
     "showingOf": "Zobrazeno %{visible} z %{total}",
-    "oneAi": "1 AI",
-    "manyAis": "%{count} AI",
+    "aiCount": {
+      "one": "%{count} AI",
+      "few": "%{count} AI",
+      "many": "%{count} AI",
+      "other": "%{count} AI"
+    },
     "caption": "AI z veřejných katalogů",
     "colName": "Název AI",
     "colPublisher": "Vydavatel",
@@ -680,7 +877,6 @@
     "recipeTooLong": "Tento Recipe je příliš dlouhý. Maximum je 12 000 znaků.",
     "typeDelete": "Pro potvrzení napiš DELETE.",
     "engineLogMissing": "Na tomto počítači zatím žádný protokol není.",
-    "folderNotFound": "Složka se nenašla.",
     "promptTooLong": "Otázka a House rules jsou příliš dlouhé na to, aby je tato AI přečetla najednou. Zkrať je nebo vyber AI, která zvládne více textu.",
     "attachmentsFailed": "Některé přílohy se nepodařilo přečíst. Než se na ně zeptáš, nech je znovu zpracovat.",
     "aiBusy": "Počkejte na dokončení stahování a zkuste to znovu.",
@@ -693,64 +889,76 @@
     "modelsFolderNameTaken": "V té složce už je jiný soubor se stejným názvem jako jedna z tvých AI. Vyber jinou složku.",
     "modelsFolderNoAis": "Tvé AI v té složce nejsou. Vyber složku, kde jsou, nebo použij složku Rebostu.",
     "modelsFolderNested": "Ta složka je uvnitř složky, kde teď máš AI, nebo ji obsahuje. Vyber samostatnou složku.",
+    "setByOrganization": "Nastaveno tvou organizací. Tady to změnit nejde.",
     "openFailed": "Rebost to nemohl otevřít. Zkontrolujte, která aplikace otevírá tento typ souboru, a zkuste to znovu.",
     "saveEmpty": "Není co uložit.",
     "saveIncomplete": "Požádejte AI, aby celý soubor napsala do jednoho bloku kódu.",
     "saveFailed": "Rebost nemohl soubor uložit. Zkuste to znovu.",
     "saveUndoChanged": "Rebost soubor zachoval, protože byl po uložení změněn.",
-    "selectionChanged": "Výběr se změnil. Otevřete soubory znovu a ověřte aktuální verzi."
+    "selectionChanged": "Výběr se změnil. Otevřete soubory znovu a ověřte aktuální verzi.",
+    "searchKey": "Zadej klíč k API ze svého účtu Brave Search.",
+    "searchAddress": "Zadej celou adresu svého serveru SearXNG začínající http:// nebo https://.",
+    "fileChanged": "Soubor se změnil, zatímco jste kopii kontrolovali. Otevřete anonymizovanou kopii znovu."
   },
   "pii": {
     "heading": "Osobní údaje",
     "more": "Další osobní údaje",
     "filesContain": "Souborů s osobními údaji: %{count}",
     "empty": "Rebost v tomto souboru nenašel žádné osobní údaje, které dokáže rozpoznat.",
-    "email_one": "e-mailová adresa",
-    "email_few": "e-mailové adresy",
-    "email_other": "e-mailových adres",
-    "name_one": "jméno",
-    "name_few": "jména",
-    "name_other": "jmen",
-    "ssn_one": "americké číslo sociálního pojištění",
-    "ssn_few": "americká čísla sociálního pojištění",
-    "ssn_other": "amerických čísel sociálního pojištění",
-    "phone_one": "telefonní číslo",
-    "phone_few": "telefonní čísla",
-    "phone_other": "telefonních čísel",
-    "iban_one": "IBAN",
-    "iban_few": "IBAN",
-    "iban_other": "IBAN",
-    "nif_one": "NIF / NIE",
-    "nif_few": "NIF / NIE",
-    "nif_other": "NIF / NIE",
-    "nie_one": "NIE",
-    "nie_few": "NIE",
-    "nie_other": "NIE",
-    "credit_card_one": "číslo platební karty",
-    "credit_card_few": "čísla platebních karet",
-    "credit_card_other": "čísel platebních karet",
-    "ip_address_one": "IP adresa",
-    "ip_address_few": "IP adresy",
-    "ip_address_other": "IP adres"
-  },
-  "when": {
-    "today": "Dnes",
-    "yesterday": "Včera",
-    "daysAgo": "před %{count} dny"
-  },
-  "calendar": {
-    "january": "Leden",
-    "february": "Únor",
-    "march": "Březen",
-    "april": "Duben",
-    "may": "Květen",
-    "june": "Červen",
-    "july": "Červenec",
-    "august": "Srpen",
-    "september": "Září",
-    "october": "Říjen",
-    "november": "Listopad",
-    "december": "Prosinec"
+    "email": {
+      "one": "e-mailová adresa",
+      "few": "e-mailové adresy",
+      "many": "e-mailové adresy",
+      "other": "e-mailových adres"
+    },
+    "name": {
+      "one": "jméno",
+      "few": "jména",
+      "many": "jména",
+      "other": "jmen"
+    },
+    "ssn": {
+      "one": "americké číslo sociálního pojištění",
+      "few": "americká čísla sociálního pojištění",
+      "many": "amerického čísla sociálního pojištění",
+      "other": "amerických čísel sociálního pojištění"
+    },
+    "phone": {
+      "one": "telefonní číslo",
+      "few": "telefonní čísla",
+      "many": "telefonního čísla",
+      "other": "telefonních čísel"
+    },
+    "iban": {
+      "one": "IBAN",
+      "few": "IBAN",
+      "many": "IBAN",
+      "other": "IBAN"
+    },
+    "nif": {
+      "one": "NIF / NIE",
+      "few": "NIF / NIE",
+      "many": "NIF / NIE",
+      "other": "NIF / NIE"
+    },
+    "nie": {
+      "one": "NIE",
+      "few": "NIE",
+      "many": "NIE",
+      "other": "NIE"
+    },
+    "credit_card": {
+      "one": "číslo platební karty",
+      "few": "čísla platebních karet",
+      "many": "čísla platební karty",
+      "other": "čísel platebních karet"
+    },
+    "ip_address": {
+      "one": "IP adresa",
+      "few": "IP adresy",
+      "many": "IP adresy",
+      "other": "IP adres"
+    }
   },
   "catalog": {
     "blurbs": {
@@ -780,8 +988,12 @@
     }
   },
   "imports": {
-    "addedOne": "Přidáno do této konverzace.",
-    "addedMany": "Soubory přidané do této konverzace: %{count}.",
+    "added": {
+      "one": "Přidáno do této konverzace.",
+      "few": "Do této konverzace byly přidány %{count} soubory.",
+      "many": "Do této konverzace bylo přidáno %{count} souboru.",
+      "other": "Do této konverzace bylo přidáno %{count} souborů."
+    },
     "unsupported": "Tyto typy souborů nejsou podporovány.",
     "capFull": "Tato konverzace už má %{limit} přiložených souborů. Chcete-li přidat další, některé odeberte.",
     "capRest": "Konverzace pojme až %{limit} přiložených souborů; zbytek zůstal nepřečtený.",
@@ -862,6 +1074,20 @@
           "lead": "Začněte s prázdnou složkou.",
           "body": "Propojte ji teď a soubory přidejte později. Chat může dál ukládat soubory i po dosažení limitu načítání."
         }
+      },
+      "v1_7": {
+        "packs": {
+          "lead": "Recipes pro tvou práci.",
+          "body": "Přidej balíček pro právo, účetnictví, správu nemovitostí, zdravotnictví, HR, výzkum, veřejnou správu, compliance nebo marketing. Jeho Recipes u každého bodu uvádějí dokument."
+        },
+        "meaning": {
+          "lead": "Hledání podle významu.",
+          "body": "Zapni ho v Nastavení a otázky k polici najdou i pasáže, které totéž říkají jinými slovy nebo v jiném jazyce."
+        },
+        "anonymize": {
+          "lead": "Anonymizované kopie.",
+          "body": "Otevři soubor na polici a vytvoř kopii, ve které je každý osobní údaj nahrazen, například [Osoba 1]. Přečti ji a pak ji sdílej."
+        }
       }
     }
   },
@@ -893,10 +1119,27 @@
     "writing": "Zapisuji, co jste řekli…",
     "nothingHeard": "Rebost nic neslyšel. Zkontrolujte mikrofon a zkuste to znovu.",
     "micDenied": "Rebost nemůže používat mikrofon. Povolte to v nastavení soukromí systému.",
-    "readingAudio": "Čtení zvuku: %{done} z %{total} minut",
+    "readingAudio": {
+      "one": "Čtení zvuku: %{done} z %{count} minuty",
+      "few": "Čtení zvuku: %{done} z %{count} minut",
+      "many": "Čtení zvuku: %{done} z %{count} minuty",
+      "other": "Čtení zvuku: %{done} z %{count} minut"
+    },
     "unsupportedAudio": "Tento zvukový formát není podporován. Použijte MP3, M4A, WAV, FLAC nebo OGG.",
     "failed": "Rebost nedokázal převést řeč na text. Zkuste to znovu.",
     "off": "Hlas je vypnutý. Zapněte ho v Nastavení."
+  },
+  "ocr": {
+    "heading": "Jazyky naskenovaných dokumentů",
+    "included": "Součást Rebostu",
+    "remove": "Odebrat",
+    "add": "Přidat jazyk",
+    "addHelp": "Stáhne se z projektu Tesseract na GitHubu. Každý jazyk čtení skenů trochu zpomalí.",
+    "choose": "Vybrat…",
+    "reread": "Znovu přečíst naskenované dokumenty",
+    "rereadHelp": "Soubory přečtené jako obrázek mohou rozpoznat text v novém jazyce.",
+    "rereadButton": "Přečíst znovu",
+    "rereadStarted": "Naskenované dokumenty se čtou znovu."
   },
   "lookup": {
     "placeholder": "Hledat v názvech a obsahu",
@@ -921,5 +1164,40 @@
     "ready": "Přepis je připraven",
     "hint": "Zkontrolujte zadání a stiskněte Odeslat pro vytvoření zápisu.",
     "transcribing": "Přepisuji nahrávku…"
+  },
+  "anonymize": {
+    "action": "Anonymizovaná kopie…",
+    "title": "Anonymizovaná kopie",
+    "warning": "Automatické rozpoznávání může některé osobní údaje přehlédnout. Před sdílením si kopii přečtěte.",
+    "replace": "Nahradit v kopii",
+    "times": {
+      "one": "%{count}krát",
+      "few": "%{count}krát",
+      "many": "%{count}krát",
+      "other": "%{count}krát"
+    },
+    "preview": "Náhled",
+    "save": "Uložit kopii",
+    "saved": "Soubor %{file} byl uložen na polici.",
+    "fileName": "%{name} (anonymizováno)",
+    "labels": {
+      "name": "Osoba",
+      "email": "E-mail",
+      "phone": "Telefon",
+      "iban": "IBAN",
+      "nif": "NIF",
+      "nie": "NIE",
+      "credit_card": "Karta",
+      "ip_address": "IP",
+      "ssn": "SSN"
+    }
+  },
+  "search": {
+    "title": "Hledání podle významu",
+    "help": "Rebost najde i úryvky, které odpovídají na otázku jinými slovy nebo v jiném jazyce. Používá dvě malé AI, které běží v tomto počítači. Vyžaduje jednorázové stažení %{size}.",
+    "download": "Stáhnout",
+    "remove": "Odebrat",
+    "installed": "V tomto počítači",
+    "pending": "Zatím nestaženo"
   }
 }

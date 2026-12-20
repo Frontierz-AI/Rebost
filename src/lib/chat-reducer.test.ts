@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { THINKING_MAX_CHARS } from "./text-cap";
 import {
+  NEW_THREAD,
   outboundPlaceholderId,
   pendingForThread,
   reduceChatEvent,
@@ -314,7 +315,7 @@ describe("reduceChatEvent", () => {
 describe("threadIsBusy", () => {
   it("treats an outbound lock as busy before queued arrives", () => {
     expect(threadIsBusy({}, { t1: true }, "t1")).toBe(true);
-    expect(threadIsBusy({}, { new: true }, null)).toBe(true);
+    expect(threadIsBusy({}, { [NEW_THREAD]: true }, null)).toBe(true);
     expect(threadIsBusy({}, { t1: true }, "t2")).toBe(false);
     expect(threadIsBusy({}, {}, "t1")).toBe(false);
   });

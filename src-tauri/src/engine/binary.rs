@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use super::download;
 use super::pin::{
     current_engine_pin, extract_dir_name, llama_server_file_name, preferred_engine_pin,
-    runtime_for, EnginePin, ENGINE_RELEASE,
+    runtime_for, EnginePin, ENGINE_OPTIONAL_PINS, ENGINE_PINS, ENGINE_RELEASE,
 };
 use super::process::unpack_engine_archive;
 use super::{Engine, EngineState};
@@ -29,30 +29,11 @@ impl Drop for ArchiveDownload<'_> {
 
 impl Engine {
     fn engine_binary(&self, pin: &EnginePin) -> PathBuf {
-        let tagged = self
-            .ctx
+        self.ctx
             .paths
             .engine_dir()
             .join(extract_dir_name(pin))
-            .join(llama_server_file_name());
-        if tagged.exists() {
-            return tagged;
-        }
-        let bundled_accel = current_engine_pin()
-            .map(|bundled| bundled.accelerator)
-            .unwrap_or("");
-        if pin.os != "windows" && bundled_accel == pin.accelerator {
-            let legacy = self
-                .ctx
-                .paths
-                .engine_dir()
-                .join(ENGINE_RELEASE)
-                .join(llama_server_file_name());
-            if legacy.exists() {
-                return legacy;
-            }
-        }
-        tagged
+            .join(llama_server_file_name())
     }
 
     fn pin_is_ready(&self, pin: &EnginePin) -> bool {
@@ -321,6 +302,34 @@ impl Engine {
     }
 }
 
+/// Delete builds an earlier release unpacked and folders an interrupted
+/// unpack left. Everything else in the engine folder stays, OCR packs included.
+pub(super) fn remove_old_builds(engine_dir: &Path) {
+    let current: Vec<String> = ENGINE_PINS
+        .iter()
+        .chain(ENGINE_OPTIONAL_PINS)
+        .map(extract_dir_name)
+        .collect();
+    let Ok(entries) = std::fs::read_dir(engine_dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let path = entry.path();
+        let old = entry.file_type().is_ok_and(|kind| kind.is_dir())
+            && !current.contains(&name)
+            && (name.starts_with("extract-tmp-")
+                || super::process::find_llama_server(&path).is_some());
+        if !old {
+            continue;
+        }
+        match std::fs::remove_dir_all(&path) {
+            Ok(()) => log::info!("removed old AI engine folder {name}"),
+            Err(error) => log::warn!("could not remove old AI engine folder {name}: {error}"),
+        }
+    }
+}
+
 /// Publish the readiness sidecar last so an interrupted install is retried.
 fn install_runtime_files(source: &Path, target: &Path, sidecar: &str) -> Result<()> {
     let source = source.canonicalize()?;
@@ -443,6 +452,31 @@ mod tests {
         assert!(!found.delete_after_unpack);
         assert!(resolve_local_archive(None, None).is_none());
         assert!(resolve_local_archive(Some(std::ffi::OsString::new()), Some(&archive)).is_some());
+    }
+
+    #[test]
+    fn only_old_builds_and_unpack_leftovers_are_removed() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = dir.path();
+        let current = extract_dir_name(current_engine_pin().unwrap());
+        for build in [current.as_str(), "1.1.1-metal", "b5000"] {
+            let bin = engine.join(build).join("bin");
+            std::fs::create_dir_all(&bin).unwrap();
+            std::fs::write(bin.join(llama_server_file_name()), b"x").unwrap();
+        }
+        std::fs::create_dir_all(engine.join("extract-tmp-cpu")).unwrap();
+        std::fs::create_dir_all(engine.join("tessdata")).unwrap();
+        std::fs::write(engine.join("tessdata").join("eng.traineddata"), b"x").unwrap();
+        std::fs::write(engine.join("llama-server.pid"), b"1").unwrap();
+        remove_old_builds(engine);
+        let mut left: Vec<String> = std::fs::read_dir(engine)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        left.sort();
+        let mut expected = vec![current, "llama-server.pid".into(), "tessdata".into()];
+        expected.sort();
+        assert_eq!(left, expected);
     }
 
     #[test]

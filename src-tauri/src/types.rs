@@ -31,26 +31,20 @@ pub enum DocStatus {
 #[serde(rename_all = "camelCase")]
 pub struct DocumentMeta {
     pub id: String,
-    #[serde(alias = "shelf_id")]
     pub shelf_id: String,
-    #[serde(alias = "source_id")]
     pub source_id: String,
-    #[serde(alias = "source_type")]
     pub source_type: SourceType,
     /// Absolute path of the original file.
     pub path: String,
     /// Path relative to its source root (managed folder or linked folder).
-    #[serde(alias = "rel_path")]
     pub rel_path: String,
-    #[serde(alias = "file_name")]
     pub file_name: String,
     /// Lowercased extension, e.g. "pdf".
     pub format: String,
-    #[serde(alias = "size_bytes")]
     pub size_bytes: u64,
     /// Filesystem mtime in milliseconds since the Unix epoch. `0` if unknown
     /// (older registries).
-    #[serde(default, alias = "mtime_ms")]
+    #[serde(default)]
     pub mtime_ms: u64,
     /// Content hash (`sha256:…`) of the last processed version.
     pub hash: String,
@@ -58,20 +52,14 @@ pub struct DocumentMeta {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
     /// Number of searchable passages currently in the index.
-    #[serde(alias = "passage_count")]
     pub passage_count: u32,
     /// Pages (or sheets/slides) if known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pages: Option<u32>,
     /// Total personal-information matches (details live on the Card).
-    #[serde(alias = "pii_total")]
     pub pii_total: u32,
     /// Per-category counts, for table filtering and Shelf aggregates.
-    #[serde(
-        default,
-        skip_serializing_if = "BTreeMap::is_empty",
-        alias = "pii_categories"
-    )]
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub pii_categories: BTreeMap<String, u32>,
     /// Text came from local OCR rather than a native text layer.
     #[serde(default)]
@@ -81,13 +69,12 @@ pub struct DocumentMeta {
     #[serde(default)]
     pub extraction: u32,
     /// RFC 3339.
-    #[serde(alias = "updated_at")]
     pub updated_at: String,
     /// Display label of the source ("Imported" or the linked folder name).
-    #[serde(alias = "source_label")]
     pub source_label: String,
-    /// Rebost wrote this file from a Chat answer. Later answers must not treat
-    /// it as independent evidence. Missing in older registries means false.
+    /// Rebost wrote this file: a Chat answer or an anonymized copy. Later
+    /// answers must not treat it as independent evidence. Missing in older
+    /// registries means false.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub written_by_rebost: bool,
     /// Ids this file had before Chat moved it on its Shelf, so citations
@@ -143,7 +130,7 @@ pub struct Passage {
 }
 
 /// Aggregated Shelf statistics for the overview header.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ShelfStats {
     pub files: u32,
@@ -152,14 +139,12 @@ pub struct ShelfStats {
     pub errors: u32,
     /// Process jobs accepted but not yet taken by a worker. Live only; not in
     /// `documents.json`.
-    #[serde(default)]
     pub waiting: u32,
-    #[serde(alias = "files_with_pii")]
     pub files_with_pii: u32,
     pub pii: PiiSummaryView,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize)]
 pub struct PiiSummaryView {
     pub total: u32,
     pub categories: BTreeMap<String, u32>,
@@ -183,23 +168,21 @@ pub struct SourcePassage {
     pub anchor: Option<SourceAnchor>,
     /// "S1", "S2"… as cited in the answer.
     pub sid: String,
-    #[serde(alias = "document_id")]
     pub document_id: String,
-    #[serde(alias = "shelf_id")]
     pub shelf_id: String,
     pub title: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub section: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none", alias = "page_start")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub page_start: Option<u32>,
-    #[serde(default, skip_serializing_if = "Option::is_none", alias = "page_end")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub page_end: Option<u32>,
     /// Passage text for the prompt. Cleared when a message is stored.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub body: String,
     pub path: String,
     pub score: f32,
-    /// The file was written by Rebost from an earlier answer, not by a person.
+    /// The file was written by Rebost, not by a person.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub written_by_rebost: bool,
 }

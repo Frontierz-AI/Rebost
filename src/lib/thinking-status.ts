@@ -46,22 +46,22 @@ function clipFile(file?: string | null): string {
   return name.length > 56 ? `${name.slice(0, 55)}…` : name;
 }
 
-export function openingStatusLine(file?: string | null): string {
+function openingStatusLine(file?: string | null): string {
   const name = clipFile(file);
   return name ? t("thinking.openingNamed", { file: name }) : THINKING_STATUS.opening;
 }
 
-export function aroundStatusLine(file?: string | null): string {
+function aroundStatusLine(file?: string | null): string {
   const name = clipFile(file);
   return name ? t("thinking.aroundNamed", { file: name }) : THINKING_STATUS.around;
 }
 
-export function pageStatusLine(file?: string | null): string {
+function pageStatusLine(file?: string | null): string {
   const name = clipFile(file);
   return name ? t("thinking.pageNamed", { file: name }) : THINKING_STATUS.page;
 }
 
-export function writingStatusLine(file?: string | null): string {
+function writingStatusLine(file?: string | null): string {
   const name = clipFile(file);
   return name ? t("thinking.writingNamed", { file: name }) : THINKING_STATUS.writing;
 }
@@ -116,7 +116,7 @@ export function thinkingStatusLines(input: {
 /** How many look-through steps to keep on a message. */
 export const ACTIVITY_MAX_STEPS = 24;
 
-export function isRepeatableActivityStage(stage: ChatPrepareStage): boolean {
+function isRepeatableActivityStage(stage: ChatPrepareStage): boolean {
   return stage === "opening" || stage === "around";
 }
 

@@ -120,6 +120,12 @@
     await finish();
   }
 
+  /** The organization chose the AI: there is nothing to pick or download. */
+  function next() {
+    if (app.settings?.policy?.ai) void finish();
+    else step = "model";
+  }
+
   async function finish() {
     try {
       await api.finishOnboarding();
@@ -205,11 +211,7 @@
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          class="btn-amber mt-9 !px-7 !py-2.5 !text-[14px]"
-          onclick={() => (step = "model")}
-        >
+        <button type="button" class="btn-amber mt-9 !px-7 !py-2.5 !text-[14px]" onclick={next}>
           {t("onboarding.continue")}
         </button>
       </div>

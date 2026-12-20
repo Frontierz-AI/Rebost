@@ -1,10 +1,10 @@
 <script lang="ts">
   import { formatBytes, userFacingError } from "$lib/api";
-  import { dialogPanel, overlay } from "$lib/motion";
-  import { focusTrap } from "$lib/focus-trap";
+  import { dialogPanel } from "$lib/motion";
   import { t } from "$lib/i18n.svelte";
   import { app, turnOnVoice } from "$lib/stores.svelte";
   import DownloadProgress from "./DownloadProgress.svelte";
+  import Modal from "./Modal.svelte";
 
   let { audio, finish }: { audio: boolean; finish: (ok: boolean) => void } = $props();
   const installed = $derived(!!app.settings?.voice.installed);
@@ -31,16 +31,10 @@
   }
 </script>
 
-<div
-  class="fixed inset-0 z-40 flex items-center justify-center bg-navy-950/25 p-6 dark:bg-black/50"
-  role="dialog"
-  aria-modal="true"
+<Modal
+  class="items-center justify-center p-6"
   aria-labelledby="voice-offer-title"
-  tabindex="-1"
-  use:focusTrap
-  transition:overlay
-  onclick={(e) => e.target === e.currentTarget && finish(false)}
-  onkeydown={(e) => e.key === "Escape" && finish(false)}
+  onClose={() => finish(false)}
 >
   <div
     class="card max-h-full w-full max-w-[440px] overflow-auto shadow-pop dark:shadow-none"
@@ -73,4 +67,4 @@
       </button>
     </div>
   </div>
-</div>
+</Modal>

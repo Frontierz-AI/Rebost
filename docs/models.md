@@ -45,10 +45,24 @@ The models folder defaults to `<app-data>/models/`. Settings → Where AIs are k
 - A chosen folder is never created. When it is missing (an unplugged drive), downloads, image support, Use and Remove refuse with `models-folder-missing`, the engine reports that code, and nothing installed is forgotten. Settings offers Try again (`models_folder_recheck`), another folder (a folder that already holds the files is adopted without copying), or Rebost's own folder, which forgets the AIs it can't reach after a confirm.
 - Free space (`MachineProfile::free_disk_bytes`) is measured on the drive that holds the models folder: the mount point that is the longest prefix of its path. A download (AI or image file) whose remaining bytes don't fit stops before it starts; a leftover `.part` counts only the space it already takes on disk. Right before each download the models folder is checked again, so a drive unplugged mid-install fails cleanly instead of a folder being created in its place.
 - Reset deletes installed AIs' files in a chosen folder by name; the folder and anything else in it stay.
+- An organization's policy ([deployment.md](deployment.md)) can name the folder and the AI instead (`src-tauri/src/policy.rs`). Rebost only reads that folder: install, Use, Remove, image support, folder changes, voice downloads and Explore refuse with `set-by-organization`, and launch neither finishes a move nor forgets AIs. `settings.json` keeps the person's own folder and AIs for when the policy goes.
 
 ## Licenses
 
 The app is MIT. Weights are not. The UI shows the upstream license before download. Gemma has its own terms; Apache-2.0/MIT models are still not covered by Rebost's MIT grant. See [licensing.md](licensing.md).
+
+## Search models
+
+Settings → Answers → Search by meaning downloads two pinned files into the models folder, so a chosen folder, a move and Reset treat them like an AI ([ADR 0004](adr/0004-search-by-meaning.md)):
+
+| Model | Hugging Face repository | Size | License |
+| ----- | ----------------------- | ---- | ------- |
+| EmbeddingGemma 300M (Google), quantization-aware Q8_0 | `ggml-org/embeddinggemma-300m-qat-q8_0-GGUF` | 313 MiB | Gemma Terms of Use |
+| Qwen3 Reranker 0.6B (Qwen), Q8_0 | `ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF` | 610 MiB | Apache-2.0 |
+
+Both pin a Hugging Face commit, size and SHA-256 in `src-tauri/src/semantic/mod.rs`. Both are multilingual, so a question finds passages written in another of the 15 UI languages, or in many more. Remove deletes both files and keeps the passage vectors for a later install. A file that goes missing turns search by meaning off at the next start.
+
+Replacing the embedder, its prompts, or how passages are cut means changing `FORMAT` in `search/vectors.rs`, so every file is embedded again. To measure a change, run `cargo test --test retrieval_eval -- --ignored --nocapture` from `src-tauri` with `REBOST_LLAMA_SERVER` (the pinned build's `llama-server`) and `REBOST_SEARCH_MODELS` (a folder with both files): it prints recall and MRR for paraphrased and cross-lingual questions with and without the models, and the timings.
 
 ## Changing the catalog
 

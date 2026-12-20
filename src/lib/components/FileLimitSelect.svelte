@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from "$lib/i18n.svelte";
   import { setShelfFileLimit } from "$lib/stores.svelte";
-  import { FILE_LIMIT_CHOICES, formatCount } from "$lib/shelf-cap";
+  import { FILE_LIMIT_CHOICES } from "$lib/shelf-cap";
 
   let {
     shelfId,
@@ -45,7 +45,7 @@
     >
       {#each choices as choice (choice)}
         <option value={choice}>
-          {t("shelves.fileLimitChoice", { count: formatCount(choice) })}
+          {t("shelves.fileLimitChoice", { count: choice })}
         </option>
       {/each}
     </select>
@@ -61,6 +61,6 @@
     </svg>
   </span>
   <p id={hintId} class="text-[11.5px] text-ink-faint">
-    {over ? t("shelves.fileLimitOver", { count: formatCount(files) }) : t("shelves.fileLimitHint")}
+    {over ? t("shelves.fileLimitOver", { count: files }) : t("shelves.fileLimitHint")}
   </p>
 </div>

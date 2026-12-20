@@ -11,6 +11,7 @@ import {
   type SavedDocument,
 } from "./api";
 import { app, chatState, closeConversation, setNotifier } from "./stores.svelte";
+import { NEW_THREAD } from "./chat-reducer";
 import { applyLocale } from "./i18n.svelte";
 import { popupNativeMenu } from "./native-menu";
 import ChatComposer from "./components/ChatComposer.svelte";
@@ -21,6 +22,7 @@ import RecordingActions from "./components/RecordingActions.svelte";
 import ShelfDocumentTable from "./components/ShelfDocumentTable.svelte";
 import OpenFiles from "./components/OpenFiles.svelte";
 import ChatFile from "./components/ChatFile.svelte";
+import AnonymizeModal from "./components/AnonymizeModal.svelte";
 import ShelvesView from "./views/ShelvesView.svelte";
 import * as files from "./files";
 
@@ -114,7 +116,7 @@ it("highlights literal local results and pins only those files to an editable Ch
   expect(target.textContent).toContain("0:05");
   expect(target.textContent).toContain("Hay más coincidencias");
   target.querySelector<HTMLButtonElement>("section .btn-outline")!.click();
-  expect(chatState.selections.new).toMatchObject({
+  expect(chatState.selections[NEW_THREAD]).toMatchObject({
     shelfId: "s",
     query: "presupuesto",
     files: [{ id: "d_1", hash: "v1" }],
@@ -126,7 +128,7 @@ it("highlights literal local results and pins only those files to an editable Ch
 it("keeps the scope while rewriting and applies the same send rules to Enter and click", () => {
   const onSend = vi.fn();
   const scope = { shelfId: "s", files: [{ id: doc.id, hash: doc.hash, name: doc.fileName }] };
-  chatState.selections.new = scope;
+  chatState.selections[NEW_THREAD] = scope;
   chatState.draft = "Primera pregunta";
   mounted = mount(ChatComposer, {
     target,
@@ -138,7 +140,6 @@ it("keeps the scope while rewriting and applies the same send rules to Enter and
       onSend,
       onStop: vi.fn(),
       onChooseShelf: vi.fn(),
-      onAutoResize: vi.fn(),
     },
   });
   flushSync();
@@ -155,14 +156,14 @@ it("keeps the scope while rewriting and applies the same send rules to Enter and
   write("");
   expect(send.disabled).toBe(true);
   enter();
-  chatState.imports.new = 1;
+  chatState.imports[NEW_THREAD] = 1;
   write("¿Quién confirma los plazos?");
   expect(send.disabled).toBe(true);
   enter();
   expect(onSend).not.toHaveBeenCalled();
-  chatState.imports.new = 0;
+  chatState.imports[NEW_THREAD] = 0;
   flushSync();
-  expect(chatState.selections.new).toEqual(scope);
+  expect(chatState.selections[NEW_THREAD]).toEqual(scope);
   expect(send.disabled).toBe(false);
   enter();
   expect(onSend).toHaveBeenCalledOnce();
@@ -232,9 +233,7 @@ it("opens a transcript at the beginning, plays one time mark and keeps the recor
   target.querySelector<HTMLButtonElement>("button[aria-label*='0:05']")!.click();
   await vi.waitFor(() => expect(target.querySelector("audio")?.src).toBe("blob:clip"));
   expect(play).toHaveBeenCalledWith("s", "d_1", "v1", 5000);
-  target
-    .querySelector("[role=dialog]")!
-    .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  target.querySelector("dialog")!.dispatchEvent(new Event("cancel", { cancelable: true }));
   await vi.waitFor(() => expect(revoke).toHaveBeenCalledWith("blob:clip"));
   minutes!.click();
   expect(chatState.activeThreadId).toBe("t");
@@ -464,4 +463,48 @@ it("recovers a fenced page on a Shelf without opening a chooser or changing anot
   expect(save).toHaveBeenCalledExactlyOnceWith("t_a", "m_page", "html");
   expect(copy).not.toHaveBeenCalled();
   expect(chatState.messages[0]?.saved).toBeUndefined();
+});
+
+it("previews an anonymized copy and saves it with the replacements left on", async () => {
+  const toast = vi.fn();
+  setNotifier(toast);
+  vi.spyOn(api, "documentAnonymizePreview").mockResolvedValue({
+    hash: "v1",
+    items: [
+      { category: "name", value: "Ana García", placeholder: "[Persona 1]", count: 2 },
+      { category: "email", value: "ana@example.com", placeholder: "[Correo 1]", count: 1 },
+    ],
+    pieces: [
+      { text: "Nombre: " },
+      { text: "Ana García", item: 0 },
+      { text: ", " },
+      { text: "ana@example.com", item: 1 },
+      { text: ". Firma " },
+      { text: "ANA GARCÍA", item: 0 },
+    ],
+  });
+  const save = vi.spyOn(api, "documentAnonymizeSave").mockResolvedValue("meeting (anonimizado).md");
+  const onClose = vi.fn();
+  mounted = mount(AnonymizeModal, { target, props: { doc, onClose } });
+  const preview = () => target.querySelector("pre")!.textContent;
+  await vi.waitFor(() =>
+    expect(preview()).toBe("Nombre: [Persona 1], [Correo 1]. Firma [Persona 1]"),
+  );
+  expect(target.textContent).toContain("[Persona 1] · 2 veces");
+  expect(target.textContent).toContain("[Correo 1] · 1 vez");
+  const boxes = target.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+  expect([...boxes].map((box) => box.checked)).toEqual([true, true]);
+  boxes[1]!.click();
+  flushSync();
+  expect(preview()).toBe("Nombre: [Persona 1], ana@example.com. Firma [Persona 1]");
+  const format = target.querySelector("select")!;
+  expect(format.value).toBe("docx");
+  format.value = "md";
+  format.dispatchEvent(new Event("change"));
+  [...target.querySelectorAll("button")]
+    .find((b) => b.textContent?.trim() === "Guardar copia")!
+    .click();
+  await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  expect(save).toHaveBeenCalledExactlyOnceWith("s", "d_1", "v1", [1], "md");
+  expect(toast).toHaveBeenCalledWith("meeting (anonimizado).md se ha guardado en el estante.");
 });

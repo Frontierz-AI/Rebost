@@ -162,6 +162,9 @@ textarea,
   .label {
     @apply text-[11px] font-semibold tracking-wide text-ink-faint uppercase;
   }
+  .scrim {
+    @apply bg-navy-950/25 dark:bg-black/50;
+  }
 
   /* Fluent on Windows: 4px controls, 32px buttons, flat 8px cards. In this
      layer so a utility on one element still wins. */

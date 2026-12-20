@@ -9,6 +9,9 @@
 //! 2. lexical-overlap check (at least one meaningful query token must
 //!    literally appear in the passage — fuzzy-only matches don't clear),
 //! 3. per-file cap so one document cannot fill every slot, then a hard cap.
+//!
+//! With the search models installed, `hybrid` keeps what the reranker finds
+//! relevant as well as what clears steps 1 and 2, then applies step 3.
 
 use std::collections::{HashMap, HashSet};
 
@@ -102,10 +105,21 @@ fn overlaps(query_tokens: &[String], haystacks: &[&str]) -> bool {
 /// overlap check (attachment / "summarize this") but still applies per-file
 /// caps. `preserve_order` keeps RRF ranking.
 pub fn gate_passages(
-    mut hits: Vec<SourcePassage>,
+    hits: Vec<SourcePassage>,
     query_tokens: &[String],
     named_document_ids: &[String],
     caps: GateCaps,
+    preserve_order: bool,
+) -> Vec<SourcePassage> {
+    let relevant = relevant_passages(hits, query_tokens, caps.relative_floor, preserve_order);
+    cap_per_file(relevant, named_document_ids, caps)
+}
+
+/// Steps 1 and 2: the hits that clear the score cut and the overlap check.
+pub fn relevant_passages(
+    mut hits: Vec<SourcePassage>,
+    query_tokens: &[String],
+    relative_floor: f32,
     preserve_order: bool,
 ) -> Vec<SourcePassage> {
     if !preserve_order {
@@ -117,22 +131,31 @@ pub fn gate_passages(
     if top <= 0.0 {
         return Vec::new();
     }
+    hits.into_iter()
+        .filter(|hit| relative_floor <= 0.0 || hit.score >= top * relative_floor)
+        .filter(|hit| {
+            let haystacks = [
+                hit.title.as_str(),
+                hit.section.as_deref().unwrap_or(""),
+                hit.body.as_str(),
+                hit.path.as_str(),
+            ];
+            overlaps(query_tokens, &haystacks)
+        })
+        .collect()
+}
+
+/// Step 3: the per-file caps (higher for named files) and the hard cap, in
+/// the order given, then S1, S2… in that order.
+pub fn cap_per_file(
+    hits: Vec<SourcePassage>,
+    named_document_ids: &[String],
+    caps: GateCaps,
+) -> Vec<SourcePassage> {
     let named: HashSet<&str> = named_document_ids.iter().map(String::as_str).collect();
     let mut per_doc: HashMap<String, usize> = HashMap::new();
     let mut kept: Vec<SourcePassage> = Vec::new();
     for hit in hits {
-        if caps.relative_floor > 0.0 && hit.score < top * caps.relative_floor {
-            continue;
-        }
-        let haystacks = [
-            hit.title.as_str(),
-            hit.section.as_deref().unwrap_or(""),
-            hit.body.as_str(),
-            hit.path.as_str(),
-        ];
-        if !overlaps(query_tokens, &haystacks) {
-            continue;
-        }
         let cap = if named.contains(hit.document_id.as_str()) {
             caps.max_per_named
         } else {
