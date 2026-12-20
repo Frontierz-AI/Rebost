@@ -10,7 +10,7 @@ pnpm tauri build
 
 That writes an unsigned DMG, NSIS, or Linux AppImage/.deb/.rpm for this machine. Gatekeeper will warn on macOS.
 
-Signed builds need the maintainers' credentials, which are not in this repository. On a Mac, `scripts/release-macos.sh` reads them from the login Keychain. Each variable is a generic password with the service `rebost-release` and the variable name as the account: `APPLE_SIGNING_IDENTITY`, `APPLE_TEAM_ID`, `APPLE_ID`, `APPLE_PASSWORD`, `TAURI_SIGNING_PRIVATE_KEY`, and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` if the key has a password. Ending the command with `-w` makes `security` ask for the value, which keeps it out of the shell history. That prompt keeps only 128 characters, so pass the updater key from its file:
+Signed builds need the maintainers' credentials, which are not in this repository. On a Mac, `scripts/release-macos.sh` reads them from the login Keychain. Each variable is a generic password with the service `rebost-release` and the variable name as the account: `APPLE_SIGNING_IDENTITY`, `APPLE_TEAM_ID`, `APPLE_ID`, `APPLE_PASSWORD`, `TAURI_SIGNING_PRIVATE_KEY`, and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` if the key has a password. Each value must be one line of printable text, because `security` returns anything else as hex. Ending the command with `-w` makes `security` ask for the value, which keeps it out of the shell history. That prompt keeps only 128 characters, so pass the updater key from the file that `pnpm tauri signer generate` wrote, which is one line of base64:
 
 ```bash
 security add-generic-password -U -s rebost-release -a APPLE_PASSWORD -w
