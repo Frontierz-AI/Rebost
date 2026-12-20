@@ -198,17 +198,19 @@ mod tests {
     fn every_key_is_read_and_unknown_ones_are_logged() {
         drop(logged());
         let dir = tempfile::tempdir().unwrap();
+        let shared = dir.path().join("Shared");
         let file = write(
             &dir.path().join("policy.json"),
-            r#"{"online": false, "modelsFolder": "/Shared/AI", "model": "qwen.gguf",
-                "updates": false, "telemetry": true}"#,
+            &serde_json::json!({"online": false, "modelsFolder": shared, "model": "qwen.gguf",
+                "updates": false, "telemetry": true})
+            .to_string(),
         );
         let policy = Policy::read(&[file.clone(), dir.path().join("absent.json")]);
         assert_eq!(
             policy,
             Policy {
                 online: Some(false),
-                models_folder: Some("/Shared/AI".into()),
+                models_folder: Some(shared),
                 model: Some("qwen.gguf".into()),
                 updates: Some(false),
                 unreadable: None,
