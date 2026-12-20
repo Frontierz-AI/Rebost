@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Signed, notarized macOS DMG. Loads gitignored .env.signing so you do not
-# type the notary password each time.
+# Signed, notarized macOS DMG. Reads the signing credentials from the login
+# Keychain (docs/signing.md).
 #
 #   ./scripts/release-macos.sh
 #
@@ -12,21 +12,19 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-if [[ ! -f .env.signing ]]; then
-  echo "Missing .env.signing (gitignored). See .env.example." >&2
-  exit 1
-fi
-
-set -a
-# shellcheck disable=SC1091
-source .env.signing
-set +a
-
-: "${APPLE_SIGNING_IDENTITY:?Set APPLE_SIGNING_IDENTITY in .env.signing}"
-: "${APPLE_ID:?Set APPLE_ID in .env.signing}"
-: "${APPLE_PASSWORD:?Set APPLE_PASSWORD in .env.signing}"
-: "${APPLE_TEAM_ID:?Set APPLE_TEAM_ID in .env.signing}"
-: "${TAURI_SIGNING_PRIVATE_KEY:?Set TAURI_SIGNING_PRIVATE_KEY in .env.signing (in-app updater)}"
+# Every program the build runs inherits these, so export only what Tauri needs
+# to sign the app, notarize it and sign the updater archive.
+keychain() { security find-generic-password -s rebost-release -a "$1" -w 2>/dev/null; }
+for name in APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID TAURI_SIGNING_PRIVATE_KEY; do
+  value="$(keychain "$name")" || {
+    echo "Missing ${name} in the login Keychain (service rebost-release). See docs/signing.md." >&2
+    exit 1
+  }
+  export "$name=$value"
+done
+# Empty when the key has no password, as the release workflows pass it.
+TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$(keychain TAURI_SIGNING_PRIVATE_KEY_PASSWORD || true)"
+export TAURI_SIGNING_PRIVATE_KEY_PASSWORD
 
 # Matches bundle.macOS.minimumSystemVersion: the UI needs the WebKit of Safari 16.4,
 # which macOS 13.3 is the first to ship by default.
