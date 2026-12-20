@@ -69,11 +69,11 @@ Spawn flags follow the machine and the loaded file (`src-tauri/src/engine/tune.r
 
 The pinned release includes the [upstream fix for older Metal toolchains](https://github.com/ggml-org/llama.cpp/pull/31360).
 
-Extracted binaries live in `engine/<release>-<accelerator>/` (for example `1.2.0-metal`, `1.2.0-cuda`). An older `engine/<release>/` folder is still used for the bundled pin.
+Extracted binaries live in `engine/<release>-<accelerator>/` (for example `1.2.0-metal`, `1.2.0-cuda`). At startup Rebost deletes the folders of other releases and any unpack folder an interrupted install left; OCR packs in `engine/tessdata/` stay.
 
 ## First run
 
-1. If `engine/<release>-<accelerator>/llama-server` (`.exe` on Windows) exists, use it. CUDA pins also need the CUDA runtime sidecar for their platform present. The bundled pin also accepts the older `engine/<release>/` layout.
+1. If `engine/<release>-<accelerator>/llama-server` (`.exe` on Windows) exists, use it. CUDA pins also need the CUDA runtime sidecar for their platform present.
 2. Else if the host matches an optional GPU pin, download that archive (and the matching CUDA runtime on NVIDIA systems).
 3. Else if `REBOST_ENGINE_ARCHIVE` is set, unpack that archive and SHA-256-verify it (tests / air-gapped). Used for the bundled pin only.
 4. Else if the installer bundled the pin, unpack it in place. Signed Mac builds re-sign Mach-O inside it for notarization, so that archive is **not** checked against the GitHub pin SHA.
@@ -100,6 +100,17 @@ Speech to text is whisper.cpp, compiled into the Rebost binary by `whisper-rs` (
 
 ggml would otherwise compile for the build machine's processor (`-march=native`); `src-tauri/.cargo/config.toml` sets `GGML_NATIVE=OFF`, so x86_64 builds target AVX2/FMA/F16C and `voice::cpu_supported` hides voice on processors without them. Windows on Arm builds whisper.cpp with Visual Studio's ClangCL toolset (`release-windows.yml`), because ggml refuses MSVC on ARM.
 
-The model is OpenAI Whisper `small`, multilingual, from whisper.cpp's own GGML conversion. `MODEL_URL` in `src-tauri/src/voice/mod.rs` pins a Hugging Face commit, with `MODEL_SIZE` and `MODEL_SHA256`; `Engine::download_voice` reuses the AI download (resume, stall detection, SHA-256 check, `rebost://download` with id `voice`) into the models folder, so a chosen folder, a move, and Reset treat it like an AI file (`Settings::model_files`). A model file that goes missing turns voice off at the next start.
+The model is OpenAI Whisper `small`, multilingual, from whisper.cpp's own GGML conversion. `voice::MODEL` in `src-tauri/src/voice/mod.rs` pins a Hugging Face commit, with its size and SHA-256; `Engine::download_pinned` reuses the AI download (resume, stall detection, SHA-256 check, `rebost://download` with id `voice`) into the models folder, so a chosen folder, a move, and Reset treat it like an AI file (`Settings::model_files`). A model file that goes missing turns voice off at the next start.
 
 The Whisper context loads on the first dictation or audio file and is dropped after a minute idle. Dictation transcribes the whole recording in one pass; audio files go five minutes at a time on their own ingest worker. Language is detected per recording unless Settings → Voice → Spoken language pins one.
+
+## Search engines
+
+Search by meaning (Settings → Answers, [ADR 0004](adr/0004-search-by-meaning.md)) runs two more `llama-server` processes from the build Chat runs on, one per model, each on its own loopback port with its own per-launch API key (`src-tauri/src/semantic/mod.rs`). Chat's engine hands its binary over each time it starts; a search server starts on first use after that and stops after five idle minutes, or when Chat's engine stops (closing Rebost, switching AIs, moving the models folder). On Apple Silicon each starts in about three seconds; the first start after install also compiles GPU shaders and takes about fifteen.
+
+- **Embedder**, EmbeddingGemma 300M: `--embedding --pooling mean` (the pooling it was trained with), `/v1/embeddings`, 768 dimensions. Questions go as `task: search result | query: …` and passages as `title: … | text: …`, its retrieval prompts.
+- **Reranker**, Qwen3 Reranker 0.6B: `--rerank`, `/v1/rerank`. The GGUF carries Qwen3's rerank template, which llama-server fills in; scores are 0–1. Passages are clipped to 1,000 characters.
+- Both run with `-c 4096 -np 2 -b 2048 -ub 2048`: two requests at a time, each up to 2,048 tokens, with a whole input in one batch, which embedding and reranking require. They add `--device none --no-op-offload` when Chat runs CPU-only. llama-server does not truncate: an input it turns down as too long is sent again alone at half the length, and a passage still turned down at 100 characters gets the zero vector, which matches nothing.
+- Pid files are per server (`engine/llama-server.pid` for Chat, `engine/llama-server-embed.pid`, `engine/llama-server-rerank.pid`). Starting or stopping Chat's engine stops copies a crash left behind, never a server this process still runs. Logs: `logs/search-embed.log`, `logs/search-rerank.log`.
+
+The models are pinned like the voice model (`semantic::EMBEDDER`, `semantic::RERANKER`) and downloaded through `Engine::download_pinned` with ids `search-embedder` and `search-reranker`.

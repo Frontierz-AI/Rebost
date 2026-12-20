@@ -49,8 +49,12 @@ pub async fn voice_turn_on(
     ingestor: State<'_, Ingestor>,
 ) -> CmdResult<SettingsView> {
     if read_lock(&ctx.settings).voice_model.is_none() {
-        let file = engine.download_voice().await.map_err(friendly)?;
-        ctx.update_settings(|settings| settings.voice_model = Some(file))
+        if !crate::voice::cpu_supported() {
+            return Err(friendly("voice-cpu"));
+        }
+        let model = &crate::voice::MODEL;
+        engine.download_pinned(model).await.map_err(friendly)?;
+        ctx.update_settings(|settings| settings.voice_model = Some(model.file.into()))
             .map_err(friendly)?;
     }
     ctx.update_settings(|settings| settings.voice_enabled = true)
@@ -73,9 +77,7 @@ pub fn voice_turn_off(ctx: State<'_, Arc<Ctx>>) -> CmdResult<SettingsView> {
 /// Turn voice off and delete its model.
 #[tauri::command]
 pub fn voice_remove(ctx: State<'_, Arc<Ctx>>) -> CmdResult<SettingsView> {
-    if ctx.models_folder_missing() {
-        return Err(friendly(crate::models_folder::MISSING));
-    }
+    let dir = ctx.ready_models_dir().map_err(friendly)?;
     let mut removed = None;
     ctx.update_settings(|settings| {
         removed = settings.voice_model.take();
@@ -85,7 +87,7 @@ pub fn voice_remove(ctx: State<'_, Arc<Ctx>>) -> CmdResult<SettingsView> {
     cancel_recording(&ctx);
     ctx.voice.unload();
     if let Some(file) = removed {
-        if let Err(error) = std::fs::remove_file(ctx.models_dir().join(&file)) {
+        if let Err(error) = std::fs::remove_file(dir.join(&file)) {
             if error.kind() != std::io::ErrorKind::NotFound {
                 log::warn!("could not remove {file}: {error}");
             }
@@ -110,7 +112,7 @@ pub fn voice_set_language(ctx: State<'_, Arc<Ctx>>, language: Option<String>) ->
 /// Start listening. Level events (`rebost://voice-level`) drive the meter.
 #[tauri::command]
 pub fn voice_dictate_start(ctx: State<'_, Arc<Ctx>>) -> CmdResult<()> {
-    if !read_lock(&ctx.settings).voice_ready() {
+    if !ctx.voice_ready() {
         return Err(friendly("voice-off"));
     }
     let mut recording = mutex_lock(&ctx.voice.recording);

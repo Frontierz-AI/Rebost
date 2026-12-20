@@ -13,9 +13,13 @@
 //! - Repackaged builds (the AUR's `rebost-bin`) ship a [`MARKER_FILE`] next
 //!   to the bundled resources (`/usr/lib/Rebost/package-manager`). Its first
 //!   line names the package manager for the log.
+//! - An organization's policy with `updates: false` turns updates off
+//!   however the copy was installed: its IT department installs new releases.
 
 use std::path::Path;
 use std::sync::OnceLock;
+
+use crate::policy::Policy;
 
 /// File a repackaged build installs in Tauri's resource folder.
 pub const MARKER_FILE: &str = "package-manager";
@@ -30,6 +34,8 @@ pub enum UpdateSource {
     SoftwareCentre,
     /// A system package manager, named by the marker file.
     PackageManager(String),
+    /// The organization's IT department.
+    Organization,
 }
 
 impl UpdateSource {
@@ -39,6 +45,7 @@ impl UpdateSource {
             UpdateSource::App => "app",
             UpdateSource::SoftwareCentre => "softwareCentre",
             UpdateSource::PackageManager(_) => "packageManager",
+            UpdateSource::Organization => "organization",
         }
     }
 
@@ -48,6 +55,15 @@ impl UpdateSource {
             UpdateSource::App => None,
             UpdateSource::SoftwareCentre => Some("Flatpak"),
             UpdateSource::PackageManager(name) => Some(name),
+            UpdateSource::Organization => Some("the organization"),
+        }
+    }
+
+    fn under(self, policy: &Policy) -> Self {
+        if policy.updates == Some(false) {
+            UpdateSource::Organization
+        } else {
+            self
         }
     }
 }
@@ -56,12 +72,14 @@ impl UpdateSource {
 pub fn current(app: &tauri::AppHandle) -> &'static UpdateSource {
     static SOURCE: OnceLock<UpdateSource> = OnceLock::new();
     SOURCE.get_or_init(|| {
-        if !cfg!(target_os = "linux") {
-            return UpdateSource::App;
-        }
         use tauri::Manager;
-        let resource_dir = app.path().resource_dir().ok();
-        detect(Path::new(FLATPAK_INFO), resource_dir.as_deref())
+        let installed = if cfg!(target_os = "linux") {
+            let resource_dir = app.path().resource_dir().ok();
+            detect(Path::new(FLATPAK_INFO), resource_dir.as_deref())
+        } else {
+            UpdateSource::App
+        };
+        installed.under(&app.state::<std::sync::Arc<crate::core::Ctx>>().policy)
     })
 }
 
@@ -152,6 +170,30 @@ mod tests {
         let file = dir.path().join("not-a-folder");
         std::fs::write(&file, "").unwrap();
         assert_eq!(detect(&missing, Some(&file)), UpdateSource::App);
+    }
+
+    #[test]
+    fn an_organization_that_turns_updates_off_gets_no_update_check() {
+        let off = Policy {
+            updates: Some(false),
+            ..Default::default()
+        };
+        for installed in [UpdateSource::App, UpdateSource::SoftwareCentre] {
+            let source = installed.under(&off);
+            assert_eq!(source, UpdateSource::Organization);
+            assert_eq!(source.kind(), "organization");
+            // With a manager, `updater::check_silently` never asks GitHub.
+            assert!(source.manager().is_some());
+        }
+        let on = Policy {
+            updates: Some(true),
+            ..Default::default()
+        };
+        assert_eq!(UpdateSource::App.under(&on), UpdateSource::App);
+        assert_eq!(
+            UpdateSource::App.under(&Policy::default()),
+            UpdateSource::App
+        );
     }
 
     #[test]

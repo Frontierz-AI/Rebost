@@ -4,6 +4,7 @@
 mod chat;
 mod images;
 mod model;
+mod ocr;
 #[cfg(target_os = "macos")]
 pub mod quick_look;
 mod recipes;
@@ -14,6 +15,7 @@ mod voice;
 pub use chat::*;
 pub use images::*;
 pub use model::*;
+pub use ocr::*;
 pub use recipes::*;
 pub use settings::*;
 pub use shelves::*;

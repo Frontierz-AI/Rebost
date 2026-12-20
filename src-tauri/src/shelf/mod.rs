@@ -19,7 +19,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use crate::ids;
-use crate::paths::Paths;
+use crate::paths::{read_json, write_json, Paths};
 use crate::types::{DocStatus, DocumentMeta, PiiSummaryView, ShelfStats};
 
 /// Label in the Chat shelf selector for a conversation-only upload shelf.
@@ -36,15 +36,12 @@ const STALE_READING_ERROR: &str = "documents.timedOut";
 /// How thoroughly Chat looks through this Shelf's files.
 /// Missing `shelf.yml` values deserialize as Off. New library Shelves start at Deep.
 /// Conversation upload shelves are Deep and cannot be changed.
-/// `think` / `think-harder` in older yaml still load as Light / Deep.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ThinkLevel {
     #[default]
     Off,
-    #[serde(alias = "think")]
     Light,
-    #[serde(alias = "think-harder")]
     Deep,
 }
 
@@ -845,14 +842,6 @@ fn write_shelf_config(shelf: &Shelf) -> Result<()> {
     Ok(())
 }
 
-fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Option<T> {
-    crate::paths::read_json(path)
-}
-
-fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<()> {
-    crate::paths::write_json(path, value)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -871,29 +860,8 @@ mod tests {
             now - jiff::SignedDuration::from_secs(STALE_READING_SECS + 1),
         );
         let reading = |id: &str, updated_at: &str| crate::types::DocumentMeta {
-            id: id.into(),
-            written_by_rebost: false,
-            shelf_id: shelf.id.clone(),
-            source_id: Shelf::IMPORTED_SOURCE.into(),
-            source_type: crate::types::SourceType::Imported,
-            path: format!("/tmp/{id}.pdf"),
-            rel_path: format!("{id}.pdf"),
-            file_name: format!("{id}.pdf"),
-            format: "pdf".into(),
-            size_bytes: 1,
-            mtime_ms: 0,
-            hash: String::new(),
-            status: DocStatus::Reading,
-            error: None,
-            passage_count: 0,
-            pages: None,
-            pii_total: 0,
-            pii_categories: Default::default(),
-            ocr: false,
-            extraction: 0,
             updated_at: updated_at.into(),
-            source_label: "Imported".into(),
-            former_ids: Vec::new(),
+            ..imported(&shelf.id, id)
         };
         library.upsert_document(reading("d_fresh", &fresh));
         library.upsert_document(reading("d_stale", &stale));
@@ -1006,59 +974,18 @@ mod tests {
             .is_err());
     }
 
-    #[test]
-    fn older_think_yaml_aliases_still_load() {
-        let dir = tempfile::tempdir().unwrap();
-        let paths = Paths::new(dir.path().join("appdata"));
-        paths.ensure().unwrap();
-        let root = dir.path().join("Rebost");
-        let mut library = Library::load(&paths).unwrap();
-        let shelf = library.create_shelf(&paths, "Legal", &root).unwrap();
-        let yml = shelf.managed_path.join("shelf.yml");
-        let raw = std::fs::read_to_string(&yml)
-            .unwrap()
-            .replace("think_level: deep", "think_level: think-harder");
-        std::fs::write(&yml, &raw).unwrap();
-        let reloaded = Library::load(&paths).unwrap();
-        assert_eq!(
-            reloaded.shelf(&shelf.id).unwrap().think_level,
-            ThinkLevel::Deep
-        );
-        let raw = raw.replace("think_level: think-harder", "think_level: think");
-        std::fs::write(&yml, raw).unwrap();
-        let reloaded = Library::load(&paths).unwrap();
-        assert_eq!(
-            reloaded.shelf(&shelf.id).unwrap().think_level,
-            ThinkLevel::Light
-        );
+    /// A registry entry for `/tmp/<id>.md`, not read yet.
+    fn imported(shelf_id: &str, id: &str) -> crate::types::DocumentMeta {
+        let rel = format!("{id}.md");
+        crate::ingest::ProcessJob::imported(shelf_id, Path::new("/tmp").join(&rel), rel)
+            .metadata(id.into())
     }
 
     fn fill_documents(library: &mut Library, shelf_id: &str, count: usize) {
         for i in 0..count {
             library.upsert_document(crate::types::DocumentMeta {
-                id: format!("d_fill{i}"),
-                written_by_rebost: false,
-                shelf_id: shelf_id.to_string(),
-                source_id: Shelf::IMPORTED_SOURCE.into(),
-                source_type: crate::types::SourceType::Imported,
-                path: format!("/tmp/fill{i}.md"),
-                rel_path: format!("fill{i}.md"),
-                file_name: format!("fill{i}.md"),
-                format: "md".into(),
-                size_bytes: 1,
-                mtime_ms: 0,
-                hash: String::new(),
-                status: crate::types::DocStatus::Ready,
-                error: None,
-                passage_count: 1,
-                pages: None,
-                pii_total: 0,
-                pii_categories: Default::default(),
-                ocr: false,
-                extraction: 0,
-                updated_at: "2026-01-01T00:00:00Z".into(),
-                source_label: "Imported".into(),
-                former_ids: Vec::new(),
+                status: DocStatus::Ready,
+                ..imported(shelf_id, &format!("d_fill{i}"))
             });
         }
     }
@@ -1324,31 +1251,7 @@ mod tests {
         library.remove_shelf(&paths, &shelf.id).unwrap();
         assert!(Library::load(&paths).unwrap().shelf(&shelf.id).is_none());
         assert!(managed.join("keep.md").exists());
-        library.upsert_document(crate::types::DocumentMeta {
-            id: "d_ghost".into(),
-            written_by_rebost: false,
-            shelf_id: shelf.id.clone(),
-            source_id: Shelf::IMPORTED_SOURCE.into(),
-            source_type: crate::types::SourceType::Imported,
-            path: managed.join("keep.md").to_string_lossy().into(),
-            rel_path: "keep.md".into(),
-            file_name: "keep.md".into(),
-            format: "md".into(),
-            size_bytes: 8,
-            mtime_ms: 0,
-            hash: String::new(),
-            status: crate::types::DocStatus::Ready,
-            error: None,
-            passage_count: 0,
-            pages: None,
-            pii_total: 0,
-            pii_categories: Default::default(),
-            ocr: false,
-            extraction: 0,
-            updated_at: "2026-01-01T00:00:00Z".into(),
-            source_label: "Imported".into(),
-            former_ids: Vec::new(),
-        });
+        library.upsert_document(imported(&shelf.id, "d_ghost"));
         assert!(library.document(&shelf.id, "d_ghost").is_none());
         assert!(!library.accepts_document(&shelf.id, "d_new"));
         assert!(!library.source_is_live(&shelf.id, Shelf::IMPORTED_SOURCE));

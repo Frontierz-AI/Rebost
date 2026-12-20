@@ -135,9 +135,9 @@ async fn run(engine: &Arc<Engine>, base: &str, force: bool) -> Result<()> {
         return Err(anyhow!("engine changed during calibration"));
     }
     engine.ctx.update_settings(|settings| {
-        if settings
-            .active_model
-            .as_ref()
+        if engine
+            .ctx
+            .active_model_in(settings)
             .is_some_and(|m| m.file == model_file)
         {
             settings.benchmark = Some(BenchmarkResult {

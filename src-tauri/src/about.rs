@@ -12,7 +12,7 @@ const ABOUT_LABEL: &str = "about";
 pub struct AboutInfo {
     pub version: String,
     pub repository_url: String,
-    /// `app`, `softwareCentre` or `packageManager` (see `distribution.rs`).
+    /// `app`, `softwareCentre`, `packageManager` or `organization` (see `distribution.rs`).
     pub updates: &'static str,
 }
 

@@ -12,25 +12,25 @@
   } from "$lib/api";
   import { t } from "$lib/i18n.svelte";
   import { documentOrigin } from "$lib/shelf-label";
+  import AnonymizeModal from "./AnonymizeModal.svelte";
   import RecordingActions from "./RecordingActions.svelte";
   import { isRecording } from "$lib/recording";
   import CopyActions from "$lib/components/CopyActions.svelte";
+  import DocumentPager from "$lib/components/DocumentPager.svelte";
   import Markdown from "$lib/components/Markdown.svelte";
+  import Modal from "$lib/components/Modal.svelte";
   import { formatCardSummary } from "$lib/markdown";
   import { notifyInvokeError } from "$lib/stores.svelte";
-  import { drawerPanel, overlay } from "$lib/motion";
-  import { focusTrap } from "$lib/focus-trap";
-  import { FolderOpen, FileText, RefreshCw, ScanText, X } from "@lucide/svelte";
+  import { drawerPanel } from "$lib/motion";
+  import { EyeOff, FolderOpen, FileText, RefreshCw, ScanText, X } from "@lucide/svelte";
 
   let {
     doc,
     card,
-    extractedText = $bindable(null),
     onClose,
   }: {
     doc: DocumentMeta;
     card: Card | null;
-    extractedText: string | null;
     onClose: () => void;
   } = $props();
 
@@ -40,56 +40,26 @@
     return document.error ? userFacingError(document.error) : t("documents.couldntRead");
   }
 
+  /** The text Rebost read from the file, shown in place of the details. */
   let excerpt = $state<DocumentTextWindow | null>(null);
-  let paging = $state(false);
-  let request = 0;
-  $effect(() => {
-    void doc.id;
-    request += 1;
-    paging = false;
-    excerpt = null;
-    return () => {
-      request += 1;
-    };
-  });
   let scrollEl = $state<HTMLDivElement | null>(null);
+  let anonymizing = $state(false);
 
-  $effect(() => {
-    if (extractedText === null) excerpt = null;
-  });
-
-  async function viewExtracted(startChar?: number) {
-    const load = ++request;
-    const selected = doc;
-    paging = true;
-    try {
-      const window = await api.documentText(selected.shelfId, selected.id, { startChar });
-      if (load !== request) return;
-      excerpt = window;
-      extractedText = excerpt.text;
-      scrollEl?.scrollTo(0, 0);
-    } catch (error) {
-      notifyInvokeError(error);
-    } finally {
-      if (load === request) paging = false;
-    }
+  function showText(next: DocumentTextWindow) {
+    excerpt = next;
+    scrollEl?.scrollTo(0, 0);
   }
 
-  const hasBefore = $derived(!!excerpt && excerpt.startChar > 0);
-  const hasAfter = $derived(!!excerpt && excerpt.endChar < excerpt.totalChars);
+  async function viewText() {
+    try {
+      showText(await api.documentText(doc.shelfId, doc.id));
+    } catch (error) {
+      notifyInvokeError(error);
+    }
+  }
 </script>
 
-<div
-  class="fixed inset-0 z-40 flex items-stretch justify-end bg-navy-950/25 dark:bg-black/50"
-  role="dialog"
-  aria-modal="true"
-  aria-label={doc.fileName}
-  tabindex="-1"
-  use:focusTrap
-  transition:overlay
-  onclick={(e) => e.target === e.currentTarget && onClose()}
-  onkeydown={(e) => e.key === "Escape" && onClose()}
->
+<Modal class="items-stretch justify-end" aria-label={doc.fileName} {onClose}>
   <div
     class="flex h-full w-full max-w-[480px] flex-col overflow-hidden bg-surface shadow-pop dark:shadow-none"
     in:drawerPanel
@@ -129,43 +99,19 @@
     </div>
 
     <div bind:this={scrollEl} class="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-      {#if extractedText !== null}
+      {#if excerpt}
         <div class="mb-3 flex items-center justify-between gap-2">
           <span class="label">{t("documents.textAsRead")}</span>
           <button
             type="button"
             class="btn-ghost !py-1 !text-[11.5px]"
-            onclick={() => (extractedText = null)}
+            onclick={() => (excerpt = null)}
           >
             {t("documents.backToDetails")}
           </button>
         </div>
-        {#if hasBefore || hasAfter}
-          <div class="mb-2 flex items-center justify-between gap-2">
-            <p class="text-[12px] text-ink-soft">{t("documents.partOfFile")}</p>
-            <div class="flex gap-1">
-              <button
-                type="button"
-                class="btn-ghost !py-1 !text-[11.5px]"
-                disabled={!hasBefore || paging}
-                onclick={() =>
-                  excerpt && viewExtracted(Math.max(0, excerpt.startChar - excerpt.windowChars))}
-              >
-                {t("documents.earlier")}
-              </button>
-              <button
-                type="button"
-                class="btn-ghost !py-1 !text-[11.5px]"
-                disabled={!hasAfter || paging}
-                onclick={() => excerpt && viewExtracted(excerpt.endChar)}
-              >
-                {t("documents.later")}
-              </button>
-            </div>
-          </div>
-        {/if}
         <pre
-          class="rounded-lg border border-paper-line bg-paper-soft p-3 text-[11.5px] leading-relaxed whitespace-pre-wrap">{extractedText}</pre>
+          class="rounded-lg border border-paper-line bg-paper-soft p-3 text-[11.5px] leading-relaxed whitespace-pre-wrap">{excerpt.text}</pre>
       {:else}
         <dl class="grid grid-cols-2 gap-x-4 gap-y-2.5 text-[12.5px]">
           <div>
@@ -257,8 +203,15 @@
     </div>
 
     <div class="flex flex-col gap-2 border-t border-paper-line px-4 py-3">
-      {#if extractedText !== null}
-        <CopyActions text={extractedText} />
+      {#if excerpt}
+        <DocumentPager
+          shelfId={doc.shelfId}
+          documentId={doc.id}
+          {excerpt}
+          onLoad={showText}
+          onError={notifyInvokeError}
+        />
+        <CopyActions text={excerpt.text} />
       {/if}
       <div class="flex flex-wrap items-center gap-2">
         <button
@@ -279,14 +232,24 @@
         </button>
         {#if doc.status === "ready" && isRecording(doc.path)}
           <RecordingActions {doc} />
-        {:else if doc.status === "ready" && extractedText === null}
+        {:else if doc.status === "ready" && !excerpt}
           <button
             type="button"
             class="btn-outline shrink-0 !text-[12px] whitespace-nowrap"
-            onclick={() => viewExtracted()}
+            onclick={viewText}
           >
             <ScanText size={13} class="shrink-0" aria-hidden="true" />
             {t("documents.viewText")}
+          </button>
+        {/if}
+        {#if doc.status === "ready" && doc.piiTotal > 0}
+          <button
+            type="button"
+            class="btn-outline shrink-0 !text-[12px] whitespace-nowrap"
+            onclick={() => (anonymizing = true)}
+          >
+            <EyeOff size={13} class="shrink-0" aria-hidden="true" />
+            {t("anonymize.action")}
           </button>
         {/if}
         {#if doc.status === "error"}
@@ -306,4 +269,8 @@
       </div>
     </div>
   </div>
-</div>
+</Modal>
+
+{#if anonymizing}
+  <AnonymizeModal {doc} onClose={() => (anonymizing = false)} />
+{/if}

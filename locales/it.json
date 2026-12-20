@@ -20,7 +20,7 @@
     "about": "Informazioni su Rebost",
     "settings": "Impostazioni…",
     "newConversation": "Nuova conversazione",
-    "searchConversations": "Search Conversations",
+    "searchConversations": "Cerca nelle conversazioni",
     "chat": "Chat",
     "shelves": "Scaffali",
     "recipes": "Ricette",
@@ -66,7 +66,9 @@
     "name_cs": "Ceco",
     "name_el": "Greco",
     "name_da": "Danese",
-    "name_fi": "Finlandese"
+    "name_fi": "Finlandese",
+    "name_eu": "Basco",
+    "name_gl": "Galiziano"
   },
   "settings": {
     "title": "Impostazioni",
@@ -88,6 +90,13 @@
     "saved": "Salvato",
     "online": "Online",
     "onlineHelp": "Consenti ricerche sul web pubblico. Ogni ricerca o indirizzo viene mostrato per la tua approvazione prima dell'invio. Le risposte sono scritte su questo computer.",
+    "searchProvider": "Ricerca web",
+    "searchProviderHelp": "Dove vanno le ricerche web di Chat, oltre a Wikipedia.",
+    "braveKey": "Chiave API di Brave Search",
+    "braveKeyHelp": "La trovi nel tuo account Brave Search API. Rebost la salva nelle sue impostazioni su questo computer.",
+    "searxngUrl": "Indirizzo SearXNG",
+    "searxngUrlHelp": "Il tuo server SearXNG, con i risultati JSON attivati. Può essere su questo computer o nella tua rete.",
+    "save": "Salva",
     "ai": "IA",
     "downloadAgain": "Scarica di nuovo",
     "installedHere": "installata su questo computer",
@@ -128,8 +137,11 @@
     "removeAi": "Rimuovi…",
     "removeAiConfirm": "Rimuovere %{name} da questo computer? Si liberano %{size}. Potrai scaricarla di nuovo più avanti.",
     "removeAiAction": "Rimuovi",
-    "installedOne": "1 IA · %{size} su questo computer",
-    "installedMany": "%{count} IA · %{size} su questo computer",
+    "installed": {
+      "one": "%{count} IA · %{size} su questo computer",
+      "many": "%{count} di IA · %{size} su questo computer",
+      "other": "%{count} IA · %{size} su questo computer"
+    },
     "openAiFolder": "Apri cartella",
     "aiDidntStart": "L'IA è stata scaricata, ma non si è avviata su questo computer. Premi Usa per riprovare, oppure scegli un'altra IA."
   },
@@ -160,6 +172,16 @@
     "changeShort": "Cambia",
     "tooSmall": "Qui non c'è abbastanza spazio per questa IA. Scegli una cartella su un'altra unità.",
     "keptCopies": "Le tue IA sono nella nuova cartella. Rebost ha lasciato una copia di alcune nella cartella precedente perché non ha potuto confermare che fosse sicuro eliminarle. Puoi eliminarle tu da lì."
+  },
+  "policy": {
+    "setByOrganization": "Impostato dalla tua organizzazione.",
+    "unreadable": "Rebost non riesce a leggere le impostazioni della tua organizzazione in %{path}, quindi Online e gli aggiornamenti sono disattivati. Chiedi aiuto al reparto IT.",
+    "aiMissingTitle": "L'IA della tua organizzazione non è disponibile",
+    "aiMissing": "Rebost non trova l'IA scelta dalla tua organizzazione. Chiedi aiuto al reparto IT.",
+    "aiMissingFile": "Rebost non trova %{file} in %{folder}. Chiedi aiuto al reparto IT.",
+    "searchUnavailable": "La ricerca per significato non è disponibile finché la tua organizzazione gestisce la cartella delle IA.",
+    "voiceUnavailable": "La voce non è disponibile finché la tua organizzazione gestisce la cartella delle IA.",
+    "updates": "Gli aggiornamenti arrivano dalla tua organizzazione."
   },
   "apiAccess": {
     "heading": "Usa questa IA da altre app",
@@ -215,21 +237,34 @@
     "startedToday": "Iniziata oggi",
     "startedYesterday": "Iniziata ieri",
     "startedOn": "Iniziata il %{when}",
-    "oneMessage": "1 messaggio",
-    "manyMessages": "%{count} messaggi",
-    "searchConversations": "Search conversations",
-    "clearSearch": "Clear search",
-    "searchResults": "Search results",
-    "searchTitles": "Titles",
-    "searchMessages": "Messages",
-    "searchNoResults": "No conversations match “%{query}”",
+    "messageCount": {
+      "one": "%{count} messaggio",
+      "many": "%{count} di messaggi",
+      "other": "%{count} messaggi"
+    },
+    "searchConversations": "Cerca nelle conversazioni",
+    "clearSearch": "Cancella ricerca",
+    "searchResults": "Risultati della ricerca",
+    "searchTitles": "Titoli",
+    "searchMessages": "Messaggi",
+    "searchNoResults": "Nessuna conversazione corrisponde a «%{query}»",
     "searching": "Ricerca…",
-    "oneConversationFound": "1 conversation found",
-    "manyConversationsFound": "%{count} conversations found",
-    "oneMoreMatch": "+1 more match",
-    "manyMoreMatches": "+%{count} more matches",
-    "manyMoreMatchesAtLeast": "At least %{count} more matches",
-    "searchRoleYou": "You",
+    "conversationsFound": {
+      "one": "%{count} conversazione trovata",
+      "many": "%{count} di conversazioni trovate",
+      "other": "%{count} conversazioni trovate"
+    },
+    "moreMatches": {
+      "one": "+%{count} altra corrispondenza",
+      "many": "+%{count} di altre corrispondenze",
+      "other": "+%{count} altre corrispondenze"
+    },
+    "moreMatchesAtLeast": {
+      "one": "Almeno %{count} altra corrispondenza",
+      "many": "Almeno %{count} di altre corrispondenze",
+      "other": "Almeno %{count} altre corrispondenze"
+    },
+    "searchRoleYou": "Tu",
     "downloadConversation": "Scarica questa conversazione",
     "installFirstTitle": "Installa prima un'IA",
     "installFirstBody": "Chat ha bisogno di un'IA su questo computer per poter rispondere.",
@@ -264,7 +299,7 @@
     "preparingAnswer": "Preparazione della risposta…",
     "answerComplete": "Risposta pronta. Controlla la risposta e le fonti.",
     "reviewOnline": "Controlla la richiesta online",
-    "queryLeaves": "Questa esatta ricerca verrà inviata a Wikipedia, DuckDuckGo e You.com. Verifica che non contenga informazioni private.",
+    "queryLeaves": "Questa esatta ricerca verrà inviata a %{to}. Verifica che non contenga informazioni private.",
     "urlLeaves": "Rebost contatterà il sito web per aprire questo indirizzo. Controlla che l'indirizzo completo non contenga informazioni private.",
     "allowOnce": "Consenti una volta",
     "keepLocal": "Usa solo le informazioni locali",
@@ -293,18 +328,26 @@
     "writtenByRebost": "scritto da Rebost",
     "writtenByRebostTitle": "Rebost ha scritto questo file a partire da una risposta precedente. Non è una prova indipendente.",
     "saveSourcesHeading": "Fonti",
-    "reviewMoves_one": "Rebost vuole spostare %{count} file in %{shelf}",
-    "reviewMoves_few": "Rebost vuole spostare %{count} file in %{shelf}",
-    "reviewMoves_other": "Rebost vuole spostare %{count} file in %{shelf}",
-    "moved_one": "%{count} file spostato.",
-    "moved_few": "%{count} file spostati.",
-    "moved_other": "%{count} file spostati.",
-    "movesUndone_one": "%{count} file rimesso al suo posto.",
-    "movesUndone_few": "%{count} file rimessi al loro posto.",
-    "movesUndone_other": "%{count} file rimessi al loro posto.",
-    "movesLeft_one": "Rebost ha lasciato %{count} file dov'è, perché il file o il suo posto precedente era cambiato.",
-    "movesLeft_few": "Rebost ha lasciato %{count} file dove sono, perché i file o il loro posto precedente erano cambiati.",
-    "movesLeft_other": "Rebost ha lasciato %{count} file dove sono, perché i file o il loro posto precedente erano cambiati.",
+    "reviewMoves": {
+      "one": "Rebost vuole spostare %{count} file in %{shelf}",
+      "many": "Rebost vuole spostare %{count} di file in %{shelf}",
+      "other": "Rebost vuole spostare %{count} file in %{shelf}"
+    },
+    "moved": {
+      "one": "%{count} file spostato.",
+      "many": "%{count} di file spostati.",
+      "other": "%{count} file spostati."
+    },
+    "movesUndone": {
+      "one": "%{count} file rimesso al suo posto.",
+      "many": "%{count} di file rimessi al loro posto.",
+      "other": "%{count} file rimessi al loro posto."
+    },
+    "movesLeft": {
+      "one": "Rebost ha lasciato %{count} file dov'è, perché il file o il suo posto precedente era cambiato.",
+      "many": "Rebost ha lasciato %{count} di file dove sono, perché i file o il loro posto precedente erano cambiati.",
+      "other": "Rebost ha lasciato %{count} file dove sono, perché i file o il loro posto precedente erano cambiati."
+    },
     "movesSafe": "Non viene eliminato nulla e i file restano nella cartella di questo scaffale.",
     "moveFiles": "Sposta i file",
     "dontMove": "Non spostare",
@@ -437,8 +480,11 @@
     "removeSyncedHint": "Rimuovi da questo scaffale (i file restano sul disco)",
     "moreSynced": "Altre cartelle sincronizzate",
     "showAllRows": "Mostra tutte le righe per leggere o navigare con la tastiera",
-    "addedOne": "Aggiunto 1 file.",
-    "addedMany": "Aggiunti %{count} file.",
+    "added": {
+      "one": "Aggiunto %{count} file.",
+      "many": "Aggiunti %{count} di file.",
+      "other": "Aggiunti %{count} file."
+    },
     "options": "Opzioni dello scaffale"
   },
   "documents": {
@@ -501,7 +547,48 @@
     "resetAction": "Reimposta questa Recipe",
     "resetConfirm": "Ripristinare il nome e il testo originali di questa Recipe?",
     "needsShelf": "Usa uno scaffale",
-    "insertFile": "Inserisci campo file"
+    "insertFile": "Inserisci campo file",
+    "packsTitle": "Recipes per il tuo lavoro",
+    "addPack": "Aggiungi",
+    "packAdded": "Aggiunto",
+    "packs": {
+      "law": {
+        "name": "Studi legali",
+        "description": "Controlla contratti, ricostruisci la cronologia di una pratica e trova clausole in tutti i tuoi file."
+      },
+      "advisory": {
+        "name": "Commercialisti e consulenti fiscali",
+        "description": "Tieni d'occhio le scadenze, verifica i documenti di un cliente e spiega le lettere ufficiali con parole semplici."
+      },
+      "property": {
+        "name": "Amministratori di condominio",
+        "description": "Scrivi i verbali delle assemblee condominiali, segui le riparazioni aperte e tieni d'occhio le scadenze."
+      },
+      "health": {
+        "name": "Studi medici e di terapia",
+        "description": "Scrivi note di seduta, spiega documenti ai pazienti e riassumi la storia clinica di un paziente."
+      },
+      "hr": {
+        "name": "Risorse umane",
+        "description": "Rispondi in base al contratto collettivo, spiega una politica aziendale al personale e pianifica la prima settimana."
+      },
+      "research": {
+        "name": "Giornalismo e ricerca",
+        "description": "Ricostruisci chi è chi, verifica affermazioni sulle tue fonti e costruisci cronologie."
+      },
+      "public": {
+        "name": "Comuni e scuole",
+        "description": "Rispondi ai cittadini in base ai tuoi regolamenti, scrivi avvisi per le famiglie e riassumi pratiche."
+      },
+      "compliance": {
+        "name": "Conformità (ISO 27001, ENS)",
+        "description": "Trova le evidenze di un controllo, tieni il registro delle politiche e individua le lacune rispetto ai requisiti."
+      },
+      "communication": {
+        "name": "Marketing e comunicazione",
+        "description": "Pianifica campagne, scrivi annunci e crea FAQ a partire dai tuoi documenti."
+      }
+    }
   },
   "defaults": {
     "recipes": {
@@ -540,6 +627,102 @@
       "tidy-shelf": {
         "name": "Riordina questo scaffale",
         "prompt": "Riordina i file di questo scaffale: raggruppali in poche cartelle per argomento e rinomina i file il cui nome non dice cosa sono."
+      },
+      "contract-checklist": {
+        "name": "Checklist del contratto",
+        "prompt": "Esamina «@ contratto» di questo scaffale punto per punto: parti, oggetto, durata e rinnovo, prezzo e pagamento, penali, limiti di responsabilità, recesso, legge applicabile e foro competente, e protezione dei dati. Per ogni punto, cita il contratto e indica la clausola o la pagina. Scrivi “Mancante” dove non dice nulla e chiudi con ciò che è insolito."
+      },
+      "timeline": {
+        "name": "Cronologia",
+        "prompt": "Ricostruisci la cronologia di «pratica o argomento» dai documenti di questo scaffale: una tabella cronologica con la data esatta, cosa è successo, chi era coinvolto e il documento da cui proviene. Segnala le date che non coincidono tra documenti e di' chiaramente quando qualcosa di importante non ha data."
+      },
+      "clause-finder": {
+        "name": "Trova una clausola",
+        "prompt": "Trova tutte le clausole su «argomento» nei documenti di questo scaffale. Cita ciascuna con il documento e la sezione, poi spiega in cosa differiscono. Se nessun documento ne parla, dillo chiaramente."
+      },
+      "deadlines": {
+        "name": "Date e scadenze",
+        "prompt": "Elenca le scadenze e i termini dei documenti di questo scaffale in una tabella cronologica: data esatta, cosa scade, chi deve agire e il documento. Quando un termine decorre da un'altra data, cita la regola invece di calcolare la data. Se non ce ne sono, dillo chiaramente."
+      },
+      "missing-documents": {
+        "name": "Documenti mancanti",
+        "prompt": "Verifica quali di questi documenti per «cliente» sono su questo scaffale. Per ciascuno, indica il file e il periodo che copre, oppure scrivi “Mancante”. Chiudi con l'elenco di ciò che manca.\n\nDocumenti:\n«incolla qui l'elenco»"
+      },
+      "explain-letter": {
+        "name": "Spiega una lettera al cliente",
+        "prompt": "Spiega «@ lettera o avviso» di questo scaffale al mio cliente con parole semplici: cos'è, cosa deve fare, entro quando e cosa succede se non lo fa. Mantieni esatti importi, date e numeri di riferimento. Se la lettera non dice qualcosa, dillo invece di tirare a indovinare."
+      },
+      "owners-meeting-minutes": {
+        "name": "Verbale dell'assemblea condominiale",
+        "prompt": "Scrivi il verbale di questa assemblea condominiale a partire dai miei appunti: data e luogo, presenti e rappresentati, poi ogni punto trattato con la delibera e la votazione (favorevoli, contrari, astenuti). Chiudi con le attività in sospeso e chi se ne occupa. Mantieni nomi, importi e date esattamente come negli appunti e segnala come mancante ciò che gli appunti non riportano.\n\nAppunti:\n«incolla qui gli appunti»"
+      },
+      "open-repairs": {
+        "name": "Riparazioni aperte",
+        "prompt": "Elenca le riparazioni e i guasti ancora aperti nei documenti di questo scaffale, in una tabella: cosa, dove, da quando, chi se ne occupa e l'ultimo stato con data e documento. Escludi quelli che i documenti danno per chiusi e segnala quando non è chiaro."
+      },
+      "session-note": {
+        "name": "Nota di seduta",
+        "prompt": "Trasforma i miei appunti di questa seduta in una nota strutturata: motivo della visita, su cosa abbiamo lavorato, le parole del paziente, i compiti concordati e il piano per la prossima seduta. Usa solo ciò che dicono gli appunti: nessuna diagnosi o consiglio che non ci sia. Scrivi “non annotato” per ogni sezione che gli appunti non coprono.\n\nAppunti:\n«incolla qui gli appunti»"
+      },
+      "explain-to-patient": {
+        "name": "Spiega un documento a un paziente",
+        "prompt": "Spiega «@ documento» di questo scaffale a un paziente con un linguaggio calmo e semplice: cosa dice, cosa deve fare e quando. Mantieni date, dosi e orari esattamente come sono scritti. Non aggiungere consigli medici oltre il documento e di' chiaramente cosa non copre."
+      },
+      "patient-history": {
+        "name": "Storia clinica del paziente",
+        "prompt": "Riassumi la storia di «riferimento del paziente» dai documenti di questo scaffale, in successione cronologica: visite, motivi, terapie e dosi, risultati e prossimi passi concordati, ognuno con la data esatta e il documento da cui proviene. Usa solo ciò che dicono i documenti e segnala ciò che manca o non è chiaro."
+      },
+      "collective-agreement": {
+        "name": "Cosa dice il contratto collettivo",
+        "prompt": "Cosa dicono il contratto collettivo e le politiche aziendali di questo scaffale su «argomento»? Cita ogni passaggio rilevante con il documento e l'articolo, e indica giorni, importi e date esatti. Se dicono cose diverse, mostra entrambe. Se non ne parlano, dillo chiaramente."
+      },
+      "staff-note": {
+        "name": "Nota al personale su una politica",
+        "prompt": "Scrivi una nota al personale su «@ politica aziendale» di questo scaffale: cosa cambia, chi riguarda, da quando e a chi rivolgersi. Linguaggio semplice, meno di 200 parole, con le date esattamente come nella politica. Se la politica non indica uno di questi punti, scrivi “da confermare” invece di tirare a indovinare."
+      },
+      "onboarding-plan": {
+        "name": "Piano della prima settimana",
+        "prompt": "Prepara un piano per la prima settimana di chi entra come «ruolo», a partire dai documenti di questo scaffale: giorno per giorno, cosa leggere, chi incontrare, cosa configurare e quali politiche ripassare, indicando il documento per ciascun punto. Chiudi con ciò che serve a chi arriva e che i documenti non coprono."
+      },
+      "whos-who": {
+        "name": "Chi è chi",
+        "prompt": "Fai un chi è chi su «argomento» dai documenti di questo scaffale: ogni persona, azienda e istituzione citata, il suo ruolo e i documenti in cui compare. Mantieni i nomi esattamente come sono scritti e segnala quando due nomi potrebbero essere la stessa persona o lo stesso ente."
+      },
+      "claim-check": {
+        "name": "Verifica un'affermazione",
+        "prompt": "Verifica questa affermazione sui documenti di questo scaffale: «affermazione». Di' se la confermano, la smentiscono o non ne parlano, e cita i passaggi decisivi con il loro documento. Se è confermata solo in parte, di' quale."
+      },
+      "resident-reply": {
+        "name": "Risposta a un cittadino",
+        "prompt": "Scrivi una bozza di risposta a questa richiesta di un cittadino, in base ai regolamenti di questo scaffale. Sii chiaro e cortese, cita la norma applicabile con il documento e l'articolo, e chiudi con il prossimo passo e la relativa scadenza. Se i regolamenti non coprono la richiesta, dillo chiaramente.\n\nRichiesta:\n«incolla qui la richiesta»"
+      },
+      "family-note": {
+        "name": "Avviso per le famiglie",
+        "prompt": "Scrivi un breve avviso per le famiglie su «argomento» dai documenti di questo scaffale: cosa, quando, dove, cosa portare o fare e chi contattare. Meno di 150 parole, cordiale e chiaro, con date e orari esattamente come scritti. Se i documenti non indicano uno di questi punti, scrivi “da confermare”."
+      },
+      "case-summary": {
+        "name": "Riepilogo di una pratica",
+        "prompt": "Riassumi «@ pratica» di questo scaffale: cosa viene richiesto e da chi, i passaggi finora con le loro date e cosa resta in sospeso, con eventuali scadenze. Mantieni esatti date e numeri di protocollo, e di' chiaramente se qualcosa non risulta dalla pratica."
+      },
+      "control-evidence": {
+        "name": "Evidenze di un controllo",
+        "prompt": "Trova su questo scaffale le evidenze per il controllo «ID e nome del controllo». Cita ogni passaggio a supporto con il documento e la sezione. Poi di' se il controllo è coperto del tutto, in parte o per niente, ed elenca le evidenze mancanti."
+      },
+      "policy-register": {
+        "name": "Registro delle politiche",
+        "prompt": "Elenca le politiche e le procedure di questo scaffale in una tabella di registro: titolo, responsabile, versione, data di approvazione, prossima revisione e ambito, con il documento per ciascuna. Scrivi “non indicato” dove un documento non lo dice. Poi segnala quelle con la prossima revisione prima del «data di oggi»."
+      },
+      "policy-gaps": {
+        "name": "Lacune di una politica",
+        "prompt": "Confronta «@ politica» di questo scaffale con i requisiti qui sotto. Per ogni requisito, di' se la politica lo copre del tutto, in parte o per niente, citando il passaggio e la sezione. Elenca prima le lacune.\n\nRequisiti:\n«incolla qui i requisiti»"
+      },
+      "announcement": {
+        "name": "Annuncio",
+        "prompt": "Scrivi un annuncio su «argomento» basato su «@ documento» di questo scaffale: un titolo, una frase d'apertura che dica cosa c'è di nuovo, i fatti chiave con date, prezzi e cifre esatti e dove saperne di più. Usa solo fatti del documento e di' quali mancano invece di inventarli."
+      },
+      "faq": {
+        "name": "FAQ",
+        "prompt": "Scrivi da 8 a 10 domande frequenti su «prodotto o servizio» e rispondi a ciascuna solo in base ai documenti di questo scaffale, citando dove lo dicono. Mantieni esatti prezzi, date e condizioni. Se i documenti non rispondono a una domanda, dillo chiaramente."
       }
     }
   },
@@ -585,8 +768,11 @@
     "nothingFound": "Nessun risultato per questa ricerca.",
     "noneToShow": "Al momento non ci sono IA da mostrare.",
     "showingOf": "Visualizzate %{visible} di %{total}",
-    "oneAi": "1 IA",
-    "manyAis": "%{count} IA",
+    "aiCount": {
+      "one": "%{count} IA",
+      "many": "%{count} di IA",
+      "other": "%{count} IA"
+    },
     "caption": "IA da cataloghi pubblici",
     "colName": "Nome",
     "colPublisher": "Sviluppatore",
@@ -680,7 +866,6 @@
     "recipeTooLong": "Questa Recipe è troppo lunga. Il limite è di 12.000 caratteri.",
     "typeDelete": "Scrivi DELETE per confermare.",
     "engineLogMissing": "Il registro non è ancora su questo computer.",
-    "folderNotFound": "Cartella non trovata.",
     "promptTooLong": "La domanda e le House rules sono troppo lunghe perché questa IA le legga tutte insieme. Accorciale o scegli un'IA in grado di leggere più testo.",
     "attachmentsFailed": "Non è stato possibile leggere alcuni allegati. Elaborali di nuovo prima di fare domande su di essi.",
     "aiBusy": "Attendi la fine del download, poi riprova.",
@@ -693,64 +878,67 @@
     "modelsFolderNameTaken": "In quella cartella c'è già un altro file con lo stesso nome di una delle tue IA. Scegli un'altra cartella.",
     "modelsFolderNoAis": "Le tue IA non sono in quella cartella. Scegli la cartella che le contiene o usa quella di Rebost.",
     "modelsFolderNested": "Quella cartella è dentro la cartella attuale delle tue IA, o la contiene. Scegline una separata.",
+    "setByOrganization": "Impostato dalla tua organizzazione. Non si può cambiare qui.",
     "openFailed": "Rebost non è riuscito ad aprirlo. Controlla quale app apre questo tipo di file e riprova.",
     "saveEmpty": "Non c’è testo da salvare.",
     "saveIncomplete": "Chiedi all’IA di scrivere il file completo in un unico blocco di codice.",
     "saveFailed": "Rebost non ha potuto salvare il file. Riprova.",
     "saveUndoChanged": "Rebost ha mantenuto il file perché è stato modificato dopo il salvataggio.",
-    "selectionChanged": "La selezione è cambiata. Riapri i file per verificare l’ultima versione."
+    "selectionChanged": "La selezione è cambiata. Riapri i file per verificare l’ultima versione.",
+    "searchKey": "Inserisci la chiave API del tuo account Brave Search.",
+    "searchAddress": "Inserisci l'indirizzo completo del tuo server SearXNG, che inizia con http:// o https://.",
+    "fileChanged": "Il file è cambiato mentre controllavi la copia. Riapri la copia anonimizzata."
   },
   "pii": {
     "heading": "Informazioni personali",
     "more": "Altre informazioni personali",
     "filesContain": "File con informazioni personali: %{count}",
     "empty": "Rebost non ha trovato informazioni personali che sia in grado di riconoscere in questo file.",
-    "email_one": "indirizzo e-mail",
-    "email_few": "indirizzi e-mail",
-    "email_other": "indirizzi e-mail",
-    "name_one": "nome",
-    "name_few": "nomi",
-    "name_other": "nomi",
-    "ssn_one": "numero di previdenza sociale statunitense",
-    "ssn_few": "numeri di previdenza sociale statunitensi",
-    "ssn_other": "numeri di previdenza sociale statunitensi",
-    "phone_one": "numero di telefono",
-    "phone_few": "numeri di telefono",
-    "phone_other": "numeri di telefono",
-    "iban_one": "IBAN",
-    "iban_few": "IBAN",
-    "iban_other": "IBAN",
-    "nif_one": "NIF / NIE",
-    "nif_few": "NIF / NIE",
-    "nif_other": "NIF / NIE",
-    "nie_one": "NIE",
-    "nie_few": "NIE",
-    "nie_other": "NIE",
-    "credit_card_one": "numero di carta",
-    "credit_card_few": "numeri di carta",
-    "credit_card_other": "numeri di carta",
-    "ip_address_one": "indirizzo IP",
-    "ip_address_few": "indirizzi IP",
-    "ip_address_other": "indirizzi IP"
-  },
-  "when": {
-    "today": "Oggi",
-    "yesterday": "Ieri",
-    "daysAgo": "%{count} giorni fa"
-  },
-  "calendar": {
-    "january": "Gennaio",
-    "february": "Febbraio",
-    "march": "Marzo",
-    "april": "Aprile",
-    "may": "Maggio",
-    "june": "Giugno",
-    "july": "Luglio",
-    "august": "Agosto",
-    "september": "Settembre",
-    "october": "Ottobre",
-    "november": "Novembre",
-    "december": "Dicembre"
+    "email": {
+      "one": "indirizzo e-mail",
+      "many": "indirizzi e-mail",
+      "other": "indirizzi e-mail"
+    },
+    "name": {
+      "one": "nome",
+      "many": "nomi",
+      "other": "nomi"
+    },
+    "ssn": {
+      "one": "numero di previdenza sociale statunitense",
+      "many": "numeri di previdenza sociale statunitensi",
+      "other": "numeri di previdenza sociale statunitensi"
+    },
+    "phone": {
+      "one": "numero di telefono",
+      "many": "numeri di telefono",
+      "other": "numeri di telefono"
+    },
+    "iban": {
+      "one": "IBAN",
+      "many": "IBAN",
+      "other": "IBAN"
+    },
+    "nif": {
+      "one": "NIF / NIE",
+      "many": "NIF / NIE",
+      "other": "NIF / NIE"
+    },
+    "nie": {
+      "one": "NIE",
+      "many": "NIE",
+      "other": "NIE"
+    },
+    "credit_card": {
+      "one": "numero di carta",
+      "many": "numeri di carta",
+      "other": "numeri di carta"
+    },
+    "ip_address": {
+      "one": "indirizzo IP",
+      "many": "indirizzi IP",
+      "other": "indirizzi IP"
+    }
   },
   "catalog": {
     "blurbs": {
@@ -780,8 +968,11 @@
     }
   },
   "imports": {
-    "addedOne": "Aggiunto a questa conversazione.",
-    "addedMany": "%{count} file aggiunti a questa conversazione.",
+    "added": {
+      "one": "Aggiunto a questa conversazione.",
+      "many": "%{count} di file aggiunti a questa conversazione.",
+      "other": "%{count} file aggiunti a questa conversazione."
+    },
     "unsupported": "Il tipo di questi file non è supportato.",
     "capFull": "Questa conversazione ha già %{limit} file allegati. Rimuovine alcuni per aggiungerne altri.",
     "capRest": "Una conversazione accetta fino a %{limit} file allegati; gli altri non sono stati letti.",
@@ -862,6 +1053,20 @@
           "lead": "Inizia con una cartella vuota.",
           "body": "Collegala ora e aggiungi i file più tardi. La chat può continuare a salvare file anche dopo aver raggiunto il limite di scansione."
         }
+      },
+      "v1_7": {
+        "packs": {
+          "lead": "Recipes per il tuo lavoro.",
+          "body": "Aggiungi un pacchetto per studi legali, commercialisti, amministratori di condominio, sanità, risorse umane, ricerca, enti pubblici, compliance o marketing. Le sue Recipes citano il documento di ogni punto."
+        },
+        "meaning": {
+          "lead": "Ricerca per significato.",
+          "body": "Attivala nelle Impostazioni e le domande a uno scaffale trovano anche passaggi scritti con altre parole o in un’altra lingua."
+        },
+        "anonymize": {
+          "lead": "Copie anonimizzate.",
+          "body": "Apri un file di uno scaffale e crea una copia con ogni dato personale sostituito, come [Persona 1]. Rileggila, poi condividila."
+        }
       }
     }
   },
@@ -893,10 +1098,26 @@
     "writing": "Sto scrivendo ciò che hai detto…",
     "nothingHeard": "Rebost non ha sentito nulla. Controlla il microfono e riprova.",
     "micDenied": "Rebost non può usare il microfono. Consentilo nelle impostazioni della privacy del sistema.",
-    "readingAudio": "Lettura dell’audio: %{done} di %{total} minuti",
+    "readingAudio": {
+      "one": "Lettura dell’audio: %{done} di %{count} minuto",
+      "many": "Lettura dell’audio: %{done} di %{count} di minuti",
+      "other": "Lettura dell’audio: %{done} di %{count} minuti"
+    },
     "unsupportedAudio": "Questo formato audio non è supportato. Usa MP3, M4A, WAV, FLAC o OGG.",
     "failed": "Rebost non è riuscito a trasformare la voce in testo. Riprova.",
     "off": "La voce è disattivata. Attivala nelle Impostazioni."
+  },
+  "ocr": {
+    "heading": "Lingue dei documenti scansionati",
+    "included": "Incluso in Rebost",
+    "remove": "Rimuovi",
+    "add": "Aggiungi una lingua",
+    "addHelp": "Viene scaricata dal progetto Tesseract su GitHub. Ogni lingua rende un po' più lenta la lettura delle scansioni.",
+    "choose": "Scegli…",
+    "reread": "Rileggi i documenti scansionati",
+    "rereadHelp": "I file letti come immagini possono riconoscere il testo nella nuova lingua.",
+    "rereadButton": "Rileggi",
+    "rereadStarted": "Rilettura dei documenti scansionati in corso."
   },
   "lookup": {
     "placeholder": "Cerca per nome o contenuto",
@@ -921,5 +1142,39 @@
     "ready": "La trascrizione è pronta",
     "hint": "Controlla la richiesta e premi Invia per ottenere il verbale.",
     "transcribing": "Trascrizione della registrazione…"
+  },
+  "anonymize": {
+    "action": "Copia anonimizzata…",
+    "title": "Copia anonimizzata",
+    "warning": "Il rilevamento automatico può non trovare alcune informazioni personali. Leggi la copia prima di condividerla.",
+    "replace": "Sostituisci nella copia",
+    "times": {
+      "one": "%{count} volta",
+      "many": "%{count} volte",
+      "other": "%{count} volte"
+    },
+    "preview": "Anteprima",
+    "save": "Salva la copia",
+    "saved": "%{file} è stato salvato nello scaffale.",
+    "fileName": "%{name} (anonimizzato)",
+    "labels": {
+      "name": "Persona",
+      "email": "Email",
+      "phone": "Telefono",
+      "iban": "IBAN",
+      "nif": "NIF",
+      "nie": "NIE",
+      "credit_card": "Carta",
+      "ip_address": "IP",
+      "ssn": "SSN"
+    }
+  },
+  "search": {
+    "title": "Ricerca per significato",
+    "help": "Rebost trova anche i frammenti che rispondono a una domanda con altre parole o in un’altra lingua. Usa due piccole IA che funzionano su questo computer. Serve un download unico di %{size}.",
+    "download": "Scarica",
+    "remove": "Rimuovi",
+    "installed": "Su questo computer",
+    "pending": "Non ancora scaricato"
   }
 }

@@ -5,8 +5,9 @@
 use crate::ingest::extract::ExtractorSettings;
 use crate::paths::Paths;
 use crate::pii::PiiScanner;
+use crate::policy::Policy;
 use crate::search::SearchIndex;
-use crate::settings::Settings;
+use crate::settings::{InstalledModel, Settings};
 use crate::shelf::Library;
 use crate::types::ShelfStats;
 use std::collections::HashMap;
@@ -316,6 +317,12 @@ pub struct Ctx {
     /// finishing an interrupted one). Settings mentions them.
     pub models_move_kept: std::sync::atomic::AtomicUsize,
     pub voice: crate::voice::Voice,
+    /// What the organization set. It wins over `settings`, which keep the
+    /// person's own choices for when the policy goes.
+    pub policy: Policy,
+    /// The AI the policy names, if it names one.
+    policy_model: Option<InstalledModel>,
+    pub semantic: crate::semantic::Semantic,
 }
 
 impl Ctx {
@@ -324,11 +331,21 @@ impl Ctx {
         events: Arc<dyn Events>,
         extractor: ExtractorSettings,
     ) -> anyhow::Result<Arc<Self>> {
+        Self::with_policy(paths, events, extractor, Policy::default())
+    }
+
+    pub fn with_policy(
+        paths: Paths,
+        events: Arc<dyn Events>,
+        extractor: ExtractorSettings,
+        policy: Policy,
+    ) -> anyhow::Result<Arc<Self>> {
         paths.ensure()?;
+        crate::migrate::run(&paths);
         let settings = Settings::load(&paths.settings_path());
         let search = SearchIndex::open(&paths.search_dir())?;
         let library = Library::load(&paths)?;
-        let ctx = Arc::new(Self {
+        let mut ctx = Self {
             paths,
             settings: RwLock::new(settings),
             pii: PiiScanner::new(),
@@ -340,7 +357,12 @@ impl Ctx {
             runtime_plan: RwLock::new(None),
             models_move_kept: std::sync::atomic::AtomicUsize::new(0),
             voice: Default::default(),
-        });
+            semantic: Default::default(),
+            policy,
+            policy_model: None,
+        };
+        ctx.policy_model = ctx.policy.installed_model(&ctx.models_dir());
+        let ctx = Arc::new(ctx);
         if let Err(error) = crate::search::restore::restore_if_pending(&ctx) {
             log::warn!("restore search index: {error:#}; will retry on next launch");
         }
@@ -364,24 +386,43 @@ impl Ctx {
         Ok(())
     }
 
+    /// The models folder the organization or the person chose, if any.
+    pub fn chosen_models_folder(&self) -> Option<PathBuf> {
+        self.policy
+            .models_folder
+            .clone()
+            .or_else(|| read_lock(&self.settings).models_folder.clone())
+    }
+
     /// Folder AI models are read from and downloaded to.
-    pub fn models_dir(&self) -> PathBuf {
+    /// Voice is on and its model is downloaded. Rebost downloads it into the
+    /// person's own models folder, so an organization's folder has none.
+    pub fn voice_ready(&self) -> bool {
         let settings = read_lock(&self.settings);
-        self.paths.models_dir_for(settings.models_folder.as_deref())
+        self.policy.models_folder.is_none()
+            && settings.voice_enabled
+            && settings.voice_model.is_some()
+    }
+
+    pub fn models_dir(&self) -> PathBuf {
+        self.paths
+            .models_dir_for(self.chosen_models_folder().as_deref())
     }
 
     /// The chosen models folder is gone (an unplugged drive, a renamed
     /// folder). Downloads, moves and clean-ups must wait; nothing is forgotten.
     pub fn models_folder_missing(&self) -> bool {
-        let chosen = read_lock(&self.settings).models_folder.is_some();
-        chosen && !self.models_dir().is_dir()
+        self.chosen_models_folder().is_some() && !self.models_dir().is_dir()
     }
 
     /// The models folder, ready to write into. Rebost's own folder is created
     /// when needed; a chosen one never is, so a drive unplugged since the last
     /// check fails here instead of a `/Volumes/<name>` folder appearing on the
-    /// startup disk.
+    /// startup disk. The organization's folder is never written to.
     pub fn ready_models_dir(&self) -> anyhow::Result<PathBuf> {
+        if self.policy.models_folder.is_some() {
+            anyhow::bail!(crate::policy::SET_BY_ORGANIZATION);
+        }
         let dir = self.models_dir();
         if read_lock(&self.settings).models_folder.is_none() {
             std::fs::create_dir_all(&dir)?;
@@ -389,6 +430,25 @@ impl Ctx {
             anyhow::bail!(crate::models_folder::MISSING);
         }
         Ok(dir)
+    }
+
+    /// The AI Chat uses: the one the organization named, else the person's.
+    pub fn active_model(&self) -> Option<InstalledModel> {
+        self.active_model_in(&read_lock(&self.settings)).cloned()
+    }
+
+    /// [`Self::active_model`], from settings the caller already holds.
+    pub fn active_model_in<'a>(&'a self, settings: &'a Settings) -> Option<&'a InstalledModel> {
+        self.policy_model
+            .as_ref()
+            .or(settings.active_model.as_ref())
+    }
+
+    /// Chat may look things up on the public web.
+    pub fn online_allowed(&self) -> bool {
+        self.policy
+            .online
+            .unwrap_or_else(|| read_lock(&self.settings).allow_online_research)
     }
 
     /// Local-context budget in characters — measured by the installation

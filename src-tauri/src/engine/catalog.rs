@@ -128,6 +128,16 @@ pub struct CatalogEntry {
     pub blurb: &'static str,
 }
 
+impl CatalogEntry {
+    /// `repo` or `repo:QUANT`, as an install records it.
+    pub fn reference(&self) -> String {
+        match self.quant {
+            Some(quant) => format!("{}:{quant}", self.hf_repo),
+            None => self.hf_repo.to_string(),
+        }
+    }
+}
+
 /// Why a catalog row sits where it does. Higher [`sort_key`](Self::sort_key)
 /// is stronger.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -491,10 +501,7 @@ pub struct Recommendation {
 fn to_recommendation(entry: &CatalogEntry) -> Recommendation {
     Recommendation {
         name: entry.name.to_string(),
-        reference: match entry.quant {
-            Some(quant) => format!("{}:{quant}", entry.hf_repo),
-            None => entry.hf_repo.to_string(),
-        },
+        reference: entry.reference(),
         provider: entry.provider.to_string(),
         approx_bytes: entry.approx_bytes,
         license: entry.license.to_string(),
@@ -598,6 +605,34 @@ fn pick(profile: &MachineProfile) -> &'static CatalogEntry {
 /// live leaderboard fetch.
 pub fn recommend(profile: &MachineProfile) -> Recommendation {
     to_recommendation(pick(profile))
+}
+
+/// The catalog row for a GGUF file someone downloaded themselves: the model
+/// whose repository name is in the file name (the longest, when several
+/// are), on the row for the file's quant when the catalog has one.
+pub fn entry_for_file(file: &str) -> Option<&'static CatalogEntry> {
+    let squash = |text: &str| -> String {
+        text.chars()
+            .filter(char::is_ascii_alphanumeric)
+            .map(|c| c.to_ascii_lowercase())
+            .collect()
+    };
+    let file_key = squash(file);
+    CATALOG
+        .iter()
+        .chain(BAND_ONLY)
+        .filter_map(|entry| {
+            let repo = entry.hf_repo.rsplit('/').next().unwrap_or(entry.hf_repo);
+            let model_key = squash(repo.trim_end_matches("-GGUF"));
+            let same_quant = entry
+                .quant
+                .is_some_and(|quant| super::models::file_has_quant(file, quant));
+            file_key
+                .contains(&model_key)
+                .then_some((entry, (model_key.len(), same_quant)))
+        })
+        .max_by_key(|(_, rank)| *rank)
+        .map(|(entry, _)| entry)
 }
 
 /// Other-family document rows that fit and are a smaller download
@@ -886,6 +921,38 @@ mod tests {
                 .position(|entry| entry.name == "Gemma 4 26B A4B")
                 .map(|i| i + 1)
         );
+    }
+
+    #[test]
+    fn files_downloaded_by_hand_find_their_catalog_row() {
+        let row = |file: &str| entry_for_file(file).map(CatalogEntry::reference);
+        assert_eq!(
+            row("Qwen3.8-27B-Q4_K_M.gguf").as_deref(),
+            Some("unsloth/Qwen3.8-27B-GGUF")
+        );
+        // bartowski puts the publisher in front.
+        assert_eq!(
+            row("Qwen_Qwen4-35B-A3B-Q5_K_M.gguf").as_deref(),
+            Some("bartowski/Qwen4-35B-A3B-GGUF")
+        );
+        assert_eq!(
+            row("Ornith-1.5-122B-Q4_K_M.gguf").as_deref(),
+            Some("ornith-ai/Ornith-1.5-122B-GGUF:Q4_K_M")
+        );
+        assert_eq!(
+            row("Ornith-1.5-122B-UD-IQ3_XXS.gguf").as_deref(),
+            Some("unsloth/Ornith-1.5-122B-GGUF:IQ3_XXS")
+        );
+        // A quant the catalog doesn't carry is still the same model.
+        assert_eq!(
+            entry_for_file("ornith-1.5-122b-q8_0.gguf").map(|entry| entry.name),
+            Some("Ornith-1.5 122B")
+        );
+        assert_eq!(
+            entry_for_file("Nanbeige4.3-3B-Q4_K_M.gguf").map(|entry| entry.name),
+            Some("Nanbeige4.3 3B")
+        );
+        assert_eq!(row("our-finetune-Q4_K_M.gguf"), None);
     }
 
     #[test]

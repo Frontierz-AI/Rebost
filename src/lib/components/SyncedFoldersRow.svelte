@@ -2,9 +2,9 @@
   import type { LinkedView } from "$lib/api";
   import { t } from "$lib/i18n.svelte";
   import { linkedFolderName } from "$lib/files";
-  import { focusTrap } from "$lib/focus-trap";
   import { countFittingChips, visibleSyncedFolders } from "$lib/synced-folders";
   import { FolderSymlink, X } from "@lucide/svelte";
+  import Popover from "./Popover.svelte";
 
   let {
     folders,
@@ -118,7 +118,7 @@
       {@render folderChip(linked)}
     {/each}
     {#if hiddenCount > 0}
-      <div class="relative shrink-0">
+      <div class="shrink-0">
         <button
           type="button"
           class="chip shrink-0 border border-paper-line bg-surface text-ink-soft hover:bg-navy-100/70 dark:hover:bg-white/8"
@@ -126,32 +126,27 @@
           aria-haspopup="dialog"
           aria-expanded={moreOpen}
           aria-controls="synced-folders-menu"
-          onclick={() => (moreOpen = !moreOpen)}
+          onclick={() => (moreOpen = true)}
         >
           ...
         </button>
         {#if moreOpen}
-          <div
-            class="fixed inset-0 z-20"
-            role="presentation"
-            onclick={() => (moreOpen = false)}
-          ></div>
-          <div
+          <Popover
             id="synced-folders-menu"
-            class="absolute top-full right-0 z-30 mt-1.5 max-h-64 min-w-[240px] overflow-y-auto rounded-xl border border-paper-line bg-surface p-2 shadow-pop dark:shadow-none"
-            role="dialog"
             aria-label={t("shelves.syncedFolders")}
-            tabindex="-1"
-            use:focusTrap
-            onkeydown={(event) => event.key === "Escape" && (moreOpen = false)}
+            onClose={() => (moreOpen = false)}
           >
-            <p class="label px-1 pb-1.5 !text-[10px]">{t("shelves.syncedFolders")}</p>
-            <ul class="flex flex-col gap-1.5">
-              {#each folders as linked (linked.path || linked.sourceId)}
-                <li class="min-w-0">{@render folderChip(linked)}</li>
-              {/each}
-            </ul>
-          </div>
+            <div
+              class="absolute top-full right-0 mt-1.5 max-h-64 min-w-[240px] overflow-y-auto rounded-xl border border-paper-line bg-surface p-2 shadow-pop dark:shadow-none"
+            >
+              <p class="label px-1 pb-1.5 !text-[10px]">{t("shelves.syncedFolders")}</p>
+              <ul class="flex flex-col gap-1.5">
+                {#each folders as linked (linked.path || linked.sourceId)}
+                  <li class="min-w-0">{@render folderChip(linked)}</li>
+                {/each}
+              </ul>
+            </div>
+          </Popover>
         {/if}
       </div>
     {/if}

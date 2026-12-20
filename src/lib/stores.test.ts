@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DocumentMeta, EngineStatus, ThreadPage } from "./api";
+import { NEW_THREAD } from "./chat-reducer";
 
 const mock = vi.hoisted(() => ({
   handlers: new Map<string, (event: unknown) => void>(),
@@ -20,6 +21,7 @@ const mock = vi.hoisted(() => ({
     discardImport: vi.fn(),
     voiceTurnOn: vi.fn(),
     chatCancel: vi.fn(),
+    chatSend: vi.fn(),
     threadEnsureUploadShelf: vi.fn(),
     threadSetShelf: vi.fn(),
     threadCreate: vi.fn(),
@@ -263,7 +265,7 @@ describe("asynchronous app state", () => {
       expect(mock.api.shelfImportPaths).toHaveBeenCalledTimes(2);
       expect(mock.api.shelfImportPaths).toHaveBeenCalledWith("uploads-audio", paths);
       expect(state.app.voiceOffer).toBeNull();
-      expect(state.chatState.imports.new).toBe(0);
+      expect(state.chatState.imports[NEW_THREAD]).toBe(0);
     },
   );
 
@@ -482,6 +484,40 @@ describe("bindLibraryShelfIfUnset", () => {
   });
 });
 
+describe("sendMessage", () => {
+  it("creates the conversation, shows the question at once and keeps an early Stop", async () => {
+    const state = await import("./stores.svelte");
+    const sent = deferred<void>();
+    mock.api.threadCreate.mockResolvedValue({ id: "t" });
+    mock.api.chatSend.mockReturnValue(sent.promise);
+    state.chatState.draft = " Question ";
+    const sending = state.sendMessage();
+    state.stopAnswer();
+    expect(state.chatState.cancelWhenQueued).toEqual({ [NEW_THREAD]: true });
+    await vi.waitFor(() =>
+      expect(mock.api.chatSend).toHaveBeenCalledWith("t", "Question", null, [], undefined),
+    );
+    expect(state.chatState.messages.map((m) => m.text)).toEqual(["Question"]);
+    expect(state.chatState.draft).toBe("");
+    expect(state.chatState.outbound).toEqual({ t: true });
+    expect(state.chatState.cancelWhenQueued).toEqual({ t: true });
+    sent.resolve();
+    await sending;
+  });
+
+  it("puts the question back in the composer when the send fails", async () => {
+    const state = await import("./stores.svelte");
+    state.chatState.activeThreadId = "t";
+    state.chatState.draft = "Question";
+    mock.api.chatSend.mockRejectedValue(new Error("errors.fallback"));
+    await state.sendMessage();
+    expect(state.chatState.draft).toBe("Question");
+    expect(state.chatState.messages).toEqual([]);
+    expect(state.chatState.outbound).toEqual({});
+    expect(state.chatState.pending).toEqual({});
+  });
+});
+
 it("restores an image-only draft when sending fails before acknowledgement", async () => {
   const state = await import("./stores.svelte");
   await state.bootstrap();
@@ -542,5 +578,47 @@ describe("What's new", () => {
     state.handleMenuAction("whats-new");
     expect(state.app.whatsNew).toBe(true);
     expect(mock.api.whatsNewSeen).not.toHaveBeenCalled();
+  });
+});
+
+describe("an organization's AI", () => {
+  const model = { file: "org.gguf", name: "Org AI", source: "organization", reference: "org.gguf" };
+  const policy = { online: true, ai: true, modelsFolder: true, updatesOff: true, unreadable: null };
+  const settings = (overrides: object) => ({
+    onboardingDone: false,
+    textSize: "default",
+    uiLocale: "en",
+    resolvedLocale: "en",
+    activeModel: model,
+    modelsFolder: { path: "/Shared/AIs", custom: true, missing: false },
+    policy,
+    ...overrides,
+  });
+
+  it("still gets a welcome, which has no AI to choose", async () => {
+    mock.api.settingsGet.mockResolvedValue(settings({}));
+    const state = await import("./stores.svelte");
+    await state.bootstrap();
+    expect(state.app.onboarding).toBe(true);
+    expect(state.organizationAiMissing()).toBe(false);
+  });
+
+  it("doesn't welcome people who installed an AI themselves", async () => {
+    mock.api.settingsGet.mockResolvedValue(settings({ policy: undefined }));
+    const state = await import("./stores.svelte");
+    await state.bootstrap();
+    expect(state.app.onboarding).toBe(false);
+  });
+
+  it("points people to their IT department, not a download, when its file is gone", async () => {
+    mock.api.settingsGet.mockResolvedValue(settings({ activeModelMissing: true }));
+    const state = await import("./stores.svelte");
+    await state.bootstrap();
+    expect(state.organizationAiMissing()).toBe(true);
+    expect(state.needsAiCopy()).toEqual({
+      title: "policy.aiMissingTitle",
+      body: "policy.aiMissing",
+      action: "nav.settings",
+    });
   });
 });

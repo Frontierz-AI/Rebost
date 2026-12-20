@@ -22,10 +22,13 @@ pub mod card;
 pub mod excerpt;
 pub mod extract;
 pub mod passages;
+pub mod tessdata;
 
 use anyhow::Result;
+use futures_util::FutureExt;
 use serde_json::json;
 use std::collections::HashSet;
+use std::panic::AssertUnwindSafe;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tokio::sync::mpsc;
@@ -57,7 +60,36 @@ pub struct ProcessJob {
 }
 
 impl ProcessJob {
-    pub(crate) fn metadata(&self, id: String) -> DocumentMeta {
+    /// A file in a Shelf's own folder.
+    pub fn imported(shelf_id: &str, abs_path: PathBuf, rel_path: String) -> Self {
+        Self {
+            shelf_id: shelf_id.to_owned(),
+            source_id: crate::shelf::Shelf::IMPORTED_SOURCE.to_owned(),
+            source_type: SourceType::Imported,
+            source_label: "Imported".to_owned(),
+            abs_path,
+            rel_path,
+            force: false,
+            epoch: 0,
+        }
+    }
+
+    /// Read a registered file again. `force` reads it even when unchanged.
+    pub(crate) fn reread(doc: DocumentMeta, force: bool) -> Self {
+        Self {
+            abs_path: PathBuf::from(doc.path),
+            shelf_id: doc.shelf_id,
+            source_id: doc.source_id,
+            source_type: doc.source_type,
+            source_label: doc.source_label,
+            rel_path: doc.rel_path,
+            force,
+            epoch: 0,
+        }
+    }
+
+    /// The registry entry for this file before it is read.
+    pub fn metadata(&self, id: String) -> DocumentMeta {
         let file_name = self
             .abs_path
             .file_name()
@@ -263,7 +295,7 @@ impl Ingestor {
             };
         }
         let scan_root_buf = scan_root.to_path_buf();
-        let include_audio = read_lock(&self.ctx.settings).voice_ready();
+        let include_audio = self.ctx.voice_ready();
         let outcome = tokio::task::spawn_blocking(move || {
             scan_new_files(&scan_root_buf, max_new, &already, include_audio)
         })
@@ -347,18 +379,9 @@ impl Ingestor {
             .await;
         }
 
-        for doc in &live {
-            self.enqueue(Job::Process(ProcessJob {
-                shelf_id: shelf_id.to_string(),
-                source_id: source_id.to_string(),
-                source_type,
-                source_label: source_label.to_string(),
-                abs_path: PathBuf::from(&doc.path),
-                rel_path: doc.rel_path.clone(),
-                force,
-                epoch: 0,
-            }))
-            .await;
+        for doc in live {
+            self.enqueue(Job::Process(ProcessJob::reread(doc, force)))
+                .await;
         }
 
         self.queue_new_under(shelf_id, source_id, source_type, source_label, root, root)
@@ -448,6 +471,7 @@ async fn publish_batches(ctx: Arc<Ctx>, mut rx: mpsc::Receiver<Prepared>) {
         if let Err(error) = publish(ctx.clone(), batch).await {
             log::error!("committing document batch: {error:#}");
         }
+        ctx.semantic.wake();
         until = tokio::time::Instant::now() + BATCH_DELAY;
     }
 }
@@ -829,7 +853,11 @@ async fn prepare_file(
     job: &ProcessJob,
     work: IngestWork,
 ) -> Result<Option<Prepared>> {
-    let result = process_file_inner(ctx, job).await;
+    // A panic while reading one file fails that file instead of the worker.
+    let result = AssertUnwindSafe(process_file_inner(ctx, job))
+        .catch_unwind()
+        .await
+        .unwrap_or_else(|_| Err(anyhow::anyhow!("reading the file panicked")));
     if let Err(error) = &result {
         if job_still_wanted(ctx, job) {
             let id = ids::document_id(&job.shelf_id, &job.source_id, &job.rel_path);
@@ -883,7 +911,7 @@ async fn process_file_inner(ctx: &Arc<Ctx>, job: &ProcessJob) -> Result<Option<D
     }
     if crate::shelf::rel_is_skipped(&job.rel_path)
         || !crate::shelf::is_shelf_document(&job.abs_path)
-        || (crate::voice::is_audio_file(&job.abs_path) && !read_lock(&ctx.settings).voice_ready())
+        || (crate::voice::is_audio_file(&job.abs_path) && !ctx.voice_ready())
     {
         return Ok(None);
     }
@@ -1190,33 +1218,13 @@ pub fn remove_documents(ctx: &Arc<Ctx>, shelf_id: &str, doc_ids: &[String]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::types::SourceType;
 
     fn meta(status: DocStatus, size: u64, mtime_ms: u64) -> DocumentMeta {
         DocumentMeta {
-            id: "d_x".into(),
-            written_by_rebost: false,
-            shelf_id: "s_x".into(),
-            source_id: "imported".into(),
-            source_type: SourceType::Imported,
-            path: "/tmp/x.md".into(),
-            rel_path: "x.md".into(),
-            file_name: "x.md".into(),
-            format: "md".into(),
+            status,
             size_bytes: size,
             mtime_ms,
-            hash: String::new(),
-            status,
-            error: None,
-            passage_count: 1,
-            pages: None,
-            pii_total: 0,
-            pii_categories: Default::default(),
-            ocr: false,
-            extraction: 0,
-            updated_at: "2026-01-01T00:00:00Z".into(),
-            source_label: "Imported".into(),
-            former_ids: Vec::new(),
+            ..ProcessJob::imported("s_x", "/tmp/x.md".into(), "x.md".into()).metadata("d_x".into())
         }
     }
 
@@ -1252,14 +1260,8 @@ mod tests {
 
     fn imported(ctx: &Ctx, shelf: &crate::shelf::Shelf, rel: &str) -> ProcessJob {
         ProcessJob {
-            shelf_id: shelf.id.clone(),
-            source_id: crate::shelf::Shelf::IMPORTED_SOURCE.into(),
-            source_type: SourceType::Imported,
-            source_label: "Imported".into(),
-            abs_path: shelf.managed_path.join(rel),
-            rel_path: rel.into(),
-            force: false,
             epoch: ctx.ingest_queue.stamp(),
+            ..ProcessJob::imported(&shelf.id, shelf.managed_path.join(rel), rel.into())
         }
     }
 

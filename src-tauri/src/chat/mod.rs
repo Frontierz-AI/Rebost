@@ -21,7 +21,7 @@
 //! source material when the files are too long to send whole.
 
 pub(crate) mod approval;
-mod avatars;
+pub(crate) mod avatars;
 pub mod conversations;
 mod focus;
 pub mod images;
@@ -296,7 +296,8 @@ impl ChatService {
                 think,
                 &focus_docs,
                 selection,
-            )?);
+            )
+            .await?);
             apply_turn_images(ctx, &self.engine, thread_id, turn, &user_message)?;
             anchor_sources(ctx, &mut turn.sources);
             if turn.chapters.len() <= 1 {
@@ -590,7 +591,7 @@ async fn generate_with_tools(
         let named_or_upload =
             upload_shelf_id.is_some() || turn.sources.iter().any(focus::is_open_window);
         let max_rounds = focus::max_tool_rounds(think, named_or_upload, paging);
-        let online = crate::core::read_lock(&ctx.settings).allow_online_research;
+        let online = ctx.online_allowed();
         let allowed = tools::ToolSet::new(
             shelf_ok,
             !turn.sources.is_empty(),
@@ -684,7 +685,7 @@ async fn generate_with_tools(
                 );
                 let hint = tools::status_hint(call, &turn.sources);
                 emit_tool_status(&emit, &hint);
-                let online = crate::core::read_lock(&ctx.settings).allow_online_research;
+                let online = ctx.online_allowed();
                 let mut outcome = tools::run_tool(
                     call,
                     &tools::ToolCtx {
@@ -711,6 +712,7 @@ async fn generate_with_tools(
                         exclude_message_ids: &turn.history_ids,
                         organize_shelf_id: organize_shelf.as_deref(),
                         user_formats: &turn.user_formats,
+                        question_lang: turn.question_lang,
                     },
                 )
                 .await;
@@ -751,7 +753,7 @@ async fn generate_with_tools(
             let after = tools::ToolSet::new(
                 shelf_ok,
                 !turn.sources.is_empty(),
-                crate::core::read_lock(&ctx.settings).allow_online_research,
+                ctx.online_allowed(),
                 chats_ok,
                 save_ok,
                 organize_ok,
@@ -973,6 +975,9 @@ struct PreparedTurn {
     allow_save: bool,
     /// File formats the user's message names.
     user_formats: Vec<save_doc::DocFormat>,
+    /// Language of the user's message, or of the interface when the message
+    /// doesn't show it.
+    question_lang: crate::i18n::AppLocale,
     /// A save the model asked for. Written only if the turn completes.
     save: Option<save_doc::SaveRequest>,
     /// Library Shelf whose linked folders `organize_files` may change.
@@ -1066,7 +1071,7 @@ struct RetrieveOpts<'a> {
     attachment: bool,
 }
 
-fn retrieve_from_shelf(
+async fn retrieve_from_shelf(
     ctx: &Ctx,
     shelf_id: &str,
     text: &str,
@@ -1106,30 +1111,33 @@ fn retrieve_from_shelf(
         .shelf(shelf_id)
         .is_some_and(|s| s.thread_id.is_some());
     let files = focus::shelf_ready_files(ctx, shelf_id);
-    let preserve_order = !opts.extra_queries.is_empty();
-    let queries = std::iter::once(text).chain(opts.extra_queries.iter().map(String::as_str));
-    let (hits, mut named) =
-        ctx.search
-            .search_fused(queries, shelf_id, &files, plan.search_limit)?;
-    for id in opts.focus_doc_ids {
-        if !named.iter().any(|n| n == id) {
-            named.push(id.clone());
+    let queries: Vec<&str> = std::iter::once(text)
+        .chain(opts.extra_queries.iter().map(String::as_str))
+        .collect();
+    let mut overlap_tokens = Vec::new();
+    if !relaxed && !opts.attachment {
+        for query in &queries {
+            overlap_tokens.extend(ctx.search.query_tokens(query));
         }
-    }
-    let mut overlap_tokens = ctx.search.query_tokens(text);
-    for extra in opts.extra_queries {
-        overlap_tokens.extend(ctx.search.query_tokens(extra));
     }
     let caps = if opts.attachment {
         focus::attachment_caps(opts.think)
     } else {
         plan.caps
     };
-    let mut gated = if relaxed || opts.attachment {
-        gate::gate_passages(hits, &[], &named, caps, preserve_order)
-    } else {
-        gate::gate_passages(hits, &overlap_tokens, &named, caps, preserve_order)
-    };
+    let mut gated = crate::search::hybrid::retrieve(
+        ctx,
+        crate::search::hybrid::Retrieval {
+            queries: &queries,
+            shelf_id,
+            files: &files,
+            limit: plan.search_limit,
+            focus: opts.focus_doc_ids,
+            overlap_tokens: &overlap_tokens,
+            caps,
+        },
+    )
+    .await?;
     gated = neighbors::widen_neighbor_passages(ctx, shelf_id, gated, plan.neighbor_radius);
     if plan.expand_top > 0 && (!relaxed || opts.attachment) {
         gated = expand_top_files(
@@ -1147,7 +1155,7 @@ fn retrieve_from_shelf(
     })
 }
 
-fn prepare_turn(
+async fn prepare_turn(
     ctx: &Ctx,
     thread_id: &str,
     text: &str,
@@ -1241,19 +1249,22 @@ fn prepare_turn(
     };
 
     let upload = match upload_id {
-        Some(id) if upload_budget >= 64 => retrieve_from_shelf(
-            ctx,
-            id,
-            text,
-            RetrieveOpts {
-                extra_queries,
-                think: ThinkLevel::Deep,
-                budget: upload_budget,
-                focus_doc_ids: focus_docs,
-                prefer_coverage,
-                attachment: true,
-            },
-        )?,
+        Some(id) if upload_budget >= 64 => {
+            retrieve_from_shelf(
+                ctx,
+                id,
+                text,
+                RetrieveOpts {
+                    extra_queries,
+                    think: ThinkLevel::Deep,
+                    budget: upload_budget,
+                    focus_doc_ids: focus_docs,
+                    prefer_coverage,
+                    attachment: true,
+                },
+            )
+            .await?
+        }
         Some(_) => Retrieved {
             passages: Vec::new(),
             stuffed: false,
@@ -1268,19 +1279,22 @@ fn prepare_turn(
         extra_queries
     };
     let library = match library_id {
-        Some(id) if remaining >= 64 => retrieve_from_shelf(
-            ctx,
-            id,
-            text,
-            RetrieveOpts {
-                extra_queries: library_extras,
-                think: library_think,
-                budget: remaining,
-                focus_doc_ids: &library_focus,
-                prefer_coverage: false,
-                attachment: false,
-            },
-        )?,
+        Some(id) if remaining >= 64 => {
+            retrieve_from_shelf(
+                ctx,
+                id,
+                text,
+                RetrieveOpts {
+                    extra_queries: library_extras,
+                    think: library_think,
+                    budget: remaining,
+                    focus_doc_ids: &library_focus,
+                    prefer_coverage: false,
+                    attachment: false,
+                },
+            )
+            .await?
+        }
         Some(_) => Retrieved {
             passages: Vec::new(),
             stuffed: false,
@@ -1337,13 +1351,11 @@ fn prepare_turn(
             .writable_shelf(id)
             .is_some()
     });
-    let allow_save = selection.is_none()
-        && (library_id.is_none() || writable.is_some())
-        && (!user_formats.is_empty() || save_doc::save_intent(text));
+    let allow_save = selection.is_none() && (library_id.is_none() || writable.is_some());
     let organize_shelf = writable
         .filter(|id| organize::organize_intent(text) && !organize::organizable(ctx, id).is_empty())
         .map(str::to_string);
-    let online = selection.is_none() && crate::core::read_lock(&ctx.settings).allow_online_research;
+    let online = selection.is_none() && ctx.online_allowed();
     let avatar_name = Conversations::get(&ctx.paths, thread_id)
         .and_then(|thread| avatars::name_for(&thread.avatar_id).map(str::to_string))
         .unwrap_or_else(|| "Rebost".into());
@@ -1396,6 +1408,7 @@ fn prepare_turn(
         history_images: history.into_iter().map(|message| message.images).collect(),
         allow_save,
         user_formats,
+        question_lang: tools::question_lang(text, crate::i18n::negotiate(&rust_i18n::locale())),
         save: None,
         organize_shelf,
         moved: None,

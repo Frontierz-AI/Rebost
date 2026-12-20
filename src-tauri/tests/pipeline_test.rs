@@ -48,6 +48,19 @@ async fn markdown_contract_becomes_ready_with_card_and_pii() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn accented_text_beside_a_phone_number_is_read() {
+    let app = test_app();
+    let shelf_id = make_shelf(&app, "Notas");
+    let file = app.dir.path().join("Notas.md");
+    // 100 bytes before the number falls inside an "é".
+    std::fs::write(&file, format!("{} Teléfono 612 345 678\n", "é".repeat(60))).unwrap();
+
+    let meta = ingest_file(&app, &shelf_id, &file).await;
+    assert_eq!(meta.status, DocStatus::Ready);
+    assert_eq!(meta.pii_categories.get("phone"), Some(&1));
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn xlsx_payroll_counts_pii_per_sheet() {
     let app = test_app();
     let shelf_id = make_shelf(&app, "Finance");
@@ -198,14 +211,8 @@ async fn error_files_are_not_reread_until_forced() {
     assert_eq!(second.updated_at, first.updated_at);
 
     let job = rebost::ingest::ProcessJob {
-        shelf_id: shelf_id.clone(),
-        source_id: rebost::shelf::Shelf::IMPORTED_SOURCE.to_string(),
-        source_type: rebost::types::SourceType::Imported,
-        source_label: "Imported".into(),
-        abs_path: file.clone(),
-        rel_path: "broken.pdf".into(),
         force: true,
-        epoch: 0,
+        ..imported_job(&shelf_id, &file)
     };
     rebost::ingest::process_file(&app.ctx, &job)
         .await
@@ -233,36 +240,21 @@ async fn interrupted_reading_finishes_on_the_next_pass() {
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_millis() as u64;
-    let rel = file.file_name().unwrap().to_string_lossy().to_string();
-    let doc_id = rebost::ids::document_id(&shelf_id, rebost::shelf::Shelf::IMPORTED_SOURCE, &rel);
-    {
-        let mut library = app.ctx.library.write().unwrap();
-        library.upsert_document(rebost::types::DocumentMeta {
-            id: doc_id.clone(),
-            written_by_rebost: false,
-            shelf_id: shelf_id.clone(),
-            source_id: rebost::shelf::Shelf::IMPORTED_SOURCE.to_string(),
-            source_type: rebost::types::SourceType::Imported,
-            path: file.to_string_lossy().into(),
-            rel_path: rel,
-            file_name: file.file_name().unwrap().to_string_lossy().into(),
-            format: "md".into(),
+    let job = imported_job(&shelf_id, &file);
+    let doc_id = rebost::ids::document_id(
+        &shelf_id,
+        rebost::shelf::Shelf::IMPORTED_SOURCE,
+        &job.rel_path,
+    );
+    app.ctx
+        .library
+        .write()
+        .unwrap()
+        .upsert_document(rebost::types::DocumentMeta {
             size_bytes: fs_meta.len(),
             mtime_ms,
-            hash: String::new(),
-            status: DocStatus::Reading,
-            error: None,
-            passage_count: 0,
-            pages: None,
-            pii_total: 0,
-            pii_categories: Default::default(),
-            ocr: false,
-            extraction: 0,
-            updated_at: "2026-01-01T00:00:00Z".into(),
-            source_label: "Imported".into(),
-            former_ids: Vec::new(),
+            ..job.metadata(doc_id.clone())
         });
-    }
     let meta = ingest_file(&app, &shelf_id, &file).await;
     assert_eq!(meta.status, DocStatus::Ready, "error: {:?}", meta.error);
     assert_eq!(meta.id, doc_id);
@@ -512,46 +504,16 @@ async fn a_full_shelf_does_not_take_another_file() {
     {
         let mut library = app.ctx.library.write().unwrap();
         for i in 0..rebost::shelf::DEFAULT_FILE_LIMIT {
+            let file = std::path::PathBuf::from(format!("/tmp/fill{i}.md"));
             library.upsert_document(rebost::types::DocumentMeta {
-                id: format!("d_fill{i}"),
-                written_by_rebost: false,
-                shelf_id: shelf_id.clone(),
-                source_id: rebost::shelf::Shelf::IMPORTED_SOURCE.to_string(),
-                source_type: rebost::types::SourceType::Imported,
-                path: format!("/tmp/fill{i}.md"),
-                rel_path: format!("fill{i}.md"),
-                file_name: format!("fill{i}.md"),
-                format: "md".into(),
-                size_bytes: 1,
-                mtime_ms: 0,
-                hash: "sha256:x".into(),
                 status: DocStatus::Ready,
-                error: None,
-                passage_count: 1,
-                pages: None,
-                pii_total: 0,
-                pii_categories: Default::default(),
-                ocr: false,
-                extraction: 0,
-                updated_at: "2026-01-01T00:00:00Z".into(),
-                source_label: "Imported".into(),
-                former_ids: Vec::new(),
+                ..imported_job(&shelf_id, &file).metadata(format!("d_fill{i}"))
             });
         }
     }
     let extra = app.dir.path().join("extra.md");
     std::fs::write(&extra, "should not be read").unwrap();
-    let job = rebost::ingest::ProcessJob {
-        shelf_id: shelf_id.clone(),
-        source_id: rebost::shelf::Shelf::IMPORTED_SOURCE.to_string(),
-        source_type: rebost::types::SourceType::Imported,
-        source_label: "Imported".into(),
-        abs_path: extra,
-        rel_path: "extra.md".into(),
-        force: false,
-        epoch: 0,
-    };
-    rebost::ingest::process_file(&app.ctx, &job)
+    rebost::ingest::process_file(&app.ctx, &imported_job(&shelf_id, &extra))
         .await
         .expect("skip when full");
     assert_eq!(
@@ -657,16 +619,8 @@ async fn new_folder_scan_leaves_existing_files_alone() {
 }
 
 fn imported_job(shelf_id: &str, path: &std::path::Path) -> rebost::ingest::ProcessJob {
-    rebost::ingest::ProcessJob {
-        shelf_id: shelf_id.to_string(),
-        source_id: rebost::shelf::Shelf::IMPORTED_SOURCE.to_string(),
-        source_type: rebost::types::SourceType::Imported,
-        source_label: "Imported".into(),
-        abs_path: path.to_path_buf(),
-        rel_path: path.file_name().unwrap().to_string_lossy().into_owned(),
-        force: false,
-        epoch: 0,
-    }
+    let rel_path = path.file_name().unwrap().to_string_lossy().into_owned();
+    rebost::ingest::ProcessJob::imported(shelf_id, path.to_path_buf(), rel_path)
 }
 
 #[tokio::test(flavor = "multi_thread")]

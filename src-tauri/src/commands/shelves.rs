@@ -10,8 +10,10 @@ use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 
 use super::{friendly, require_id, CmdResult};
+use crate::chat::save_doc::{self, DocFormat, SavedDocument};
 use crate::core::Ctx;
 use crate::ingest::{Ingestor, Job, ProcessJob};
+use crate::pii::Anonymized;
 use crate::shelf::watcher::WatcherHub;
 use crate::shelf::ThinkLevel;
 use crate::types::{Card, DocumentMeta, ShelfStats, SourceType};
@@ -421,11 +423,9 @@ pub async fn shelf_remove_source(
     ctx: State<'_, Arc<Ctx>>,
     watcher: State<'_, Arc<WatcherHub>>,
     shelf_id: String,
-    source_id: Option<String>,
-    path: Option<String>,
+    source_id: String,
 ) -> CmdResult<()> {
     require_id(&shelf_id)?;
-    let source_id = resolve_linked_source_id(source_id, path)?;
     require_id(&source_id)?;
     ctx.ingest_queue.cancel_source(&shelf_id, &source_id);
     let doc_ids = {
@@ -467,7 +467,7 @@ async fn import_copied_paths(
     let remaining = crate::ingest::remaining_file_slots(ctx, &shelf_id);
     let copied = {
         let shelf = shelf.clone();
-        let voice = crate::core::read_lock(&ctx.settings).voice_ready();
+        let voice = ctx.voice_ready();
         tokio::task::spawn_blocking(move || {
             crate::shelf::import_into_shelf(&shelf, &dropped, remaining, voice)
         })
@@ -483,16 +483,11 @@ async fn import_copied_paths(
             .map(|p| p.to_string_lossy().to_string())
             .unwrap_or_else(|_| file.to_string_lossy().to_string());
         ingestor
-            .enqueue(Job::Process(ProcessJob {
-                shelf_id: shelf_id.clone(),
-                source_id: crate::shelf::Shelf::IMPORTED_SOURCE.to_string(),
-                source_type: SourceType::Imported,
-                source_label: "Imported".to_string(),
-                abs_path: file.clone(),
-                rel_path: rel,
-                force: false,
-                epoch: 0,
-            }))
+            .enqueue(Job::Process(ProcessJob::imported(
+                &shelf_id,
+                file.clone(),
+                rel,
+            )))
             .await;
         if let Some(name) = file.file_name() {
             names.push(name.to_string_lossy().to_string());
@@ -672,6 +667,100 @@ pub async fn document_text(
     Ok(excerpt)
 }
 
+/// What an anonymized copy of a document says, and the hash of the text it
+/// was made from: a file read again keeps its hash but not always its text.
+#[derive(Serialize)]
+pub struct AnonymizePreview {
+    hash: String,
+    #[serde(flatten)]
+    copy: Anonymized,
+}
+
+/// A ready document's full text, cut at its personal information, with
+/// placeholders in the UI language.
+fn anonymized(
+    ctx: &Ctx,
+    shelf_id: &str,
+    doc_id: &str,
+) -> CmdResult<(DocumentMeta, AnonymizePreview)> {
+    let doc = crate::core::read_lock(&ctx.library)
+        .document(shelf_id, doc_id)
+        .filter(|doc| doc.status == crate::types::DocStatus::Ready)
+        .ok_or("errors.notAvailable")?;
+    let text =
+        std::fs::read_to_string(ctx.paths.extracted_path(shelf_id, &doc.id)).map_err(friendly)?;
+    let copy = ctx.pii.anonymize(&text, |category| {
+        let key = format!("anonymize.labels.{category}");
+        rust_i18n::t!(&key).into_owned()
+    });
+    let hash = crate::ids::content_hash(text.as_bytes());
+    Ok((doc, AnonymizePreview { hash, copy }))
+}
+
+#[tauri::command]
+pub async fn document_anonymize_preview(
+    ctx: State<'_, Arc<Ctx>>,
+    shelf_id: String,
+    doc_id: String,
+) -> CmdResult<AnonymizePreview> {
+    require_id(&shelf_id)?;
+    require_id(&doc_id)?;
+    let ctx = ctx.inner().clone();
+    tokio::task::spawn_blocking(move || Ok(anonymized(&ctx, &shelf_id, &doc_id)?.1))
+        .await
+        .map_err(friendly)?
+}
+
+/// Write the copy of the previewed text to the Shelf's own folder, with
+/// every item replaced except those in `off`, and register it like any file
+/// Rebost writes.
+fn save_anonymized(
+    ctx: &Ctx,
+    shelf_id: &str,
+    doc_id: &str,
+    hash: &str,
+    off: &[usize],
+    format: DocFormat,
+) -> CmdResult<(SavedDocument, Option<ProcessJob>)> {
+    if !matches!(format, DocFormat::Docx | DocFormat::Md) {
+        return Err("errors.invalidId".into());
+    }
+    let (doc, preview) = anonymized(ctx, shelf_id, doc_id)?;
+    if preview.hash != hash {
+        return Err("errors.fileChanged".into());
+    }
+    let name = Path::new(&doc.file_name).file_stem().unwrap_or_default();
+    let stem = save_doc::sanitize_stem(&rust_i18n::t!(
+        "anonymize.fileName",
+        name = name.to_string_lossy()
+    ));
+    let bytes = save_doc::render(&preview.copy.text(off), format, &stem).map_err(friendly)?;
+    save_doc::write_to_shelf(ctx, shelf_id, &stem, format, &bytes).map_err(friendly)
+}
+
+/// The saved file's name.
+#[tauri::command]
+pub async fn document_anonymize_save(
+    ctx: State<'_, Arc<Ctx>>,
+    ingestor: State<'_, Ingestor>,
+    shelf_id: String,
+    doc_id: String,
+    hash: String,
+    off: Vec<usize>,
+    format: DocFormat,
+) -> CmdResult<String> {
+    require_id(&shelf_id)?;
+    require_id(&doc_id)?;
+    let ctx = ctx.inner().clone();
+    let (saved, job) = tokio::task::spawn_blocking(move || {
+        save_anonymized(&ctx, &shelf_id, &doc_id, &hash, &off, format)
+    })
+    .await
+    .map_err(friendly)??;
+    save_doc::queue(Some(ingestor.inner()), job);
+    Ok(saved.file_name)
+}
+
 /// Force a document through ingest again.
 #[tauri::command]
 pub async fn document_reprocess(
@@ -686,16 +775,7 @@ pub async fn document_reprocess(
         .document(&shelf_id, &doc_id)
         .ok_or("errors.notAvailable")?;
     ingestor
-        .enqueue(Job::Process(ProcessJob {
-            shelf_id: doc.shelf_id,
-            source_id: doc.source_id,
-            source_type: doc.source_type,
-            source_label: doc.source_label,
-            abs_path: PathBuf::from(doc.path),
-            rel_path: doc.rel_path,
-            force: true,
-            epoch: 0,
-        }))
+        .enqueue(Job::Process(ProcessJob::reread(doc, true)))
         .await;
     Ok(())
 }
@@ -716,16 +796,7 @@ pub async fn shelf_retry_failed(
     let queued = docs.len() as u32;
     for doc in docs {
         ingestor
-            .enqueue(Job::Process(ProcessJob {
-                shelf_id: doc.shelf_id,
-                source_id: doc.source_id,
-                source_type: doc.source_type,
-                source_label: doc.source_label,
-                abs_path: PathBuf::from(doc.path),
-                rel_path: doc.rel_path,
-                force: true,
-                epoch: 0,
-            }))
+            .enqueue(Job::Process(ProcessJob::reread(doc, true)))
             .await;
     }
     Ok(queued)
@@ -756,16 +827,6 @@ pub fn reveal_item(app: AppHandle, ctx: State<'_, Arc<Ctx>>, path: String) -> Cm
     app.opener().reveal_item_in_dir(path).map_err(friendly)
 }
 
-fn resolve_linked_source_id(source_id: Option<String>, path: Option<String>) -> CmdResult<String> {
-    if let Some(id) = source_id.filter(|id| !id.is_empty()) {
-        return Ok(id);
-    }
-    if let Some(path) = path.filter(|path| !path.is_empty()) {
-        return Ok(crate::ids::source_id(&path));
-    }
-    Err("errors.folderNotFound".into())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -779,6 +840,53 @@ mod tests {
         let paths = Paths::new(dir.path().join("appdata"));
         let ctx = Ctx::new(paths, Arc::new(NoopEvents), ExtractorSettings::default()).unwrap();
         (dir, ctx)
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_anonymized_copy_is_saved_beside_the_original_and_read_like_any_file() {
+        let (dir, ctx) = test_ctx();
+        let shelf = {
+            let mut library = crate::core::write_lock(&ctx.library);
+            library
+                .create_shelf(&ctx.paths, "Legal", &dir.path().join("Rebost"))
+                .unwrap()
+        };
+        let original = shelf.managed_path.join("Contract.md");
+        std::fs::write(
+            &original,
+            "Name: Ana García\nEmail: ana@example.com\n\nAna García signs.\n",
+        )
+        .unwrap();
+        let job = ProcessJob::imported(&shelf.id, original.clone(), "Contract.md".into());
+        crate::ingest::process_file(&ctx, &job).await.unwrap();
+        let doc = crate::core::read_lock(&ctx.library)
+            .find_document_by_path(&shelf.id, &original)
+            .unwrap();
+
+        assert_eq!(
+            save_anonymized(&ctx, &shelf.id, &doc.id, "old", &[], DocFormat::Md).map(|_| ()),
+            Err("errors.fileChanged".into())
+        );
+        let hash = anonymized(&ctx, &shelf.id, &doc.id).unwrap().1.hash;
+        let (saved, job) =
+            save_anonymized(&ctx, &shelf.id, &doc.id, &hash, &[1], DocFormat::Md).unwrap();
+        assert_eq!(saved.file_name, "Contract (anonymized).md");
+        let path = shelf.managed_path.join(&saved.file_name);
+        let written = std::fs::read_to_string(&path).unwrap();
+        assert!(written.starts_with("Name: [Person 1]"), "{written}");
+        assert!(written.contains("Email: ana@example.com"), "{written}");
+        assert!(written.contains("[Person 1] signs."), "{written}");
+        assert!(!written.contains("García"), "{written}");
+        crate::ingest::process_file(&ctx, &job.unwrap())
+            .await
+            .unwrap();
+        let copy = crate::core::read_lock(&ctx.library)
+            .document(&shelf.id, saved.document_id.as_deref().unwrap())
+            .unwrap();
+        assert!(copy.written_by_rebost);
+        assert_eq!(copy.status, crate::types::DocStatus::Ready, "{copy:?}");
+        assert_eq!(copy.pii_categories.get("email"), Some(&1));
+        assert_eq!(copy.pii_categories.get("name"), None);
     }
 
     #[test]
@@ -811,29 +919,9 @@ mod tests {
         let hour_ago =
             crate::timestamps::format(jiff::Timestamp::now() - jiff::SignedDuration::from_hours(1));
         crate::core::write_lock(&ctx.library).upsert_document(DocumentMeta {
-            id: "d_scan".into(),
-            written_by_rebost: false,
-            shelf_id: shelf.id.clone(),
-            source_id: crate::shelf::Shelf::IMPORTED_SOURCE.into(),
-            source_type: SourceType::Imported,
-            path: path.to_string_lossy().into_owned(),
-            rel_path: "scan.pdf".into(),
-            file_name: "scan.pdf".into(),
-            format: "pdf".into(),
-            size_bytes: 1,
-            mtime_ms: 0,
-            hash: String::new(),
-            status: crate::types::DocStatus::Reading,
-            error: None,
-            passage_count: 0,
-            pages: None,
-            pii_total: 0,
-            pii_categories: Default::default(),
-            ocr: false,
-            extraction: 0,
             updated_at: hour_ago,
-            source_label: "Imported".into(),
-            former_ids: Vec::new(),
+            ..ProcessJob::imported(&shelf.id, path.clone(), "scan.pdf".into())
+                .metadata("d_scan".into())
         });
         let status = || {
             crate::core::read_lock(&ctx.library)
@@ -890,17 +978,5 @@ mod tests {
         assert!(pending.take_allowed(vec![other]).is_empty());
         let remaining = pending.take_allowed(vec![allowed.clone()]);
         assert_eq!(remaining, vec![allowed]);
-    }
-
-    #[test]
-    fn linked_source_id_can_come_from_the_folder_path() {
-        let from_path =
-            resolve_linked_source_id(None, Some("/Users/example/Notes".into())).unwrap();
-        assert_eq!(from_path, crate::ids::source_id("/Users/example/Notes"));
-        assert_eq!(
-            resolve_linked_source_id(Some("src_abc".into()), Some("/tmp".into())).unwrap(),
-            "src_abc"
-        );
-        assert!(resolve_linked_source_id(None, None).is_err());
     }
 }

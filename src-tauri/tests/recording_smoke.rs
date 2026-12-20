@@ -1,10 +1,9 @@
 //! End-to-end local Spanish meeting fixture described in docs/experience-quality.md.
 mod common;
 
-use common::{ingest_file, link_model, test_app};
+use common::{ingest_file, link_model, test_app, use_local_model};
 use rebost::chat::{conversations::Conversations, ChatService, FileSelection};
 use rebost::engine::Engine;
-use rebost::settings::InstalledModel;
 use serde_json::json;
 use std::path::PathBuf;
 
@@ -14,26 +13,17 @@ async fn recording_to_minutes_with_citations() {
     let path = |key| PathBuf::from(std::env::var(key).unwrap());
     let app = test_app();
     let ctx = &app.ctx;
-    let models = ctx.ready_models_dir().unwrap();
-    let model = path("REBOST_TEST_MODEL");
-    link_model(&model, &models.join("meeting.gguf"));
+    use_local_model(ctx, &path("REBOST_TEST_MODEL"), "meeting.gguf");
     link_model(
         &path("REBOST_TEST_WHISPER"),
-        &models.join(rebost::voice::MODEL_FILE),
+        &ctx.ready_models_dir()
+            .unwrap()
+            .join(rebost::voice::MODEL.file),
     );
     {
         let mut settings = ctx.settings.write().unwrap();
         settings.voice_enabled = true;
-        settings.voice_model = Some(rebost::voice::MODEL_FILE.into());
-        settings.active_model = Some(InstalledModel {
-            file: "meeting.gguf".into(),
-            name: "Local model".into(),
-            source: "local".into(),
-            reference: "local/meeting".into(),
-            license: None,
-            projector: None,
-            size_bytes: model.metadata().unwrap().len(),
-        });
+        settings.voice_model = Some(rebost::voice::MODEL.file.into());
     }
     let thread = Conversations::create(&ctx.paths, None).unwrap();
     let shelf = ctx

@@ -105,11 +105,7 @@ export function formatCardSummary(summary: string, outlineTitles: string[] = [])
     .join("\n");
 }
 
-/** Markdown → sanitized HTML. Citation chips are only emitted for provided ids. */
-export function renderMarkdown(text: string, sources: SourcePassage[] = []): string {
-  return sanitizeMarkdown(marked.parse(text, { async: false, breaks: true }) as string, sources);
-}
-
+/** Sanitized HTML. Citation chips are only emitted for provided ids. */
 function sanitizeMarkdown(rendered: string, sources: SourcePassage[]): string {
   if (sources.length > 0) {
     rendered = rendered.replace(/\[(S\d+)\]/g, (match, sid: string) => {

@@ -10,7 +10,7 @@ use crate::engine::models::MachineProfile;
 use crate::engine::{Engine, EngineStatus};
 use crate::i18n::{AppLocale, UiLocalePref};
 use crate::paths::Paths;
-use crate::settings::{InstalledModel, TextSize};
+use crate::settings::{InstalledModel, TextSize, WebSearch};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -22,6 +22,7 @@ pub struct SettingsView {
     /// Installed AIs that are not in use, most recently used first.
     pub other_models: Vec<InstalledModel>,
     pub allow_online_research: bool,
+    pub web_search: WebSearchView,
     pub text_size: TextSize,
     pub ui_locale: UiLocalePref,
     pub resolved_locale: AppLocale,
@@ -31,6 +32,31 @@ pub struct SettingsView {
     /// Show What's new on launch: first launch of a new line after an update.
     pub whats_new_unseen: bool,
     pub voice: VoiceView,
+    pub ocr: super::ocr::OcrView,
+    pub policy: PolicyView,
+    pub search: SearchView,
+}
+
+/// What the organization set, so Settings can show it can't be changed here.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PolicyView {
+    pub online: bool,
+    /// The AI, or the folder it is read from.
+    pub ai: bool,
+    pub models_folder: bool,
+    pub updates_off: bool,
+    /// A policy file that couldn't be read: Online and updates are off.
+    pub unreadable: Option<String>,
+}
+
+/// Search by meaning in Settings.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchView {
+    /// Both search models are downloaded and checked.
+    pub installed: bool,
+    pub size_bytes: u64,
 }
 
 /// The Voice row in Settings.
@@ -48,12 +74,32 @@ pub struct VoiceView {
     pub supported: bool,
 }
 
+/// The web search choice without the Brave key, which never leaves the
+/// backend.
+#[derive(Serialize)]
+#[serde(tag = "provider", rename_all = "lowercase")]
+pub enum WebSearchView {
+    You,
+    Brave,
+    Searxng { url: String },
+}
+
+impl From<&WebSearch> for WebSearchView {
+    fn from(search: &WebSearch) -> Self {
+        match search {
+            WebSearch::You => Self::You,
+            WebSearch::Brave { .. } => Self::Brave,
+            WebSearch::Searxng { url } => Self::Searxng { url: url.clone() },
+        }
+    }
+}
+
 /// Where AIs are kept, for Settings and onboarding.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ModelsFolderView {
     pub path: String,
-    /// A folder the person chose, not Rebost's own.
+    /// A folder the person or the organization chose, not Rebost's own.
     pub custom: bool,
     /// The chosen folder can't be found (an unplugged drive).
     pub missing: bool,
@@ -65,33 +111,41 @@ pub(crate) fn settings_view(ctx: &Ctx) -> SettingsView {
     let models_dir = ctx.models_dir();
     let models_folder = ModelsFolderView {
         path: models_dir.to_string_lossy().into_owned(),
-        custom: crate::core::read_lock(&ctx.settings)
-            .models_folder
-            .is_some(),
+        custom: ctx.chosen_models_folder().is_some(),
         missing: ctx.models_folder_missing(),
         kept_old_copies: ctx
             .models_move_kept
             .load(std::sync::atomic::Ordering::Relaxed)
             > 0,
     };
+    let ocr = super::ocr::ocr_view(ctx);
+    let voice_ready = ctx.voice_ready();
     let settings = crate::core::read_lock(&ctx.settings);
     let resolved_locale = crate::i18n::resolve(
         settings.ui_locale,
         crate::i18n::system_locale_tag().as_deref(),
     );
+    let active_model = ctx.active_model_in(&settings);
+    let policy = &ctx.policy;
     SettingsView {
         house_rules: settings.house_rules.clone(),
         onboarding_done: settings.onboarding_done,
         active_model_missing: !models_folder.missing
-            && settings.active_model.as_ref().is_some_and(|model| {
+            && active_model.is_some_and(|model| {
                 models_dir
                     .join(&model.file)
                     .try_exists()
                     .is_ok_and(|exists| !exists)
             }),
-        active_model: settings.active_model.clone(),
-        other_models: settings.other_models.clone(),
-        allow_online_research: settings.allow_online_research,
+        active_model: active_model.cloned(),
+        // The person's own AIs wait for when the organization's choice goes.
+        other_models: if policy.may_change_ai().is_ok() {
+            settings.other_models.clone()
+        } else {
+            Vec::new()
+        },
+        allow_online_research: policy.online.unwrap_or(settings.allow_online_research),
+        web_search: (&settings.web_search).into(),
         text_size: settings.text_size,
         ui_locale: settings.ui_locale,
         resolved_locale,
@@ -99,12 +153,27 @@ pub(crate) fn settings_view(ctx: &Ctx) -> SettingsView {
         release_line: crate::settings::release_line(VERSION).to_string(),
         whats_new_unseen: settings.whats_new_unseen(VERSION),
         voice: VoiceView {
-            enabled: settings.voice_ready(),
+            enabled: voice_ready,
             installed: settings.voice_model.is_some(),
             language: settings.voice_language.clone(),
-            model_name: crate::voice::MODEL_NAME,
-            size_bytes: crate::voice::MODEL_SIZE,
+            model_name: crate::voice::MODEL.name,
+            size_bytes: crate::voice::MODEL.size,
             supported: crate::voice::cpu_supported(),
+        },
+        ocr,
+        policy: PolicyView {
+            online: policy.online.is_some(),
+            ai: policy.may_change_ai().is_err(),
+            models_folder: policy.models_folder.is_some(),
+            updates_off: policy.updates == Some(false),
+            unreadable: policy
+                .unreadable
+                .as_ref()
+                .map(|path| path.to_string_lossy().into_owned()),
+        },
+        search: SearchView {
+            installed: settings.search_models,
+            size_bytes: crate::semantic::MODELS.iter().map(|model| model.size).sum(),
         },
     }
 }
@@ -127,14 +196,75 @@ pub fn settings_set_house_rules(ctx: State<'_, Arc<Ctx>>, text: String) -> CmdRe
     .map_err(friendly)
 }
 
+/// Download the search models; every Shelf is then embedded in the background.
+#[tauri::command]
+pub async fn search_models_install(
+    ctx: State<'_, Arc<Ctx>>,
+    engine: State<'_, Arc<Engine>>,
+) -> CmdResult<SettingsView> {
+    for model in &crate::semantic::MODELS {
+        if let Err(error) = engine.download_pinned(model).await {
+            // Settings track the pair, so one file alone would be left behind.
+            delete_search_models(&ctx);
+            return Err(friendly(error));
+        }
+    }
+    ctx.update_settings(|settings| settings.search_models = true)
+        .map_err(friendly)?;
+    ctx.semantic.wake();
+    Ok(settings_view(&ctx))
+}
+
+/// Delete the search models. Search goes back to words alone; the passage
+/// vectors stay for a later install.
+#[tauri::command]
+pub async fn search_models_remove(ctx: State<'_, Arc<Ctx>>) -> CmdResult<SettingsView> {
+    if ctx.models_folder_missing() {
+        return Err(friendly(crate::models_folder::MISSING));
+    }
+    ctx.update_settings(|settings| settings.search_models = false)
+        .map_err(friendly)?;
+    ctx.semantic.stop(&ctx).await;
+    delete_search_models(&ctx);
+    Ok(settings_view(&ctx))
+}
+
+fn delete_search_models(ctx: &Ctx) {
+    let Ok(dir) = ctx.ready_models_dir() else {
+        return;
+    };
+    for model in &crate::semantic::MODELS {
+        if let Err(error) = std::fs::remove_file(dir.join(model.file)) {
+            if error.kind() != std::io::ErrorKind::NotFound {
+                log::warn!("could not remove {}: {error}", model.file);
+            }
+        }
+    }
+}
+
 /// Allow Chat to look things up on the public web from this computer.
 #[tauri::command]
 pub fn settings_set_allow_online_research(
     ctx: State<'_, Arc<Ctx>>,
     enabled: bool,
 ) -> CmdResult<()> {
+    if ctx.policy.online.is_some() {
+        return Err(friendly(crate::policy::SET_BY_ORGANIZATION));
+    }
     ctx.update_settings(|settings| settings.allow_online_research = enabled)
         .map_err(friendly)
+}
+
+/// Choose the search service Chat's web lookups ask besides Wikipedia.
+#[tauri::command]
+pub fn settings_set_web_search(
+    ctx: State<'_, Arc<Ctx>>,
+    search: WebSearch,
+) -> CmdResult<SettingsView> {
+    let search = search.checked()?;
+    ctx.update_settings(|settings| settings.web_search = search)
+        .map_err(friendly)?;
+    Ok(settings_view(&ctx))
 }
 
 /// Window type size: default, or one of the two larger steps.
@@ -268,7 +398,7 @@ pub fn diagnostics(
         active_accelerator: engine.active_accelerator(),
         last_engine_fallback: engine.last_fallback(),
         engine_state: engine.status(),
-        model: settings.active_model.clone(),
+        model: ctx.active_model_in(&settings).cloned(),
         index_records: ctx.search.num_docs(),
         context_budget_chars: ctx.context_budget(),
         benchmark: settings.benchmark.clone(),

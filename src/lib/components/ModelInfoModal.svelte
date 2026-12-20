@@ -4,14 +4,15 @@
     catalogHostLabel,
     formatBytes,
     formatCount,
+    formatReleased,
     type ModelSearchResult,
   } from "$lib/api";
   import { t } from "$lib/i18n.svelte";
-  import { dialogPanel, overlay } from "$lib/motion";
-  import { focusTrap } from "$lib/focus-trap";
+  import { dialogPanel } from "$lib/motion";
   import { notifyInvokeError } from "$lib/stores.svelte";
   import { Download, ExternalLink, X } from "@lucide/svelte";
   import type { InstalledMatch } from "$lib/installed-models";
+  import Modal from "./Modal.svelte";
 
   let {
     result,
@@ -108,7 +109,7 @@
           "downloads",
           result.downloads != null && result.downloads > 0 ? formatCount(result.downloads) : null,
         ],
-        ["released", result.released],
+        ["released", result.released && formatReleased(result.released)],
         ["license", result.license],
         ["computer", computerFit(result.fits)],
       ] satisfies [InfoField, string | null | undefined][]
@@ -116,21 +117,11 @@
   );
 </script>
 
-<div
-  class="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/25 p-6 dark:bg-black/50"
-  role="dialog"
-  aria-modal="true"
+<Modal
+  class="items-center justify-center p-6"
   aria-labelledby="model-info-title"
   id="model-info-dialog"
-  tabindex="-1"
-  use:focusTrap
-  transition:overlay
-  onclick={(e) => e.target === e.currentTarget && onClose()}
-  onkeydown={(e) => {
-    if (e.key !== "Escape") return;
-    e.stopPropagation();
-    onClose();
-  }}
+  {onClose}
 >
   <div class="card w-full max-w-[440px] shadow-pop dark:shadow-none" in:dialogPanel>
     <div class="flex items-start justify-between gap-3 px-5 pt-5 pb-3">
@@ -193,4 +184,4 @@
       {/if}
     </div>
   </div>
-</div>
+</Modal>

@@ -22,7 +22,7 @@ The first launch offers an AI sized for the machine's memory and downloads it. T
 
 ## Download
 
-The current release is **1.6.0**. Installers are published on [GitHub Releases](https://github.com/Frontierz-AI/Rebost/releases), including one Windows installer for Intel, AMD and ARM64 PCs, and the project site is [rebost.ai](https://rebost.ai/).
+The current release is **1.7.0**. Installers are published on [GitHub Releases](https://github.com/Frontierz-AI/Rebost/releases), including one Windows installer for Intel, AMD and ARM64 PCs, and the project site is [rebost.ai](https://rebost.ai/).
 
 | Machine                               | Installer                                  |
 | ------------------------------------- | ------------------------------------------ |
@@ -98,7 +98,7 @@ A Shelf reads PDFs, Word, Excel, and PowerPoint files, their OpenDocument equiva
 
 ### Recipes
 
-A Recipe is a prompt saved once and reopened later against any Shelf. Opening one starts a new conversation with that prompt already in the composer, so a request that comes up every week does not have to be typed again. A saved Recipe can still be edited.
+A Recipe is a prompt saved once and reopened later against any Shelf. Opening one starts a new conversation with that prompt already in the composer, so a request that comes up every week does not have to be typed again. A saved Recipe can still be edited. Packs for a line of work, such as law firms, tax advisors, property managers, or town halls and schools, add ready-made Recipes in one click. Recipes already in the library stay as they are.
 
 <p align="center">
   <img src="docs/assets/recipes.webp" alt="Rebost Recipes: saved prompts ready to reuse." width="880" />
@@ -106,7 +106,7 @@ A Recipe is a prompt saved once and reopened later against any Shelf. Opening on
 
 ### House rules
 
-House rules are standing instructions kept in Settings: tone, language, and anything the AI should never promise. They are written once and applied to every conversation and every Recipe. Settings also holds Online, which allows Chat to look things up on the public web. Online is off until it is turned on, and each query or address is shown for approval before it is sent. Turning it on does not send Shelf documents to the web. Text size (Default, Large, and Larger) and Language for the menus and the rest of the interface are in the same window.
+House rules are standing instructions kept in Settings: tone, language, and anything the AI should never promise. They are written once and applied to every conversation and every Recipe. Settings also holds Online, which allows Chat to look things up on the public web: Wikipedia in the question's language, plus You.com, the Brave Search API with your own key, or your own SearXNG server. Online is off until it is turned on, and each query or address is shown for approval, with where it goes, before it is sent. Turning it on does not send Shelf documents to the web. Text size (Default, Large, and Larger) and Language for the menus and the rest of the interface are in the same window, with the languages Rebost reads in scanned documents: Catalan, English, and Spanish are included, and others can be downloaded.
 
 <p align="center">
   <img src="docs/assets/settings.webp" alt="Rebost Settings: House rules and the installed AI." width="880" />
@@ -142,7 +142,7 @@ A team works the same way, one install per person. Each person runs Rebost on th
 
 **Are phones or Linux supported?** Linux is, on Ubuntu 22.04 or newer, Debian 12 or newer, Fedora 43 or newer, and other distributions with glibc 2.35 or newer through the AppImage. Phones are not: Rebost is a desktop application.
 
-**Can a team use it?** Yes, with one install per person and a Shelf pointed at a shared folder. There is no Rebost account and nothing to administer. See [how a small team uses Rebost](docs/team.md).
+**Can a team use it?** Yes, with one install per person and a Shelf pointed at a shared folder. There is no Rebost account and nothing to administer. See [how a small team uses Rebost](docs/team.md). An IT department can install it silently on many computers and set Online, updates and the AI for everyone: [docs/deployment.md](docs/deployment.md).
 
 **Which languages does the interface use?** The menus and the rest of the interface follow the language in Settings. English, Spanish (Spain), and Catalan are maintained. Portuguese, French, Japanese, German, Italian, Swedish, Norwegian, Dutch, Czech, Greek, Danish, and Finnish are in the same picker and still need a native speaker: they were written from the English and Spanish catalogs. System uses the language of the machine where Rebost is installed. How a catalog is added is in [docs/i18n.md](docs/i18n.md).
 
@@ -150,7 +150,9 @@ A team works the same way, one install per person. Each person runs Rebost on th
 
 Documents on a Shelf stay on the machine that holds them, and reading, searching, and answering all happen there. Counts of personal information are counts, not a legal opinion.
 
-Rebost does reach the network in a few places. Searching for or installing an AI contacts Hugging Face or Ollama, turning on voice downloads its model from Hugging Face once, startup may check GitHub for a newer release, and on some Linux PCs the first chat downloads a faster or more compatible way to run the AI. Online, in Settings, allows Chat to look things up on the public web and is off until it is turned on. [docs/privacy.md](docs/privacy.md) lists every request.
+A file’s details on a Shelf count the personal information Rebost recognizes in it: emails, phone numbers, IBANs, card numbers, IP addresses, Spanish NIF and NIE, US Social Security numbers and labeled names. When there is some, Anonymized copy… shows the text with each value replaced by a numbered placeholder, the same one wherever that value appears, such as [Person 1] or [Email 2]. Untick any replacement that isn’t personal information, then save the copy as Word or Markdown in the same Shelf, next to the original. Detection can miss things, so read the copy before you share it.
+
+Rebost does reach the network in a few places. Searching for or installing an AI contacts Hugging Face or Ollama, turning on voice downloads its model from Hugging Face once, adding a language for scanned documents downloads it from GitHub once, startup may check GitHub for a newer release, and on some Linux PCs the first chat downloads a faster or more compatible way to run the AI. Online, in Settings, allows Chat to look things up on the public web and is off until it is turned on. [docs/privacy.md](docs/privacy.md) lists every request.
 
 The application is MIT licensed. An installed AI carries its own license, shown before the download starts: [docs/licensing.md](docs/licensing.md).
 
@@ -197,6 +199,7 @@ Contributing, commands, and architecture: [CONTRIBUTING.md](CONTRIBUTING.md), [d
 
 - [docs/faq.md](docs/faq.md): frequently asked questions
 - [docs/team.md](docs/team.md): how a small team uses Rebost
+- [docs/deployment.md](docs/deployment.md): installing Rebost for an organization
 - [docs/accessibility.md](docs/accessibility.md): keyboard and VoiceOver notes
 - [docs/ui.md](docs/ui.md): colors, buttons, and other UI tokens
 - [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md): bundled software notices

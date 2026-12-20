@@ -6,23 +6,24 @@
   import RecordingActions from "./RecordingActions.svelte";
   import { isRecording } from "$lib/recording";
   import ChatImages from "./ChatImages.svelte";
+  import Popover from "./Popover.svelte";
   import { fileLabels } from "$lib/file-labels";
   import { fileListQuery, placeholderAt, replacePlaceholder } from "$lib/placeholders";
   import { shelfDisplayName } from "$lib/shelf-label";
+  import { NEW_THREAD } from "$lib/chat-reducer";
   import {
-    aiDidntStart,
     app,
     chatState,
     fillDraft,
     loadShelfDocuments,
     logInvokeError,
+    needsAiCopy,
     notifyInvokeError,
     openCreateShelf,
     notify,
     offerVoice,
     turnOnVoice,
   } from "$lib/stores.svelte";
-  import { focusTrap } from "$lib/focus-trap";
   import { t } from "$lib/i18n.svelte";
   import { clipChars, PROMPT_MAX_CHARS } from "$lib/text-cap";
   import {
@@ -37,7 +38,7 @@
     LoaderCircle,
     X,
   } from "@lucide/svelte";
-  import { onDestroy } from "svelte";
+  import { onDestroy, tick } from "svelte";
 
   let {
     composerEl = $bindable(null),
@@ -47,7 +48,6 @@
     onSend,
     onStop,
     onChooseShelf,
-    onAutoResize,
   }: {
     composerEl: HTMLTextAreaElement | null;
     hasModel: boolean;
@@ -56,22 +56,21 @@
     onSend: () => void;
     onStop: () => void;
     onChooseShelf: (id: string | null) => void;
-    onAutoResize: () => void;
   } = $props();
 
   let shelfMenuOpen = $state(false);
   let cursor = $state(0);
   let dismissedSlot = $state<string | null>(null);
   let highlight = $state(0);
-  const images = $derived(chatState.imageDrafts[chatState.activeThreadId ?? "new"] ?? []);
+  const threadKey = $derived(chatState.activeThreadId ?? NEW_THREAD);
+  const images = $derived(chatState.imageDrafts[threadKey] ?? []);
   const vision = $derived(app.engine.vision);
   const preparing = $derived(
-    (chatState.imports[chatState.activeThreadId ?? "new"] ?? 0) > 0 ||
-      (chatState.imports.new ?? 0) > 0,
+    (chatState.imports[threadKey] ?? 0) > 0 || (chatState.imports[NEW_THREAD] ?? 0) > 0,
   );
   const preparingImages = $derived(
-    (chatState.imageImports[chatState.activeThreadId ?? "new"] ?? 0) +
-      (chatState.activeThreadId ? (chatState.imageImports.new ?? 0) : 0),
+    (chatState.imageImports[threadKey] ?? 0) +
+      (threadKey === NEW_THREAD ? 0 : (chatState.imageImports[NEW_THREAD] ?? 0)),
   );
   const pendingImages = $derived(
     Math.min(preparingImages, Math.max(0, (vision?.maxImages ?? 0) - images.length)),
@@ -91,7 +90,6 @@
     if (text && composerEl) {
       composerEl.setRangeText(text, composerEl.selectionStart, composerEl.selectionEnd, "end");
       chatState.draft = clipChars(composerEl.value, PROMPT_MAX_CHARS);
-      onAutoResize();
     }
     if (!vision) {
       notify(t("images.unavailable"));
@@ -129,7 +127,7 @@
     ).values(),
   ]);
 
-  const selection = $derived(chatState.selections[chatState.activeThreadId ?? "new"]);
+  const selection = $derived(chatState.selections[threadKey]);
   const uploadDocs = $derived(app.documents[chatState.uploadShelf?.id ?? ""] ?? []);
   const uploadErrors = $derived(uploadDocs.filter((doc) => doc.status === "error"));
   const uploadReading = $derived(
@@ -243,7 +241,6 @@
     composerEl.setRangeText(spaced, start, end, "end");
     chatState.draft = clipChars(composerEl.value, PROMPT_MAX_CHARS);
     syncCursor();
-    onAutoResize();
   }
 
   $effect(() => {
@@ -259,6 +256,31 @@
   });
 
   onDestroy(cancelDictation);
+
+  $effect(() => {
+    void chatState.draft;
+    if (!composerEl) return;
+    composerEl.style.height = "auto";
+    composerEl.style.height = `${Math.min(composerEl.scrollHeight, 180)}px`;
+  });
+
+  // Text put in from elsewhere (a Recipe, Retry, Continue): focus the box and
+  // select the first «placeholder», or put the cursor at the end.
+  $effect(() => {
+    if (chatState.draftFocus === 0 || !composerEl) return;
+    const box = composerEl;
+    void tick().then(() => {
+      box.focus();
+      const marker = chatState.draft.indexOf("«");
+      if (marker >= 0) {
+        const end = chatState.draft.indexOf("»", marker);
+        box.setSelectionRange(marker, end >= 0 ? end + 1 : marker);
+      } else {
+        const end = chatState.draft.length;
+        box.setSelectionRange(end, end);
+      }
+    });
+  });
 
   function onKeydown(event: KeyboardEvent) {
     if (event.isComposing || event.keyCode === 229) return;
@@ -309,17 +331,18 @@
 <div class="px-3 pt-3 pb-4 min-[900px]:px-6">
   <div class="mx-auto max-w-[760px]">
     {#if !hasModel && (!showUploads || chatState.messages.length > 0 || generating)}
+      {@const copy = needsAiCopy()}
       <button
         type="button"
         id="composer-needs-ai"
         class="group mb-2 flex w-full items-center justify-between rounded-lg border border-navy-500/50 bg-navy-100 px-3 py-2 text-[12.5px] text-ink hover:border-navy-500 hover:bg-navy-200/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-800 dark:border-white/15 dark:bg-white/8 dark:hover:border-navy-400 dark:hover:bg-white/12 dark:focus-visible:outline-navy-400"
         onclick={() => (app.view = "settings")}
       >
-        <span>{t(aiDidntStart() ? "chat.aiDidntStart" : "chat.installFirstBody")}</span>
+        <span>{t(copy.body)}</span>
         <span
           class="font-semibold text-navy-700 group-hover:text-navy-900 dark:text-navy-200 dark:group-hover:text-white"
         >
-          {t(aiDidntStart() ? "nav.settings" : "chat.install")}
+          {t(copy.action)}
         </span>
       </button>
     {/if}
@@ -340,7 +363,7 @@
           class="btn-ghost !p-1"
           aria-label={t("lookup.remove")}
           title={t("lookup.remove")}
-          onclick={() => delete chatState.selections[chatState.activeThreadId ?? "new"]}
+          onclick={() => delete chatState.selections[threadKey]}
         >
           <X size={14} aria-hidden="true" />
         </button>
@@ -361,6 +384,7 @@
         </summary>
         <ul class="mt-2 max-h-32 overflow-auto">
           {#each uploadDocs as doc (doc.id)}
+            {@const progress = app.audioProgress[doc.id]}
             <li class="flex flex-wrap items-center justify-between gap-2 py-1">
               <span class="min-w-0 flex-1 basis-24 truncate" title={doc.relPath}>
                 {doc.fileName}
@@ -369,8 +393,8 @@
                 <RecordingActions {doc} upload />
               {:else if doc.status === "error" && doc.error}
                 <span>{userFacingError(doc.error)}</span>
-              {:else if app.audioProgress[doc.id]}
-                <span>{t("voice.readingAudio", app.audioProgress[doc.id])}</span>
+              {:else if progress}
+                <span>{t("voice.readingAudio", progress)}</span>
               {:else}
                 <span>
                   {t(
@@ -445,7 +469,6 @@
         oninput={() => {
           dismissedSlot = null;
           syncCursor();
-          onAutoResize();
         }}
         onkeydown={onKeydown}
         onkeyup={syncCursor}
@@ -468,13 +491,13 @@
       <p role="status" class="text-[12px] text-ink-soft">{voiceStatus}</p>
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-1">
-          <div class="relative">
+          <div>
             <button
               type="button"
               class="chip border {selectedShelf
                 ? 'border-navy-300 bg-navy-100/70 text-navy-800 dark:border-white/15 dark:bg-white/10 dark:text-navy-100'
                 : 'border-paper-line bg-paper-soft text-ink-soft'} hover:border-navy-400"
-              onclick={() => (shelfMenuOpen = !shelfMenuOpen)}
+              onclick={() => (shelfMenuOpen = true)}
               aria-haspopup="dialog"
               aria-expanded={shelfMenuOpen}
               aria-label={t("chat.chooseShelf")}
@@ -484,78 +507,64 @@
               <ChevronDown size={12} />
             </button>
             {#if shelfMenuOpen}
-              <div
-                class="fixed inset-0 z-20"
-                role="presentation"
-                onclick={() => (shelfMenuOpen = false)}
-                onkeydown={(e) => e.key === "Escape" && (shelfMenuOpen = false)}
-              ></div>
-              <div
-                class="absolute bottom-8 left-0 z-30 w-56 overflow-hidden rounded-xl border border-paper-line bg-surface shadow-pop dark:shadow-none"
-                use:focusTrap
-                role="dialog"
-                tabindex="-1"
-                aria-label={t("chat.chooseShelf")}
-                onkeydown={(event) => {
-                  if (event.key === "Escape") {
-                    shelfMenuOpen = false;
-                    event.stopPropagation();
-                  }
-                }}
-              >
-                <div class="py-1">
-                  <button
-                    type="button"
-                    class="flex w-full items-center gap-2 px-3 py-2 text-left text-[12.5px] hover:bg-paper-soft {chatState.selectedShelfId ===
-                    null
-                      ? 'font-semibold text-navy-800 dark:text-ink'
-                      : 'text-ink'}"
-                    onclick={() => {
-                      shelfMenuOpen = false;
-                      onChooseShelf(null);
-                    }}
-                  >
-                    {t("chat.noShelf")}
-                    <span class="ml-auto text-[10.5px] text-ink-faint">
-                      {t("chat.generalQuestions")}
-                    </span>
-                  </button>
-                  {#each app.shelves as shelf (shelf.id)}
+              <Popover aria-label={t("chat.chooseShelf")} onClose={() => (shelfMenuOpen = false)}>
+                <div
+                  class="absolute bottom-8 left-0 w-56 overflow-hidden rounded-xl border border-paper-line bg-surface shadow-pop dark:shadow-none"
+                >
+                  <div class="py-1">
                     <button
                       type="button"
                       class="flex w-full items-center gap-2 px-3 py-2 text-left text-[12.5px] hover:bg-paper-soft {chatState.selectedShelfId ===
-                      shelf.id
+                      null
                         ? 'font-semibold text-navy-800 dark:text-ink'
                         : 'text-ink'}"
                       onclick={() => {
                         shelfMenuOpen = false;
-                        onChooseShelf(shelf.id);
+                        onChooseShelf(null);
                       }}
                     >
-                      <LibraryBig size={12.5} class="text-ink-faint" />
-                      {shelfDisplayName(shelf)}
+                      {t("chat.noShelf")}
                       <span class="ml-auto text-[10.5px] text-ink-faint">
-                        {t("chat.fileCount", { count: shelf.stats.searchable })}
+                        {t("chat.generalQuestions")}
                       </span>
                     </button>
-                  {/each}
-                </div>
-                {#if app.shelves.length === 0}
-                  <div class="border-t border-paper-line p-1.5">
-                    <button
-                      type="button"
-                      class="btn-outline w-full !py-1.5 !text-[12.5px]"
-                      onclick={() => {
-                        shelfMenuOpen = false;
-                        openCreateShelf();
-                      }}
-                    >
-                      <Plus size={13} />
-                      {t("chat.newShelf")}
-                    </button>
+                    {#each app.shelves as shelf (shelf.id)}
+                      <button
+                        type="button"
+                        class="flex w-full items-center gap-2 px-3 py-2 text-left text-[12.5px] hover:bg-paper-soft {chatState.selectedShelfId ===
+                        shelf.id
+                          ? 'font-semibold text-navy-800 dark:text-ink'
+                          : 'text-ink'}"
+                        onclick={() => {
+                          shelfMenuOpen = false;
+                          onChooseShelf(shelf.id);
+                        }}
+                      >
+                        <LibraryBig size={12.5} class="text-ink-faint" />
+                        {shelfDisplayName(shelf)}
+                        <span class="ml-auto text-[10.5px] text-ink-faint">
+                          {t("chat.fileCount", { count: shelf.stats.searchable })}
+                        </span>
+                      </button>
+                    {/each}
                   </div>
-                {/if}
-              </div>
+                  {#if app.shelves.length === 0}
+                    <div class="border-t border-paper-line p-1.5">
+                      <button
+                        type="button"
+                        class="btn-outline w-full !py-1.5 !text-[12.5px]"
+                        onclick={() => {
+                          shelfMenuOpen = false;
+                          openCreateShelf();
+                        }}
+                      >
+                        <Plus size={13} />
+                        {t("chat.newShelf")}
+                      </button>
+                    </div>
+                  {/if}
+                </div>
+              </Popover>
             {/if}
           </div>
           <button
@@ -616,8 +625,8 @@
             class="btn-amber btn-icon"
             onclick={onSend}
             disabled={!canSend}
-            title={hasModel ? t("chat.send") : t("chat.installFirstTitle")}
-            aria-label={hasModel ? t("chat.sendMessage") : t("chat.installFirstTitle")}
+            title={hasModel ? t("chat.send") : t(needsAiCopy().title)}
+            aria-label={hasModel ? t("chat.sendMessage") : t(needsAiCopy().title)}
             aria-describedby={!hasModel ? "composer-needs-ai" : undefined}
           >
             <SendHorizontal size={15} />

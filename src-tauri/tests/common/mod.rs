@@ -6,6 +6,7 @@
 use rebost::core::{Ctx, NoopEvents};
 use rebost::ingest::extract::ExtractorSettings;
 use rebost::paths::Paths;
+use rebost::settings::InstalledModel;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -63,16 +64,7 @@ pub async fn ingest_file(
         .unwrap_or_else(|_| path.file_name().unwrap())
         .to_string_lossy()
         .to_string();
-    let job = rebost::ingest::ProcessJob {
-        shelf_id: shelf_id.to_string(),
-        source_id: rebost::shelf::Shelf::IMPORTED_SOURCE.to_string(),
-        source_type: rebost::types::SourceType::Imported,
-        source_label: "Imported".into(),
-        abs_path: path.to_path_buf(),
-        rel_path: rel,
-        force: false,
-        epoch: 0,
-    };
+    let job = rebost::ingest::ProcessJob::imported(shelf_id, path.to_path_buf(), rel);
     rebost::ingest::process_file(&app.ctx, &job)
         .await
         .expect("pipeline");
@@ -270,4 +262,18 @@ pub fn link_model(source: &Path, target: &Path) {
     if std::fs::hard_link(source, target).is_err() {
         std::fs::copy(source, target).unwrap();
     }
+}
+
+/// Make a GGUF on disk the AI in use, linked into the models folder as `file`.
+pub fn use_local_model(ctx: &Ctx, model: &Path, file: &str) {
+    link_model(model, &ctx.ready_models_dir().unwrap().join(file));
+    ctx.settings.write().unwrap().active_model = Some(InstalledModel {
+        projector: None,
+        file: file.into(),
+        name: file.into(),
+        source: "local".into(),
+        reference: format!("local/{file}"),
+        license: None,
+        size_bytes: model.metadata().unwrap().len(),
+    });
 }

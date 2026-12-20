@@ -9,7 +9,7 @@ Chat that will not answer and downloads that will not finish are covered below. 
 | Download sits at 100% or "Checking the download…" | The check can take a while on a large file. Skip the check and use the file skips it. A mismatch deletes the file; try again. |
 | "Couldn't reach the AI catalogs" | Network to huggingface.co / ollama.com. Search is optional; the suggested AI does not need it. |
 | Install refused (no checksum) | That listing has no checksum. Pick another AI. |
-| File shows Error, or no text | A picture-only PDF needs to be readable as a scan. A normal PDF with selectable text should not. Extra language packs live in `resources/tessdata/` when building from source. |
+| File shows Error, or no text | A picture-only PDF needs to be readable as a scan. A normal PDF with selectable text should not. Scans in a language other than Catalan, English, or Spanish need that language: Settings → General → Languages in scanned documents, then Read again. |
 | Linked folder not updating | The folder must still exist. Remove the link and add it again. Hidden `.*` paths are ignored. |
 | Disk full during install | AIs are several GB. A download that doesn't fit stops before it starts. Settings → Where AIs are kept can move them to a folder on another drive. |
 | "Rebost can't find the folder where your AIs are kept" | The chosen models folder is on a drive that isn't connected, or was renamed. Connect it and use Try again in Settings, or choose another folder. Nothing installed is forgotten until you choose Rebost's own folder. |

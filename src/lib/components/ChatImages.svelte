@@ -2,10 +2,10 @@
   import { api, type ChatImage } from "$lib/api";
   import { isImagePath } from "$lib/chat-images";
   import { t } from "$lib/i18n.svelte";
-  import { focusTrap } from "$lib/focus-trap";
   import { notifyInvokeError } from "$lib/stores.svelte";
   import { ImageOff, X } from "@lucide/svelte";
   import ChatImagePlaceholder from "./ChatImagePlaceholder.svelte";
+  import Modal from "./Modal.svelte";
 
   let {
     threadId,
@@ -24,18 +24,6 @@
 
   function filename(image: ChatImage): string | undefined {
     return isImagePath(image.name) ? image.name : undefined;
-  }
-
-  function showPreview(dialog: HTMLDialogElement) {
-    const focus = focusTrap(dialog);
-    // The top layer escapes the chat scroll mask and makes the rest of the app inert.
-    dialog.showModal();
-    return {
-      destroy() {
-        dialog.close();
-        focus.destroy();
-      },
-    };
   }
 
   $effect(() => {
@@ -139,18 +127,10 @@
 {/if}
 
 {#if opened}
-  <dialog
-    class="fixed inset-0 m-0 size-full max-h-none max-w-none overflow-hidden border-0 bg-transparent p-4 text-ink backdrop:bg-navy-950/60 open:flex open:items-center open:justify-center sm:p-8"
+  <Modal
+    class="items-center justify-center bg-navy-950/60 p-4 sm:p-8"
     aria-label={opened.image.name}
-    use:showPreview
-    onclick={(event) => {
-      if (event.target === event.currentTarget) opened = null;
-    }}
-    oncancel={(event) => {
-      event.preventDefault();
-      opened = null;
-    }}
-    onclose={() => (opened = null)}
+    onClose={() => (opened = null)}
   >
     <div
       class="flex max-h-full w-full max-w-5xl flex-col gap-3 rounded-2xl bg-surface p-3 text-ink sm:p-4"
@@ -177,5 +157,5 @@
         class="min-h-0 w-full flex-1 rounded-lg object-contain"
       />
     </div>
-  </dialog>
+  </Modal>
 {/if}

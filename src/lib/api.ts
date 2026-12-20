@@ -1,11 +1,11 @@
 /** Typed surface over the Tauri commands and events. */
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { dateLocale, t } from "./i18n.svelte";
+import { i18n, t, type AppLocale, type LocalePref } from "./i18n.svelte";
 
 /** Types mirroring the Rust structs. */
 
-export interface PiiSummaryView {
+interface PiiSummaryView {
   total: number;
   categories: Record<string, number>;
 }
@@ -61,13 +61,13 @@ export interface DocumentMeta {
   ocr: boolean;
   updatedAt: string;
   sourceLabel: string;
-  /** Rebost wrote this file from a Chat answer. */
+  /** Rebost wrote this file: a Chat answer or an anonymized copy. */
   writtenByRebost?: boolean;
   /** Ids from before Chat moved the file, which older citations use. */
   formerIds?: string[];
 }
 
-export interface OutlineEntry {
+interface OutlineEntry {
   title: string;
   page?: number;
 }
@@ -100,7 +100,7 @@ export interface SourcePassage {
   body?: string;
   path: string;
   score: number;
-  /** The file was written by Rebost from an earlier answer. */
+  /** The file was written by Rebost, not by a person. */
   writtenByRebost?: boolean;
 }
 
@@ -126,6 +126,15 @@ export interface DocumentTextWindow {
   windowChars: number;
 }
 
+/** A document cut at every place a personal value appears. */
+export interface AnonymizePreview {
+  /** The version of the file this preview was made from. */
+  hash: string;
+  items: { category: string; value: string; placeholder: string; count: number }[];
+  /** `item` indexes `items` where a value appears. */
+  pieces: { text: string; item?: number }[];
+}
+
 export interface ThreadMeta {
   id: string;
   title: string;
@@ -138,7 +147,7 @@ export interface ThreadMeta {
 }
 
 /** Snippet text with matched words marked. Render as text, never as HTML. */
-export interface SnippetSegment {
+interface SnippetSegment {
   text: string;
   mark: boolean;
 }
@@ -232,7 +241,7 @@ export interface ChatImage {
   bytes: number;
 }
 
-export interface MachineProfile {
+interface MachineProfile {
   totalRamBytes: number;
   cpu: string;
   accelerator: string;
@@ -285,24 +294,6 @@ export interface ModelSearchResult {
 
 export type TextSize = "default" | "large" | "larger";
 
-export type AppLocale =
-  | "en"
-  | "es"
-  | "ca"
-  | "pt"
-  | "fr"
-  | "ja"
-  | "de"
-  | "it"
-  | "sv"
-  | "nb"
-  | "nl"
-  | "cs"
-  | "el"
-  | "da"
-  | "fi";
-export type LocalePref = "system" | AppLocale;
-
 export interface SettingsView {
   houseRules: string;
   onboardingDone: boolean;
@@ -311,6 +302,7 @@ export interface SettingsView {
   /** Installed AIs that are not in use, most recently used first. */
   otherModels?: InstalledModel[];
   allowOnlineResearch: boolean;
+  webSearch: WebSearchView;
   textSize: TextSize;
   uiLocale: LocalePref;
   resolvedLocale: AppLocale;
@@ -320,6 +312,52 @@ export interface SettingsView {
   /** First launch of a new release line after an update. */
   whatsNewUnseen: boolean;
   voice: VoiceView;
+  ocr: OcrView;
+  policy: PolicyView;
+  search: SearchView;
+}
+
+/** What the organization set; Settings shows it can't be changed here. */
+export interface PolicyView {
+  online: boolean;
+  /** The AI, or the folder it is read from. */
+  ai: boolean;
+  modelsFolder: boolean;
+  updatesOff: boolean;
+  /** A policy file that couldn't be read: Online and updates are off. */
+  unreadable: string | null;
+}
+
+/** Where web searches go besides Wikipedia. The Brave key never comes back. */
+export type WebSearchView =
+  { provider: "you" } | { provider: "brave" } | { provider: "searxng"; url: string };
+
+/** A web search choice to save. */
+export type WebSearchChoice =
+  { provider: "you" } | { provider: "brave"; key: string } | { provider: "searxng"; url: string };
+
+/** OCR languages in Settings. */
+export interface OcrView {
+  languages: OcrLanguage[];
+  /** Documents read with OCR, which a new language may read better. */
+  scans: number;
+}
+
+export interface OcrLanguage {
+  /** Tesseract's code. */
+  code: string;
+  /** The catalog code that names the language. */
+  tag: string;
+  sizeBytes: number;
+  bundled: boolean;
+  installed: boolean;
+}
+
+/** Search by meaning in Settings. */
+export interface SearchView {
+  /** Both search models are downloaded and checked. */
+  installed: boolean;
+  sizeBytes: number;
 }
 
 /** The Voice row in Settings. */
@@ -336,7 +374,7 @@ export interface VoiceView {
 }
 
 /** Minutes of an audio file transcribed so far. */
-export interface AudioProgress {
+interface AudioProgress {
   shelfId: string;
   documentId: string;
   done: number;
@@ -346,7 +384,7 @@ export interface AudioProgress {
 /** Where AIs are kept. */
 export interface ModelsFolderView {
   path: string;
-  /** A folder the person chose, not Rebost's own. */
+  /** A folder the person or the organization chose, not Rebost's own. */
   custom: boolean;
   /** The chosen folder can't be found (an unplugged drive). */
   missing: boolean;
@@ -375,14 +413,14 @@ export interface ModelsMoveEvent {
   total: number;
 }
 
-export interface ImportResult {
+interface ImportResult {
   queued: number;
   names: string[];
   atLimit: boolean;
   skippedLong?: number;
 }
 
-export interface AddLinkedResult {
+interface AddLinkedResult {
   shelf: ShelfView;
   queued: number;
   atLimit: boolean;
@@ -396,13 +434,19 @@ export interface Recipe {
   needsShelf: boolean;
 }
 
+/** Shipped Recipes for one line of work, by Recipe id. */
+export interface RecipePack {
+  id: string;
+  recipes: string[];
+}
+
 export type ExternalLink = "repository" | "releases";
 
 export interface AboutInfo {
   version: string;
   repositoryUrl: string;
-  /** Who installs updates: Rebost itself, a Flatpak software centre, or a package manager. */
-  updates: "app" | "softwareCentre" | "packageManager";
+  /** Who installs updates: Rebost itself, a Flatpak software centre, a package manager, or the organization. */
+  updates: "app" | "softwareCentre" | "packageManager" | "organization";
 }
 
 /** One marketing frame for the debug screenshot runner. */
@@ -520,12 +564,8 @@ export const api = {
     invoke<ShelfView>("shelf_set_file_limit", { shelfId, fileLimit }),
   shelfAddLinked: (shelfId: string) =>
     invoke<AddLinkedResult | null>("shelf_add_linked", { shelfId }),
-  shelfRemoveSource: (shelfId: string, source: { sourceId?: string; path?: string }) => {
-    const payload: Record<string, string> = { shelfId };
-    if (source.sourceId) payload.sourceId = source.sourceId;
-    if (source.path) payload.path = source.path;
-    return invoke<void>("shelf_remove_source", payload);
-  },
+  shelfRemoveSource: (shelfId: string, sourceId: string) =>
+    invoke<void>("shelf_remove_source", { shelfId, sourceId }),
   quickLook: (shelfId: string, ids: string[], index: number) =>
     invoke<string>("quick_look", { shelfId, ids, index }),
   openFilesPending: () => invoke<string[]>("open_files_pending"),
@@ -564,6 +604,16 @@ export const api = {
       around: opts?.around ?? null,
       sourceHash: opts?.sourceHash ?? null,
     }),
+  documentAnonymizePreview: (shelfId: string, docId: string) =>
+    invoke<AnonymizePreview>("document_anonymize_preview", { shelfId, docId }),
+  /** Saves the copy with every item replaced except those in `off`. Returns its file name. */
+  documentAnonymizeSave: (
+    shelfId: string,
+    docId: string,
+    hash: string,
+    off: number[],
+    format: "docx" | "md",
+  ) => invoke<string>("document_anonymize_save", { shelfId, docId, hash, off, format }),
   documentReprocess: (shelfId: string, docId: string) =>
     invoke<void>("document_reprocess", { shelfId, docId }),
   shelfRetryFailed: (shelfId: string) => invoke<number>("shelf_retry_failed", { shelfId }),
@@ -638,6 +688,8 @@ export const api = {
   setHouseRules: (text: string) => invoke<void>("settings_set_house_rules", { text }),
   setAllowOnlineResearch: (enabled: boolean) =>
     invoke<void>("settings_set_allow_online_research", { enabled }),
+  setWebSearch: (search: WebSearchChoice) =>
+    invoke<SettingsView>("settings_set_web_search", { search }),
   setTextSize: (size: TextSize) => invoke<void>("settings_set_text_size", { size }),
   setUiLocale: (locale: LocalePref) => invoke<SettingsView>("settings_set_ui_locale", { locale }),
   finishOnboarding: () => invoke<void>("settings_finish_onboarding"),
@@ -655,9 +707,14 @@ export const api = {
   voiceTurnOff: () => invoke<SettingsView>("voice_turn_off"),
   voiceRemove: () => invoke<SettingsView>("voice_remove"),
   voiceSetLanguage: (language: string | null) => invoke<void>("voice_set_language", { language }),
+  searchModelsInstall: () => invoke<SettingsView>("search_models_install"),
+  searchModelsRemove: () => invoke<SettingsView>("search_models_remove"),
   voiceDictateStart: () => invoke<void>("voice_dictate_start"),
   voiceDictateStop: () => invoke<string>("voice_dictate_stop"),
   voiceDictateCancel: () => invoke<void>("voice_dictate_cancel"),
+  ocrAddLanguage: (code: string) => invoke<SettingsView>("ocr_add_language", { code }),
+  ocrRemoveLanguage: (code: string) => invoke<SettingsView>("ocr_remove_language", { code }),
+  ocrReadScansAgain: () => invoke<number>("ocr_read_scans_again"),
   closeAboutWindow: () => invoke<void>("close_about_window"),
   devSnapshot: (path: string, label?: string, settleMs?: number) =>
     invoke<void>("dev_snapshot", {
@@ -681,6 +738,8 @@ export const api = {
     invoke<Recipe>("recipe_update", { id, name, prompt, needsShelf }),
   recipeDelete: (id: string) => invoke<void>("recipe_delete", { id }),
   recipesRestoreDefaults: () => invoke<Recipe[]>("recipes_restore_defaults"),
+  recipePacks: () => invoke<RecipePack[]>("recipe_packs"),
+  recipesAddPack: (id: string) => invoke<Recipe[]>("recipes_add_pack", { id }),
   recipeResetDefault: (id: string) => invoke<Recipe>("recipe_reset_default", { id }),
 };
 
@@ -697,10 +756,10 @@ export interface IngestEvent {
   passages?: number;
 }
 
-export type DownloadPhase = "downloading" | "verifying" | "preparing";
+type DownloadPhase = "downloading" | "verifying" | "preparing";
 
 export interface DownloadEvent {
-  kind: "engine" | "model";
+  kind: "engine" | "model" | "ocr";
   id: string;
   name: string;
   received?: number;
@@ -736,12 +795,12 @@ export interface ChatEvent {
   file?: string;
 }
 
-export interface ShelfStatsEvent {
+interface ShelfStatsEvent {
   shelfId: string;
   stats: ShelfStats;
 }
 
-export function onEvent<T>(name: string, handler: (payload: T) => void): Promise<UnlistenFn> {
+function onEvent<T>(name: string, handler: (payload: T) => void): Promise<UnlistenFn> {
   return listen<T>(name, (event) => handler(event.payload));
 }
 
@@ -757,17 +816,17 @@ export type MenuAction =
   | "whats-new"
   | "dictate";
 
-export interface MenuEvent {
+interface MenuEvent {
   action: MenuAction;
 }
 
 /** A request Chat needs the user to allow: an online lookup or file moves. */
 export type Approval = { id: string; threadId: string } & (
-  | { kind: "web"; action: string; value: string }
+  | { kind: "web"; action: string; value: string; to?: string[] }
   | { kind: "move"; shelf: string; moves: { from: string; to: string }[] }
 );
 
-export type ApprovalEvent = Approval | { id: string; threadId: string; resolved: true };
+type ApprovalEvent = Approval | { id: string; threadId: string; resolved: true };
 
 export const events = {
   openFiles: (h: () => void) => onEvent("rebost://open-files", h),
@@ -812,15 +871,11 @@ function formatByteAmount(bytes: number | null | undefined, transfer: boolean): 
 }
 
 /** Compact download counts from Hugging Face (`1200` → `1.2k`). */
-export function formatCount(n?: number | null): string {
-  if (n == null || n < 0) return "—";
-  if (n < 1000) return String(n);
-  const compact = (value: number, suffix: string) => {
-    const digits = value >= 10 ? 0 : 1;
-    return `${value.toFixed(digits).replace(/\.0$/, "")}${suffix}`;
-  };
-  if (n < 1_000_000) return compact(n / 1000, "k");
-  return compact(n / 1_000_000, "M");
+export function formatCount(n: number): string {
+  return new Intl.NumberFormat(i18n.locale, {
+    notation: "compact",
+    maximumFractionDigits: 1,
+  }).format(n);
 }
 
 export function downloadHeadline(download: DownloadEvent): string {
@@ -847,21 +902,6 @@ export function downloadErrorMessage(error: string): string | null {
   return userFacingError(error);
 }
 
-const MONTH_KEYS = [
-  "january",
-  "february",
-  "march",
-  "april",
-  "may",
-  "june",
-  "july",
-  "august",
-  "september",
-  "october",
-  "november",
-  "december",
-] as const;
-
 /** Catalog the AI is downloaded from. Hugging Face wins when both list it. */
 export function catalogHostLabel(source: string): string {
   switch (source) {
@@ -875,26 +915,36 @@ export function catalogHostLabel(source: string): string {
   }
 }
 
-/** Catalog dates are `YYYY-MM`. */
-export function formatReleased(ym: string): string {
-  const [year, month] = ym.split("-");
-  const idx = Number(month) - 1;
-  if (!year || Number.isNaN(idx) || idx < 0 || idx > 11) return ym;
-  const monthKey = MONTH_KEYS[idx];
-  if (!monthKey) return ym;
-  return `${t(`calendar.${monthKey}`)} ${year}`;
+/** Catalog dates are `YYYY-MM`, sometimes with a day. */
+export function formatReleased(released: string): string {
+  const [year, month] = released.split("-").map(Number);
+  if (!year || !month || month > 12) return released;
+  return new Intl.DateTimeFormat(i18n.locale, { month: "long", year: "numeric" }).format(
+    new Date(year, month - 1),
+  );
 }
 
+/** Calendar days from `date` to today; negative for dates still ahead. */
+export function daysAgo(date: Date): number {
+  const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  return Math.round((startOfDay(new Date()) - startOfDay(date)) / 86_400_000);
+}
+
+export function formatDate(date: Date): string {
+  return date.toLocaleDateString(i18n.locale, { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** "Today", "Yesterday" and "3 days ago" for the last week, then the date. */
 export function formatWhen(iso: string): string {
   const then = new Date(iso);
   if (Number.isNaN(then.getTime())) return "—";
-  const now = new Date();
-  const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  const days = Math.round((startOfDay(now) - startOfDay(then)) / 86_400_000);
-  if (days <= 0) return t("when.today");
-  if (days === 1) return t("when.yesterday");
-  if (days < 7) return t("when.daysAgo", { count: days });
-  return then.toLocaleDateString(dateLocale(), { day: "numeric", month: "short", year: "numeric" });
+  const days = daysAgo(then);
+  if (days >= 7) return formatDate(then);
+  const relative = new Intl.RelativeTimeFormat(i18n.locale, { numeric: "auto" }).format(
+    -Math.max(days, 0),
+    "day",
+  );
+  return relative.charAt(0).toLocaleUpperCase(i18n.locale) + relative.slice(1);
 }
 
 export const PII_CATEGORY_ORDER = [
@@ -914,18 +964,9 @@ export function piiEmptyHint(): string {
   return t("pii.empty");
 }
 
-/** @deprecated Use piiEmptyHint(). Kept for tests that read the English string. */
-export const PII_EMPTY_HINT = piiEmptyHint;
-
-/** `key_one`, `key_few` or `key_other` for `count` in the interface language. */
-export function pluralKey(key: string, count: number): string {
-  const plural = new Intl.PluralRules(dateLocale()).select(count);
-  return `${key}_${plural === "one" || plural === "few" ? plural : "other"}`;
-}
-
 export function piiLabel(category: string, count: number): string {
-  const key = pluralKey(`pii.${category}`, count);
-  const label = t(key);
+  const key = `pii.${category}`;
+  const label = t(key, { count });
   return label === key ? category : label;
 }
 

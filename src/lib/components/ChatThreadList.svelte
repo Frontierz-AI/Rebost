@@ -90,9 +90,7 @@
   const announcement = $derived.by(() => {
     if (!settled) return "";
     if (rows.length === 0) return t("chat.searchNoResults", { query: trimmed });
-    return rows.length === 1
-      ? t("chat.oneConversationFound")
-      : t("chat.manyConversationsFound", { count: rows.length });
+    return t("chat.conversationsFound", { count: rows.length });
   });
 
   $effect(() => () => clearTimeout(debounce));

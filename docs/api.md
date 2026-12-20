@@ -1,6 +1,6 @@
 # HTTP / event contract
 
-Canonical types live in Rust. The TypeScript mirror is `src/lib/api.ts`. Prefer `camelCase` on the wire. On-disk JSON that used `snake_case` is still accepted via serde aliases.
+Canonical types live in Rust. The TypeScript mirror is `src/lib/api.ts`. Prefer `camelCase` on the wire.
 
 Handlers live under `src-tauri/src/commands/`, plus `instance.rs`, `about.rs`, `menu.rs`, and `updater.rs`. New commands need a handler, a registration in `lib.rs` `generate_handler!`, and an `api.ts` wrapper in the same PR.
 
@@ -19,7 +19,7 @@ Failures return stable keys for translation in the UI. Diagnostics stay in nativ
 | `rebost://shelf-stats` | `{ shelfId, stats }` (`waiting` is files accepted but not yet being read) |
 | `rebost://shelves` | empty object (reload list) |
 | `rebost://chat` | stream machine (`queued` … `done` / `error`) |
-| `rebost://approval` | `Approval` while Chat waits for the user (`kind: web` with `action`, `value`; `kind: move` with `shelf`, `moves[] { from, to }` relative to the linked folder), then `{ id, threadId, resolved: true }` |
+| `rebost://approval` | `Approval` while Chat waits for the user (`kind: web` with `action`, `value`, and for a search `to`, the hosts it goes to; `kind: move` with `shelf`, `moves[] { from, to }` relative to the linked folder), then `{ id, threadId, resolved: true }` |
 | `rebost://voice-level` | `{ level }` (0–1) about every 60 ms while dictation records |
 | `rebost://audio-progress` | `{ shelfId, documentId, done, total }` minutes of an audio file transcribed |
 | `rebost://menu` | `{ action }` (`new-conversation` \| `search-conversations` \| `view-chat` \| `view-shelves` \| `view-recipes` \| `view-settings` \| `text-larger` \| `text-smaller` \| `whats-new` \| `dictate`) |
@@ -46,6 +46,8 @@ Failures return stable keys for translation in the UI. Diagnostics stay in nativ
 | `shelf_search` | `shelfId`, `query`, `documents?` | Up to eight ready passages in `hits`, with `more` when a narrower search could help. Optional document IDs restrict ranking. A hit includes a source, its versioned quote and text segments marked for highlighting. |
 | `document_card` | `shelfId`, `docId` | `Card` for a current document ID |
 | `document_text` | `shelfId`, `docId`, `startChar?`, `page?`, `section?`, `around?`, `sourceHash?` | A text window with offsets, length, resolved `path` and `versionChanged`. Supplying a source hash follows moved citations and rejects ambiguous paths. |
+| `document_anonymize_preview` | `shelfId`, `docId` | The ready document's `hash`, its personal values as `items` (`category`, first `value`, `placeholder`, `count`) and its full text as `pieces`, each `{ text, item? }` |
+| `document_anonymize_save` | `shelfId`, `docId`, `hash`, `off`, `format` | Write the copy with every item replaced except the indices in `off`, as `docx` or `md`, to the Shelf's own folder, and return its file name. `errors.fileChanged` when the file no longer has that hash. |
 | `quick_look` | `shelfId`, `ids`, `index` | macOS only. Return the final selected ID after the preview closes. |
 | `recording_clip` | `shelfId`, `docId`, `hash`, `atMs` | Local WAV bytes from a ready, unchanged recording |
 | `document_reprocess` | `shelfId`, `docId` | `()` |
@@ -75,6 +77,11 @@ Failures return stable keys for translation in the UI. Diagnostics stay in nativ
 | `voice_dictate_start` | — | `()` (opens the microphone; levels on `rebost://voice-level`) |
 | `voice_dictate_stop` | — | `string` (the text heard; the recording is dropped) |
 | `voice_dictate_cancel` | — | `()` |
+| `ocr_add_language` | `code` (Tesseract code from `SettingsView.ocr.languages`) | `SettingsView` (downloads the pinned pack, progress on `rebost://download` kind `ocr`, id `ocr:<code>`) |
+| `ocr_remove_language` | `code` | `SettingsView` (deletes an added pack; the bundled Catalan, English, and Spanish stay) |
+| `ocr_read_scans_again` | — | `usize` (documents read with OCR, on every Shelf and conversation, queued to be read again) |
+| `search_models_install` | — | `SettingsView` (downloads both search models, progress on `rebost://download` ids `search-embedder` and `search-reranker`; passages are then embedded in the background) |
+| `search_models_remove` | — | `SettingsView` (stops the search servers and deletes both files; passage vectors stay) |
 | `settings_whats_new_seen` | — | `()` (stores the running version as seen) |
 | `show_whats_new` | — | `()` (from About: opens What's New in the main window) |
 | `warm_engine` | — | `()` |
@@ -82,7 +89,6 @@ Failures return stable keys for translation in the UI. Diagnostics stay in nativ
 | `engine_api_access` | — | `ApiAccess` (`url` is the local `/v1` address, or `null` while the AI is not running; `key` is this launch's API key) |
 | `engine_remeasure` | — | `()` (recalibrates when Chat is idle) |
 | `machine_profile` | — | `MachineView` |
-| `active_model` | — | `ActiveModel \| null` (Rust command; the UI reads the model from `settings_get`) |
 | `models_search` | `query` | `ModelSearchResult[]` |
 | `open_model_page` | `source`, `reference` | `()` (system browser; Hugging Face or Ollama page only) |
 | `model_install` | `source`, `reference`, `name`, `license?` | `()` (progress on `rebost://download`) |
@@ -92,9 +98,10 @@ Failures return stable keys for translation in the UI. Diagnostics stay in nativ
 | `models_folder_use_default` | — | `bool` (back to `<app-data>/models`; forgets AIs it can't reach while the chosen folder is missing) |
 | `models_folder_recheck` | — | `bool` (the chosen folder is back; starts the AI) |
 | `download_skip_verify` | `id` | `()` (model downloads only; finishes install without hashing) |
-| `settings_get` | — | `SettingsView` |
+| `settings_get` | — | `SettingsView` (`policy` says what the organization's policy sets; see [deployment.md](deployment.md)) |
 | `settings_set_house_rules` | `text` | `()` |
-| `settings_set_allow_online_research` | `enabled` | `()` |
+| `settings_set_allow_online_research` | `enabled` | `()` (`set-by-organization` when the policy sets `online`) |
+| `settings_set_web_search` | `search` (`{ provider: "you" }`, `{ provider: "brave", key }`, or `{ provider: "searxng", url }`) | `SettingsView` (`webSearch` never includes the Brave key) |
 | `settings_set_text_size` | `size` (`default` \| `large` \| `larger`) | `()` |
 | `settings_finish_onboarding` | — | `()` |
 | `settings_reset_workspace` | `confirmation` (`DELETE`) | `()` (writes a marker, stops the engine, restarts; wipe runs on next launch before the window is created) |
@@ -107,6 +114,8 @@ Failures return stable keys for translation in the UI. Diagnostics stay in nativ
 | `recipe_update` | `id`, `name`, `prompt`, `needsShelf` | `Recipe` |
 | `recipe_delete` | `id` | `()` |
 | `recipes_restore_defaults` | — | `Recipe[]` (adds missing defaults; preserves existing Recipes) |
+| `recipe_packs` | — | `RecipePack[]` (`{ id, recipes }`: the shipped Recipe ids for one line of work) |
+| `recipes_add_pack` | `id` | `Recipe[]` (adds the pack's missing Recipes; preserves existing Recipes) |
 | `recipe_reset_default` | `id` | `Recipe` (resets one existing built-in Recipe) |
 | `about_info` | — | `AboutInfo` |
 | `show_about_window` | — | `()` |

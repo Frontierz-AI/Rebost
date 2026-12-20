@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { api, type SourcePassage, type StoredMessage } from "$lib/api";
+  import type { SourcePassage } from "$lib/api";
   import { importIntoChat } from "$lib/file-import";
   import { createChatScroll, type ChatScroll } from "$lib/chat-scroll";
   import { listenFileDrop } from "$lib/files";
@@ -7,29 +7,29 @@
     app,
     chatState,
     newConversation,
-    forgetShelfDocuments,
-    ensureActiveThread,
     fillDraft,
     notifyInvokeError,
     chooseShelf,
     openThread,
     loadOlderMessages,
-    refreshThreads,
+    sendMessage,
+    retryAnswer,
+    stopAnswer,
+    deleteThread,
+    renameThread,
+    exportThread,
+    organizationAiMissing,
   } from "$lib/stores.svelte";
   import { clipChars, PROMPT_MAX_CHARS } from "$lib/text-cap";
   import { groupSourceChips, sourceChipLabel } from "$lib/source-chips";
-  import {
-    isOutboundPlaceholder,
-    outboundPlaceholderId,
-    pendingForThread,
-    threadIsBusy,
-  } from "$lib/chat-reducer";
+  import { pendingForThread, threadIsBusy } from "$lib/chat-reducer";
   import Markdown from "$lib/components/Markdown.svelte";
   import CopyActions from "$lib/components/CopyActions.svelte";
   import ChatFile from "$lib/components/ChatFile.svelte";
   import { answerText } from "$lib/saved-doc";
   import MovedFiles from "$lib/components/MovedFiles.svelte";
   import ApprovalCard, { approvalTitle } from "$lib/components/ApprovalCard.svelte";
+  import Modal from "$lib/components/Modal.svelte";
   import SourcePanel from "$lib/components/SourcePanel.svelte";
   import ChatThreadList from "$lib/components/ChatThreadList.svelte";
   import ChatThreadHeader from "$lib/components/ChatThreadHeader.svelte";
@@ -40,7 +40,6 @@
   import ThinkingStatus from "$lib/components/ThinkingStatus.svelte";
   import ThinkingPanel from "$lib/components/ThinkingPanel.svelte";
   import ConversationFace from "$lib/components/ConversationFace.svelte";
-  import { confirmDanger } from "$lib/native-dialog";
   import { isMac } from "$lib/platform";
   import { t } from "$lib/i18n.svelte";
   import { shot } from "$lib/shot-control.svelte";
@@ -51,17 +50,17 @@
   const narrow = new MediaQuery("(max-width: 899px)");
   // macOS: a toolbar row with the conversation title replaces the inline header.
   const mac = isMac();
-  let conversationsDialog = $state<HTMLDialogElement | null>(null);
+  let conversationsOpen = $state(false);
   let threadList = $state<ReturnType<typeof ChatThreadList> | null>(null);
 
   $effect(() => {
-    if (!narrow.current || app.threads.length === 0) conversationsDialog?.close();
+    if (!narrow.current || app.threads.length === 0) conversationsOpen = false;
   });
 
   async function chooseThread(id: string) {
     try {
       await openThread(id);
-      conversationsDialog?.close();
+      conversationsOpen = false;
     } catch (error) {
       notifyInvokeError(error);
     }
@@ -73,19 +72,18 @@
     if (!chatState.searchFocusPending) return;
     chatState.searchFocusPending = false;
     if (app.threads.length === 0) return;
-    if (narrow.current && conversationsDialog && !conversationsDialog.open) {
-      conversationsDialog.showModal();
-    }
+    if (narrow.current) conversationsOpen = true;
     void tick().then(() => threadList?.focusSearch());
   });
 
-  function leaveSearch() {
-    conversationsDialog?.close();
+  async function leaveSearch() {
+    conversationsOpen = false;
+    await tick();
     composerEl?.focus();
   }
 
   function startConversation() {
-    conversationsDialog?.close();
+    conversationsOpen = false;
     newConversation();
   }
 
@@ -100,7 +98,7 @@
   let openedStartThinking = $state(false);
 
   const activeThread = $derived(app.threads.find((t) => t.id === chatState.activeThreadId) ?? null);
-  const hasModel = $derived(!!app.settings?.activeModel);
+  const hasModel = $derived(!!app.settings?.activeModel && !organizationAiMissing());
   const activePending = $derived(pendingForThread(chatState.pending, chatState.activeThreadId));
   const approval = $derived(chatState.approvals[chatState.activeThreadId ?? ""]);
   const warming = $derived(activePending?.phase === "queued" && app.engine.state !== "ready");
@@ -160,170 +158,6 @@
     openThinking = { ...openThinking, [withThink.id]: true };
   });
 
-  $effect(() => {
-    if (chatState.draftFocus > 0 && composerEl) {
-      void chatState.draftFocus;
-      tick().then(() => {
-        autoresize();
-        composerEl?.focus();
-        const marker = chatState.draft.indexOf("«");
-        if (marker >= 0) {
-          const end = chatState.draft.indexOf("»", marker);
-          composerEl?.setSelectionRange(marker, end >= 0 ? end + 1 : marker);
-        } else {
-          const end = chatState.draft.length;
-          composerEl?.setSelectionRange(end, end);
-        }
-      });
-    }
-  });
-
-  function markOutbound(threadId: string) {
-    chatState.outbound = { ...chatState.outbound, [threadId]: true };
-  }
-
-  function clearOutbound(threadId: string) {
-    if (!chatState.outbound[threadId]) return;
-    const next = { ...chatState.outbound };
-    delete next[threadId];
-    chatState.outbound = next;
-  }
-
-  function setPlaceholderPending(threadId: string) {
-    chatState.pending = {
-      ...chatState.pending,
-      [threadId]: {
-        messageId: outboundPlaceholderId(threadId),
-        threadId,
-        text: "",
-        thinking: "",
-        phase: "queued",
-      },
-    };
-  }
-
-  function dropPending(threadId: string) {
-    if (!chatState.pending[threadId]) return;
-    const next = { ...chatState.pending };
-    delete next[threadId];
-    chatState.pending = next;
-  }
-
-  function clearCancelWhenQueued(threadId: string) {
-    if (!chatState.cancelWhenQueued[threadId]) return;
-    const next = { ...chatState.cancelWhenQueued };
-    delete next[threadId];
-    chatState.cancelWhenQueued = next;
-  }
-
-  async function send() {
-    const text = chatState.draft.trim();
-    const images = [...(chatState.imageDrafts[chatState.activeThreadId ?? "new"] ?? [])];
-    const navigation = chatState.navigation;
-    const shelfId = chatState.selectedShelfId;
-    const originalDraft = chatState.draft;
-    const selection = chatState.selections[chatState.activeThreadId ?? "new"];
-    const optimisticId = `local-${crypto.randomUUID()}`;
-    let outboundKey = chatState.activeThreadId ?? "new";
-    markOutbound(outboundKey);
-    if (chatState.activeThreadId) {
-      setPlaceholderPending(chatState.activeThreadId);
-    }
-    try {
-      let threadId = outboundKey === "new" ? null : outboundKey;
-      if (!threadId) {
-        threadId = await ensureActiveThread();
-        if (chatState.outbound["new"]) {
-          clearOutbound("new");
-          markOutbound(threadId);
-        }
-        if (chatState.cancelWhenQueued["new"]) {
-          const next = { ...chatState.cancelWhenQueued };
-          delete next["new"];
-          next[threadId] = true;
-          chatState.cancelWhenQueued = next;
-        }
-        outboundKey = threadId;
-        setPlaceholderPending(threadId);
-      }
-      const optimistic: StoredMessage = {
-        selection,
-        images,
-        id: optimisticId,
-        role: "user",
-        text: text || t("images.defaultPrompt"),
-        ts: new Date().toISOString(),
-        shelfId,
-        sources: [],
-        status: "done",
-      };
-      if (chatState.navigation === navigation) {
-        chatState.messages = [...chatState.messages, optimistic];
-        chatState.draft = "";
-        scrollController?.follow();
-      }
-      await tick();
-      autoresize();
-      chatState.sentDrafts[threadId] = originalDraft;
-      chatState.sentImages[threadId] = images;
-      chatState.imageDrafts[threadId] = [];
-      await api.chatSend(
-        threadId,
-        text,
-        shelfId,
-        images.map((image) => image.id),
-        selection,
-      );
-    } catch (error) {
-      chatState.imageDrafts[outboundKey] = images;
-      delete chatState.sentImages[outboundKey];
-      delete chatState.sentDrafts[outboundKey];
-      clearOutbound(outboundKey);
-      dropPending(outboundKey);
-      clearCancelWhenQueued(outboundKey);
-      clearCancelWhenQueued("new");
-      if (chatState.navigation === navigation) {
-        chatState.messages = chatState.messages.filter((m) => m.id !== optimisticId);
-        if (!chatState.draft) fillDraft(originalDraft);
-      } else chatState.drafts[outboundKey] = originalDraft;
-      notifyInvokeError(error);
-    }
-  }
-
-  function retry(message: StoredMessage) {
-    const index = chatState.messages.findIndex((m) => m.id === message.id);
-    const question = chatState.messages
-      .slice(0, index)
-      .reverse()
-      .find((m) => m.role === "user");
-    if (question) {
-      fillDraft(question.text);
-      const thread = chatState.activeThreadId;
-      if (thread) {
-        chatState.imageDrafts[thread] = [...(question.images ?? [])];
-        if (question.selection) chatState.selections[thread] = question.selection;
-        else delete chatState.selections[thread];
-      }
-    }
-    composerEl?.focus();
-  }
-
-  function stop() {
-    const threadId = chatState.activeThreadId ?? "new";
-    const inFlight = pendingForThread(chatState.pending, chatState.activeThreadId);
-    if (inFlight && !isOutboundPlaceholder(inFlight.messageId)) {
-      api.chatCancel(inFlight.messageId).catch(notifyInvokeError);
-      return;
-    }
-    chatState.cancelWhenQueued = { ...chatState.cancelWhenQueued, [threadId]: true };
-  }
-
-  function autoresize() {
-    if (!composerEl) return;
-    composerEl.style.height = "auto";
-    composerEl.style.height = `${Math.min(composerEl.scrollHeight, 180)}px`;
-  }
-
   async function readMore() {
     const navigation = chatState.navigation;
     const restore = scrollController?.preserveAnchor();
@@ -351,58 +185,6 @@
     void chatState.navigation;
     scrollController?.follow();
   });
-
-  async function removeThread(threadId: string) {
-    const thread = app.threads.find((t) => t.id === threadId);
-    const count =
-      threadId === chatState.activeThreadId
-        ? Math.max(thread?.messageCount ?? 0, chatState.messages.length)
-        : (thread?.messageCount ?? 0);
-    if (count >= 5) {
-      const ok = await confirmDanger(t("chat.deleteConversation"), t("chat.delete"));
-      if (!ok) return;
-    }
-    try {
-      const uploads = app.threads.find((thread) => thread.id === threadId)?.uploadShelfId;
-      await api.threadDelete(threadId);
-      delete chatState.selections[threadId];
-      if (uploads) forgetShelfDocuments(uploads);
-      if (chatState.activeThreadId === threadId) {
-        chatState.activeThreadId = null;
-        chatState.messages = [];
-        chatState.uploadShelf = null;
-        chatState.hasOlder = false;
-      }
-      const inFlight = chatState.pending[threadId];
-      if (inFlight && !isOutboundPlaceholder(inFlight.messageId)) {
-        api.chatCancel(inFlight.messageId).catch(notifyInvokeError);
-      } else if (chatState.outbound[threadId]) {
-        chatState.cancelWhenQueued = { ...chatState.cancelWhenQueued, [threadId]: true };
-      }
-      dropPending(threadId);
-      clearOutbound(threadId);
-      await refreshThreads();
-    } catch (error) {
-      notifyInvokeError(error);
-    }
-  }
-
-  async function renameThread(threadId: string, title: string) {
-    try {
-      await api.threadRename(threadId, title);
-      await refreshThreads();
-    } catch (error) {
-      notifyInvokeError(error);
-    }
-  }
-
-  async function exportThread(threadId: string) {
-    try {
-      await api.threadExport(threadId);
-    } catch (error) {
-      notifyInvokeError(error);
-    }
-  }
 </script>
 
 <div class="relative flex h-full min-h-0">
@@ -424,23 +206,23 @@
       shelves={app.shelves}
       onOpen={chooseThread}
       onNew={startConversation}
-      onRemove={removeThread}
+      onRemove={deleteThread}
       onRename={renameThread}
       onExport={exportThread}
-      onClose={drawer ? () => conversationsDialog?.close() : undefined}
+      onClose={drawer ? () => (conversationsOpen = false) : undefined}
       onLeaveSearch={leaveSearch}
     />
   {/snippet}
-  {#if narrow.current}
-    <dialog
-      bind:this={conversationsDialog}
+  {#if !narrow.current}
+    {@render threadListPane()}
+  {:else if conversationsOpen}
+    <Modal
+      class="py-4 pl-[80px]"
       aria-label={t("chat.conversations")}
-      class="fixed inset-y-4 left-[80px] m-0 h-[calc(100%-2rem)] max-h-none max-w-[calc(100%-96px)] overflow-visible border-0 bg-transparent p-0 backdrop:bg-navy-950/30 dark:backdrop:bg-black/50"
+      onClose={() => (conversationsOpen = false)}
     >
       {@render threadListPane(true)}
-    </dialog>
-  {:else}
-    {@render threadListPane()}
+    </Modal>
   {/if}
 
   <section class="flex min-w-0 flex-1 flex-col">
@@ -456,7 +238,7 @@
             aria-haspopup="dialog"
             aria-label={t("chat.conversations")}
             title={t("chat.conversations")}
-            onclick={() => conversationsDialog?.showModal()}
+            onclick={() => (conversationsOpen = true)}
           >
             <PanelLeft size={17} aria-hidden="true" />
           </button>
@@ -492,7 +274,7 @@
             type="button"
             class="btn-ghost !px-2"
             aria-haspopup="dialog"
-            onclick={() => conversationsDialog?.showModal()}
+            onclick={() => (conversationsOpen = true)}
           >
             <PanelLeft size={17} aria-hidden="true" />{t("chat.conversations")}
           </button>
@@ -636,7 +418,7 @@
                         <button
                           class="btn-ghost"
                           disabled={generating}
-                          onclick={() => retry(message)}
+                          onclick={() => retryAnswer(message)}
                         >
                           {t("shelves.tryAgain")}
                         </button>
@@ -752,10 +534,12 @@
       showUploads={!firstRecording}
       {hasModel}
       {generating}
-      onSend={send}
-      onStop={stop}
+      onSend={() => {
+        scrollController?.follow();
+        void sendMessage();
+      }}
+      onStop={stopAnswer}
       onChooseShelf={chooseShelf}
-      onAutoResize={autoresize}
     />
   </section>
 </div>

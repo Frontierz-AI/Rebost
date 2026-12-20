@@ -5,8 +5,10 @@
 //! picks a Shelf if the ask needs those files, and sends. Retrieval, the
 //! gate, and citations are ordinary Chat.
 //!
-//! Restore adds missing defaults; individual defaults can be reset separately.
-//! Custom Recipes and edits persist in `recipes.json`.
+//! A new library starts with the defaults, and packs add the shipped Recipes
+//! for one line of work. Restore and packs only add what is missing; any
+//! shipped Recipe can be reset on its own. Custom Recipes and edits persist
+//! in `recipes.json`.
 
 use anyhow::{anyhow, Result};
 use serde::{Deserialize, Serialize};
@@ -34,8 +36,9 @@ struct RecipesFile {
     recipes: Vec<Recipe>,
 }
 
-/// Shipped Recipes: id and whether the prompt is meant for a Shelf.
-pub const DEFAULTS: &[(&str, bool)] = &[
+/// Every Recipe Rebost ships: id and whether the prompt is meant for a Shelf.
+/// The name and prompt are `defaults.recipes.<id>` in the catalogs.
+pub(crate) const SHIPPED: &[(&str, bool)] = &[
     ("reply-to-client", false),
     ("one-page-brief", true),
     ("compare-documents", true),
@@ -45,39 +48,119 @@ pub const DEFAULTS: &[(&str, bool)] = &[
     ("policy-qa", true),
     ("campaign-ideas", false),
     ("tidy-shelf", true),
+    ("contract-checklist", true),
+    ("timeline", true),
+    ("clause-finder", true),
+    ("deadlines", true),
+    ("missing-documents", true),
+    ("explain-letter", true),
+    ("owners-meeting-minutes", false),
+    ("open-repairs", true),
+    ("session-note", false),
+    ("explain-to-patient", true),
+    ("patient-history", true),
+    ("collective-agreement", true),
+    ("staff-note", true),
+    ("onboarding-plan", true),
+    ("whos-who", true),
+    ("claim-check", true),
+    ("resident-reply", true),
+    ("family-note", true),
+    ("case-summary", true),
+    ("control-evidence", true),
+    ("policy-register", true),
+    ("policy-gaps", true),
+    ("announcement", true),
+    ("faq", true),
 ];
 
-fn default_recipes() -> Vec<Recipe> {
-    default_recipes_in(&rust_i18n::locale())
+/// The shipped Recipes a new library starts with.
+const DEFAULTS: &[&str] = &[
+    "reply-to-client",
+    "one-page-brief",
+    "compare-documents",
+    "document-key-terms",
+    "minutes-actions",
+    "translate",
+    "policy-qa",
+    "tidy-shelf",
+];
+
+/// Shipped Recipes for one line of work. A Recipe can be in several packs.
+/// The name and description are `recipes.packs.<id>` in the catalogs.
+#[derive(Debug, Serialize)]
+pub struct Pack {
+    pub id: &'static str,
+    pub recipes: &'static [&'static str],
 }
 
-fn default_recipes_in(locale: &str) -> Vec<Recipe> {
-    DEFAULTS
-        .iter()
-        .map(|(id, needs_shelf)| {
-            let name_key = format!("defaults.recipes.{id}.name");
-            let prompt_key = format!("defaults.recipes.{id}.prompt");
-            Recipe {
-                id: (*id).to_string(),
-                name: rust_i18n::t!(&name_key, locale = locale).to_string(),
-                prompt: rust_i18n::t!(&prompt_key, locale = locale).to_string(),
-                builtin: true,
-                needs_shelf: *needs_shelf,
-            }
-        })
-        .collect()
+pub const PACKS: &[Pack] = &[
+    Pack {
+        id: "law",
+        recipes: &["contract-checklist", "timeline", "clause-finder"],
+    },
+    Pack {
+        id: "advisory",
+        recipes: &["deadlines", "missing-documents", "explain-letter"],
+    },
+    Pack {
+        id: "property",
+        recipes: &["owners-meeting-minutes", "open-repairs", "deadlines"],
+    },
+    Pack {
+        id: "health",
+        recipes: &["session-note", "explain-to-patient", "patient-history"],
+    },
+    Pack {
+        id: "hr",
+        recipes: &["collective-agreement", "staff-note", "onboarding-plan"],
+    },
+    Pack {
+        id: "research",
+        recipes: &["whos-who", "claim-check", "timeline"],
+    },
+    Pack {
+        id: "public",
+        recipes: &["resident-reply", "family-note", "case-summary"],
+    },
+    Pack {
+        id: "compliance",
+        recipes: &["control-evidence", "policy-register", "policy-gaps"],
+    },
+    Pack {
+        id: "communication",
+        recipes: &["campaign-ideas", "announcement", "faq"],
+    },
+];
+
+/// The shipped Recipe `id`, worded in `locale`.
+fn shipped(id: &str, locale: &str) -> Option<Recipe> {
+    let &(id, needs_shelf) = SHIPPED.iter().find(|(shipped, _)| *shipped == id)?;
+    let name_key = format!("defaults.recipes.{id}.name");
+    let prompt_key = format!("defaults.recipes.{id}.prompt");
+    Some(Recipe {
+        id: id.to_string(),
+        name: rust_i18n::t!(&name_key, locale = locale).to_string(),
+        prompt: rust_i18n::t!(&prompt_key, locale = locale).to_string(),
+        builtin: true,
+        needs_shelf,
+    })
 }
 
 fn migrate(recipes: &mut [Recipe]) {
-    let defaults: Vec<_> = rust_i18n::available_locales!()
+    let originals: Vec<_> = rust_i18n::available_locales!()
         .iter()
-        .flat_map(|locale| default_recipes_in(locale))
+        .flat_map(|locale| {
+            SHIPPED
+                .iter()
+                .filter_map(move |(id, _)| shipped(id, locale))
+        })
         .collect();
     for recipe in recipes.iter_mut().filter(|r| r.builtin) {
         if recipe.id == "contract-key-terms" {
             recipe.id = "document-key-terms".into();
         }
-        if let Some(original) = defaults
+        if let Some(original) = originals
             .iter()
             .find(|r| r.id == recipe.id && r.prompt.replace("«@ ", "«") == recipe.prompt)
         {
@@ -114,7 +197,11 @@ fn list_unlocked(paths: &Paths) -> Vec<Recipe> {
             file.recipes
         }
         None => {
-            let defaults = default_recipes();
+            let locale = rust_i18n::locale();
+            let defaults: Vec<_> = DEFAULTS
+                .iter()
+                .filter_map(|id| shipped(id, &locale))
+                .collect();
             if let Err(error) = write(paths, &defaults) {
                 log::error!("saving default recipes: {error:#}");
             }
@@ -192,14 +279,30 @@ pub fn delete(paths: &Paths, id: &str) -> Result<()> {
 
 /// Add missing defaults without changing existing Recipes.
 pub fn restore_defaults(paths: &Paths) -> Result<Vec<Recipe>> {
+    add_shipped(paths, DEFAULTS, &rust_i18n::locale())
+}
+
+/// Add the pack's missing Recipes without changing existing ones.
+pub fn add_pack(paths: &Paths, pack: &str) -> Result<Vec<Recipe>> {
+    let pack = PACKS
+        .iter()
+        .find(|candidate| candidate.id == pack)
+        .ok_or_else(|| anyhow!("Recipe pack not found"))?;
+    add_shipped(paths, pack.recipes, &rust_i18n::locale())
+}
+
+/// Add the shipped Recipes in `ids` that the library lacks, worded in
+/// `locale`. Recipes already there stay as they are, edited or not.
+fn add_shipped(paths: &Paths, ids: &[&str], locale: &str) -> Result<Vec<Recipe>> {
     let transaction = crate::paths::metadata_lock(&paths.recipes_path());
     let _write = crate::core::mutex_lock(&transaction);
     let mut recipes = list_unlocked(paths);
-    for default in default_recipes() {
-        if !recipes.iter().any(|recipe| recipe.id == default.id) {
-            recipes.push(default);
-        }
-    }
+    let missing: Vec<_> = ids
+        .iter()
+        .filter(|id| !recipes.iter().any(|recipe| recipe.id == **id))
+        .filter_map(|id| shipped(id, locale))
+        .collect();
+    recipes.extend(missing);
     write(paths, &recipes)?;
     Ok(recipes)
 }
@@ -208,10 +311,7 @@ pub fn restore_defaults(paths: &Paths) -> Result<Vec<Recipe>> {
 pub fn reset_default(paths: &Paths, id: &str) -> Result<Recipe> {
     let transaction = crate::paths::metadata_lock(&paths.recipes_path());
     let _write = crate::core::mutex_lock(&transaction);
-    let default = default_recipes()
-        .into_iter()
-        .find(|recipe| recipe.id == id)
-        .ok_or_else(|| anyhow!("Recipe not found"))?;
+    let default = shipped(id, &rust_i18n::locale()).ok_or_else(|| anyhow!("Recipe not found"))?;
     let mut recipes = list_unlocked(paths);
     let recipe = recipes
         .iter_mut()
@@ -241,6 +341,7 @@ mod tests {
         assert!(recipes.iter().all(|r| r.builtin));
         assert!(recipes.iter().any(|r| r.name == "Reply to a client"));
         assert!(recipes.iter().any(|r| r.id == "document-key-terms"));
+        assert!(!recipes.iter().any(|r| r.id == "campaign-ideas"));
         assert!(recipes
             .iter()
             .find(|r| r.id == "one-page-brief")
@@ -337,26 +438,130 @@ mod tests {
     }
 
     #[test]
-    fn shipped_copy_follows_locale() {
-        let ca = default_recipes_in("ca");
-        let es = default_recipes_in("es");
-        let en = default_recipes_in("en");
-        let translate = |list: &[Recipe]| {
-            list.iter()
-                .find(|r| r.id == "translate")
-                .unwrap()
-                .name
-                .clone()
-        };
-        assert_eq!(translate(&en), "Translate this");
-        assert_ne!(translate(&ca), "Translate this");
-        assert_ne!(translate(&es), "Translate this");
-        assert!(
-            ca.iter()
-                .find(|r| r.id == "one-page-brief")
-                .unwrap()
-                .needs_shelf
+    fn packs_add_only_their_missing_recipes() {
+        let (_dir, paths) = paths();
+        let research = add_pack(&paths, "research").unwrap();
+        assert_eq!(research.len(), DEFAULTS.len() + 3);
+        let timeline = research.iter().find(|r| r.id == "timeline").unwrap();
+        assert_eq!(timeline.name, "Timeline");
+        assert!(timeline.builtin && timeline.needs_shelf);
+        update(&paths, "timeline", "Case chronology", "My prompt", true).unwrap();
+
+        // Law shares the timeline: only its other two Recipes are added,
+        // in the language they are added in.
+        let law = PACKS.iter().find(|pack| pack.id == "law").unwrap();
+        let both = add_shipped(&paths, law.recipes, "es").unwrap();
+        assert_eq!(both.len(), research.len() + 2);
+        let timeline = both.iter().find(|r| r.id == "timeline").unwrap();
+        assert_eq!(timeline.name, "Case chronology");
+        let checklist = both.iter().find(|r| r.id == "contract-checklist").unwrap();
+        assert_eq!(
+            checklist.name,
+            shipped("contract-checklist", "es").unwrap().name
         );
+        assert_ne!(
+            checklist.name,
+            shipped("contract-checklist", "en").unwrap().name
+        );
+
+        assert_eq!(add_pack(&paths, "law").unwrap().len(), both.len());
+        assert!(add_pack(&paths, "astrology").is_err());
+    }
+
+    #[test]
+    fn pack_recipes_reset_like_defaults() {
+        let (_dir, paths) = paths();
+        add_pack(&paths, "communication").unwrap();
+        for id in ["faq", "campaign-ideas"] {
+            update(&paths, id, "Mine", "My prompt", false).unwrap();
+            let reset = reset_default(&paths, id).unwrap();
+            assert_eq!(reset.prompt, shipped(id, "en").unwrap().prompt);
+            assert_eq!(
+                list(&paths).iter().find(|r| r.id == id).unwrap().name,
+                reset.name
+            );
+        }
+        // The campaign ideas left the defaults: Restore keeps a copy and no
+        // longer brings one back.
+        assert!(restore_defaults(&paths)
+            .unwrap()
+            .iter()
+            .any(|r| r.id == "campaign-ideas"));
+        delete(&paths, "campaign-ideas").unwrap();
+        assert!(!restore_defaults(&paths)
+            .unwrap()
+            .iter()
+            .any(|r| r.id == "campaign-ideas"));
+    }
+
+    #[test]
+    fn defaults_and_packs_list_each_shipped_recipe() {
+        use std::collections::HashSet;
+        let shipped: HashSet<&str> = SHIPPED.iter().map(|(id, _)| *id).collect();
+        assert_eq!(shipped.len(), SHIPPED.len());
+        let listed: HashSet<&str> = DEFAULTS
+            .iter()
+            .chain(PACKS.iter().flat_map(|pack| pack.recipes))
+            .copied()
+            .collect();
+        assert_eq!(listed, shipped);
+        let packs: HashSet<&str> = PACKS.iter().map(|pack| pack.id).collect();
+        assert_eq!(packs.len(), PACKS.len());
+    }
+
+    /// The «fields» of a prompt, or None when a « or » has no partner.
+    fn fields(prompt: &str) -> Option<Vec<&str>> {
+        let mut pieces = prompt.split('«');
+        if pieces.next()?.contains('»') {
+            return None;
+        }
+        pieces
+            .map(|piece| match piece.split_once('»') {
+                Some((field, rest)) if !rest.contains('»') => Some(field),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Reads the catalog files themselves: rust-i18n would fill a missing
+    /// string from English.
+    #[test]
+    fn every_catalog_words_each_shipped_recipe_and_pack() {
+        for locale in rust_i18n::available_locales!() {
+            let path = format!("{}/../locales/{locale}.json", env!("CARGO_MANIFEST_DIR"));
+            let catalog: serde_json::Value =
+                serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+            let text = |pointer: String| {
+                let text = catalog.pointer(&pointer).and_then(|text| text.as_str());
+                assert!(
+                    text.is_some_and(|text| !text.trim().is_empty()),
+                    "{locale}: {pointer}"
+                );
+                text.unwrap_or_default()
+            };
+            for (id, needs_shelf) in SHIPPED {
+                text(format!("/defaults/recipes/{id}/name"));
+                let prompt = text(format!("/defaults/recipes/{id}/prompt"));
+                let fields = fields(prompt).unwrap_or_else(|| panic!("{locale} {id}: {prompt}"));
+                assert!(
+                    *needs_shelf || !fields.iter().any(|field| field.starts_with('@')),
+                    "{locale} {id} has a file field but no Shelf"
+                );
+            }
+            for pack in PACKS {
+                text(format!("/recipes/packs/{}/name", pack.id));
+                text(format!("/recipes/packs/{}/description", pack.id));
+            }
+        }
+    }
+
+    #[test]
+    fn shipped_copy_follows_locale() {
+        let name = |locale| shipped("translate", locale).unwrap().name;
+        assert_eq!(name("en"), "Translate this");
+        assert_ne!(name("ca"), "Translate this");
+        assert_ne!(name("es"), "Translate this");
+        assert!(shipped("one-page-brief", "ca").unwrap().needs_shelf);
     }
 
     #[test]
@@ -384,10 +589,7 @@ mod tests {
             .find(|r| r.id == "one-page-brief")
             .unwrap()
             .prompt = edited.into();
-        let es = default_recipes_in("es")
-            .into_iter()
-            .find(|r| r.id == "compare-documents")
-            .unwrap();
+        let es = shipped("compare-documents", "es").unwrap();
         let old = recipes.iter_mut().find(|r| r.id == es.id).unwrap();
         old.prompt = es.prompt.replace("«@ ", "«");
         old.needs_shelf = false;

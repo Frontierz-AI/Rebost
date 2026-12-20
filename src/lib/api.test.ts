@@ -1,9 +1,11 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { applyLocale } from "./i18n.svelte";
 import {
   catalogHostLabel,
   downloadErrorMessage,
   formatCount,
+  formatReleased,
+  formatWhen,
   piiEmptyHint,
   piiLabel,
   runsEmulatedOnArm,
@@ -19,13 +21,13 @@ describe("runsEmulatedOnArm", () => {
 });
 
 describe("formatCount", () => {
-  it("compacts Hugging Face download totals", () => {
-    expect(formatCount(0)).toBe("0");
+  it("compacts Hugging Face download totals in the app's language", async () => {
     expect(formatCount(999)).toBe("999");
-    expect(formatCount(1200)).toBe("1.2k");
-    expect(formatCount(12_000)).toBe("12k");
-    expect(formatCount(1_200_000)).toBe("1.2M");
+    expect(formatCount(1200)).toBe("1.2K");
     expect(formatCount(12_000_000)).toBe("12M");
+    await applyLocale("es");
+    expect(formatCount(1200)).toBe("1,2\u00a0mil");
+    await applyLocale("en");
   });
 });
 
@@ -70,6 +72,35 @@ describe("public errors", () => {
     ]) {
       expect(userFacingError(raw)).toBe("Something went wrong. Try again.");
     }
+  });
+});
+
+describe("dates", () => {
+  afterEach(async () => {
+    vi.useRealTimers();
+    await applyLocale("en");
+  });
+
+  it("names the last week's days and dates in the interface language", async () => {
+    vi.useFakeTimers({ now: new Date(2026, 2, 20, 15) });
+    const day = (date: number, hour = 9) => new Date(2026, 2, date, hour).toISOString();
+    expect(formatWhen(day(20))).toBe("Today");
+    expect(formatWhen(day(19, 23))).toBe("Yesterday");
+    expect(formatWhen(day(17))).toBe("3 days ago");
+    expect(formatWhen(day(10))).toBe("Mar 10, 2026");
+    expect(formatWhen("not a date")).toBe("—");
+    await applyLocale("es");
+    expect(formatWhen(day(19))).toBe("Ayer");
+    expect(formatWhen(day(17))).toBe("Hace 3 días");
+    expect(formatWhen(day(10))).toBe("10 mar 2026");
+  });
+
+  it("names the release month in the interface language", async () => {
+    expect(formatReleased("2025-01")).toBe("January 2025");
+    expect(formatReleased("2025-01-15T10:00:00Z")).toBe("January 2025");
+    expect(formatReleased("2025")).toBe("2025");
+    await applyLocale("de");
+    expect(formatReleased("2025-03")).toBe("März 2025");
   });
 });
 

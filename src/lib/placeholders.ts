@@ -1,6 +1,6 @@
 /** «placeholders» in Recipe prompts and the Chat composer. */
 
-export interface Placeholder {
+interface Placeholder {
   start: number;
   end: number;
   inner: string;

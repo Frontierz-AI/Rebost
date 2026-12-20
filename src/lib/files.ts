@@ -14,15 +14,6 @@ export function linkedFolderName(linked: { label?: string; path?: string }): str
   return "this folder";
 }
 
-/** Name a new Shelf from a dropped folder; a lone file becomes "Files". */
-export function suggestedShelfName(paths: string[]): string {
-  if (paths.length === 1) {
-    const base = fileNameFromPath(paths[0]!);
-    if (base && !base.includes(".")) return base;
-  }
-  return "Files";
-}
-
 export function listenFileDrop(handlers: {
   onOver: (active: boolean) => void;
   onDrop: (paths: string[]) => void;

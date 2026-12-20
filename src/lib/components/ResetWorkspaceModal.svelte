@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { dialogPanel, overlay } from "$lib/motion";
-  import { focusTrap } from "$lib/focus-trap";
+  import { dialogPanel } from "$lib/motion";
   import { t } from "$lib/i18n.svelte";
+  import Modal from "./Modal.svelte";
 
   let {
     busy = false,
@@ -26,19 +26,13 @@
   }
 </script>
 
-<div
-  class="fixed inset-0 z-40 flex items-center justify-center bg-navy-950/25 p-6 dark:bg-black/50"
-  role="dialog"
-  aria-modal="true"
+<Modal
+  class="items-center justify-center p-6"
   aria-labelledby="reset-dialog-title"
   aria-describedby="reset-dialog-body"
   aria-busy={busy}
   id="reset-workspace-dialog"
-  tabindex="-1"
-  use:focusTrap
-  transition:overlay
-  onclick={(e) => e.target === e.currentTarget && !busy && onClose()}
-  onkeydown={(e) => e.key === "Escape" && !busy && onClose()}
+  {onClose}
 >
   <form
     class="card w-full max-w-[420px] shadow-pop dark:shadow-none"
@@ -87,4 +81,4 @@
       </button>
     </div>
   </form>
-</div>
+</Modal>

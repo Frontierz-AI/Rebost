@@ -158,7 +158,9 @@
   });
 </script>
 
-<Toaster position="top-right" theme={toastTheme} richColors closeButton offset={mac ? 52 : 16} />
+<div id="toasts">
+  <Toaster position="top-right" theme={toastTheme} richColors closeButton offset={mac ? 52 : 16} />
+</div>
 
 {#if !app.ready}
   <div class="flex h-full flex-col bg-navy-950">

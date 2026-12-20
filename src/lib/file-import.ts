@@ -16,6 +16,7 @@ import {
   trackNavigation,
 } from "./stores.svelte";
 import { addChatImages, isImagePath } from "./chat-images";
+import { NEW_THREAD } from "./chat-reducer";
 
 /** Choose or drop the files first. Cancelling leaves no conversation or copies behind. */
 async function filesToImport(paths?: string[], mode: "chat" | "shelf" | "images" = "chat") {
@@ -49,7 +50,7 @@ export async function importIntoShelf(target: ShelfView, paths?: string[]) {
   return result.queued > 0;
 }
 
-export type ChatImportResult = "done" | "cancelled";
+type ChatImportResult = "done" | "cancelled";
 
 /** Capture the destination before showing a native picker; navigation cannot retarget an import. */
 export async function importIntoChat(
@@ -59,7 +60,7 @@ export async function importIntoChat(
 ): Promise<ChatImportResult> {
   let navigation = chatState.navigation;
   let threadId = mode === "new" ? null : chatState.activeThreadId;
-  const key = threadId ?? "new";
+  const key = threadId ?? NEW_THREAD;
   chatState.imports[key] = (chatState.imports[key] ?? 0) + 1;
   try {
     const picked = await filesToImport(paths, mode === "images" ? "images" : "chat");

@@ -10,7 +10,11 @@ import en from "$locales/en.json";
 type Releases = Record<string, Record<string, WhatsNewItem>>;
 
 /** The day each release line came out, as CHANGELOG.md dates its first version. */
-const PUBLISHED: Record<string, string> = { "1.5": "2026-12-12", "1.4": "2026-12-10" };
+const PUBLISHED: Record<string, string> = {
+  "1.7": "2026-12-20",
+  "1.5": "2026-12-12",
+  "1.4": "2026-12-10",
+};
 
 /** The version that opened a release line: "1.4" came out as 1.4.0. */
 export function lineVersion(line: string): string {

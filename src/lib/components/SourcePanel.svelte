@@ -6,17 +6,16 @@
   import { isRecording, transcriptLines } from "$lib/recording";
   import AudioTranscript from "./AudioTranscript.svelte";
   import CopyActions from "./CopyActions.svelte";
+  import DocumentPager from "./DocumentPager.svelte";
   import Markdown from "./Markdown.svelte";
-  import { overlay, sheetPanel } from "$lib/motion";
-  import { focusTrap } from "$lib/focus-trap";
+  import Modal from "./Modal.svelte";
+  import { sheetPanel } from "$lib/motion";
   import { X, ExternalLink, FileText, FolderOpen, FileAudio } from "@lucide/svelte";
 
   let { source, onClose }: { source: SourcePassage; onClose: () => void } = $props();
 
   let excerpt = $state<DocumentTextWindow | null>(null);
   let missing = $state<string | null>(null);
-  let paging = $state(false);
-  let loadId = 0;
   let scrollEl = $state<HTMLDivElement | null>(null);
 
   function missingKey(error: unknown) {
@@ -27,8 +26,6 @@
 
   $effect(() => {
     const passage = source;
-    loadId += 1;
-    paging = false;
     missing = null;
     excerpt = null;
     if (!passage.shelfId || !passage.documentId) {
@@ -52,7 +49,6 @@
       });
     return () => {
       cancelled = true;
-      loadId += 1;
     };
   });
 
@@ -76,52 +72,11 @@
       : (excerpt?.text ?? ""),
   );
   const location = $derived(sourceLocation(source));
-
-  const hasBefore = $derived(!!excerpt && excerpt.startChar > 0);
-  const hasAfter = $derived(!!excerpt && excerpt.endChar < excerpt.totalChars);
-  const paged = $derived(hasBefore || hasAfter);
-
-  async function loadFrom(startChar: number) {
-    if (!source.shelfId || !source.documentId || paging) return;
-    const request = ++loadId;
-    const passage = source;
-    paging = true;
-    try {
-      const window = await api.documentText(passage.shelfId, passage.documentId, {
-        startChar,
-        sourceHash: passage.anchor?.hash ?? "",
-      });
-      if (request !== loadId) return;
-      excerpt = window;
-      scrollEl?.scrollTo(0, 0);
-    } catch (error) {
-      if (request !== loadId) return;
-      excerpt = null;
-      missing = missingKey(error);
-    } finally {
-      if (request === loadId) paging = false;
-    }
-  }
 </script>
 
-<div
-  class="fixed inset-0 z-40 flex items-end justify-end bg-navy-950/20 p-3 min-[900px]:p-5 dark:bg-black/50"
-  role="dialog"
-  aria-modal="true"
-  aria-label={source.title}
-  tabindex="-1"
-  use:focusTrap
-  transition:overlay
-  onclick={(e) => e.target === e.currentTarget && onClose()}
-  onkeydown={(e) => {
-    if (e.key === "Escape") {
-      e.stopPropagation();
-      onClose();
-    }
-  }}
->
+<Modal class="items-end justify-end p-3 min-[900px]:p-5" aria-label={source.title} {onClose}>
   <div
-    class="card z-50 flex max-h-full w-full max-w-[520px] flex-col overflow-hidden shadow-pop min-[900px]:max-h-[75%] dark:shadow-none"
+    class="card flex max-h-full w-full max-w-[520px] flex-col overflow-hidden shadow-pop min-[900px]:max-h-[75%] dark:shadow-none"
     in:sheetPanel
   >
     <div class="flex items-start gap-3 border-b border-paper-line bg-paper-soft px-4 py-3">
@@ -193,29 +148,21 @@
       {/if}
     </div>
     <div class="flex flex-col gap-2 border-t border-paper-line px-3 py-2.5">
-      {#if paged}
-        <div class="flex items-center justify-between gap-2">
-          <p class="text-[12px] text-ink-soft">{t("documents.partOfFile")}</p>
-          <div class="flex gap-1">
-            <button
-              type="button"
-              class="btn-ghost !py-1 !text-[11.5px]"
-              disabled={!hasBefore || paging}
-              onclick={() =>
-                excerpt && loadFrom(Math.max(0, excerpt.startChar - excerpt.windowChars))}
-            >
-              {t("documents.earlier")}
-            </button>
-            <button
-              type="button"
-              class="btn-ghost !py-1 !text-[11.5px]"
-              disabled={!hasAfter || paging}
-              onclick={() => excerpt && loadFrom(excerpt.endChar)}
-            >
-              {t("documents.later")}
-            </button>
-          </div>
-        </div>
+      {#if excerpt && source.shelfId && source.documentId}
+        <DocumentPager
+          shelfId={source.shelfId}
+          documentId={source.documentId}
+          sourceHash={source.anchor?.hash ?? ""}
+          {excerpt}
+          onLoad={(next) => {
+            excerpt = next;
+            scrollEl?.scrollTo(0, 0);
+          }}
+          onError={(error) => {
+            excerpt = null;
+            missing = missingKey(error);
+          }}
+        />
       {/if}
       {#if excerpt?.text || source.anchor?.quote}
         <CopyActions text={excerpt?.text ?? source.anchor?.quote ?? ""} />
@@ -243,4 +190,4 @@
       {/if}
     </div>
   </div>
-</div>
+</Modal>

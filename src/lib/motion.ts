@@ -2,7 +2,7 @@ import { cubicOut } from "svelte/easing";
 import { fade, fly, slide } from "svelte/transition";
 import type { TransitionConfig } from "svelte/transition";
 
-export function reducedMotion(): boolean {
+function reducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 

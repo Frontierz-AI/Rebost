@@ -65,7 +65,9 @@
     "name_cs": "Txec",
     "name_el": "Grec",
     "name_da": "Danès",
-    "name_fi": "Finès"
+    "name_fi": "Finès",
+    "name_eu": "Basc",
+    "name_gl": "Gallec"
   },
   "settings": {
     "title": "Ajustos",
@@ -87,6 +89,13 @@
     "saved": "Desat",
     "online": "Online",
     "onlineHelp": "Permet consultar el web públic. Cada consulta o adreça es mostra perquè l'aprovis abans d'enviar-la. Les respostes s'escriuen en aquest ordinador.",
+    "searchProvider": "Cerca web",
+    "searchProviderHelp": "On van les cerques web de Chat, a més de Wikipedia.",
+    "braveKey": "Clau de l'API de Brave Search",
+    "braveKeyHelp": "La trobaràs al teu compte de l'API de Brave Search. Rebost la desa a la seva configuració en aquest ordinador.",
+    "searxngUrl": "Adreça de SearXNG",
+    "searxngUrlHelp": "El teu propi servidor SearXNG, amb els resultats en JSON activats. Pot ser en aquest ordinador o a la teva xarxa.",
+    "save": "Desa",
     "ai": "IA",
     "downloadAgain": "Torna a descarregar",
     "installedHere": "instal·lada en aquest ordinador",
@@ -127,8 +136,11 @@
     "removeAi": "Elimina…",
     "removeAiConfirm": "Vols eliminar %{name} d'aquest ordinador? S'alliberen %{size}. La pots tornar a baixar més endavant.",
     "removeAiAction": "Elimina",
-    "installedOne": "1 IA · %{size} en aquest ordinador",
-    "installedMany": "%{count} IA · %{size} en aquest ordinador",
+    "installed": {
+      "one": "%{count} IA · %{size} en aquest ordinador",
+      "many": "%{count} d’IA · %{size} en aquest ordinador",
+      "other": "%{count} IA · %{size} en aquest ordinador"
+    },
     "openAiFolder": "Obre la carpeta",
     "aiDidntStart": "La IA s'ha baixat, però no ha engegat en aquest ordinador. Prem Fes servir per tornar-ho a provar, o tria una altra IA."
   },
@@ -159,6 +171,16 @@
     "changeShort": "Canvia",
     "tooSmall": "Aquí no hi cap aquesta IA. Tria una carpeta en una altra unitat.",
     "keptCopies": "Les IA ja són a la carpeta nova. Rebost n'ha deixat una còpia d'algunes a la carpeta anterior perquè no ha pogut confirmar que fos segur esborrar-les. Les pots esborrar tu mateix d'allà."
+  },
+  "policy": {
+    "setByOrganization": "Ho ha configurat la teva organització.",
+    "unreadable": "Rebost no pot llegir la configuració de la teva organització a %{path}, així que Online i les actualitzacions estan desactivats. Demana ajuda al teu departament d'informàtica.",
+    "aiMissingTitle": "La IA de la teva organització no està disponible",
+    "aiMissing": "Rebost no troba la IA que ha triat la teva organització. Demana ajuda al teu departament d'informàtica.",
+    "aiMissingFile": "Rebost no troba %{file} a %{folder}. Demana ajuda al teu departament d'informàtica.",
+    "searchUnavailable": "La cerca per significat no està disponible mentre la teva organització gestioni la carpeta de les IA.",
+    "voiceUnavailable": "La veu no està disponible mentre la teva organització gestioni la carpeta de les IA.",
+    "updates": "Les actualitzacions arriben des de la teva organització."
   },
   "apiAccess": {
     "heading": "Fes servir aquesta IA des d'altres apps",
@@ -214,8 +236,11 @@
     "startedToday": "Començada avui",
     "startedYesterday": "Començada ahir",
     "startedOn": "Començada el %{when}",
-    "oneMessage": "1 missatge",
-    "manyMessages": "%{count} missatges",
+    "messageCount": {
+      "one": "%{count} missatge",
+      "many": "%{count} de missatges",
+      "other": "%{count} missatges"
+    },
     "searchConversations": "Cerca converses",
     "clearSearch": "Esborra la cerca",
     "searchResults": "Resultats de la cerca",
@@ -223,11 +248,21 @@
     "searchMessages": "Missatges",
     "searchNoResults": "Cap conversa coincideix amb «%{query}»",
     "searching": "Cercant…",
-    "oneConversationFound": "1 conversa trobada",
-    "manyConversationsFound": "%{count} converses trobades",
-    "oneMoreMatch": "+1 coincidència més",
-    "manyMoreMatches": "+%{count} coincidències més",
-    "manyMoreMatchesAtLeast": "Com a mínim %{count} coincidències més",
+    "conversationsFound": {
+      "one": "%{count} conversa trobada",
+      "many": "%{count} de converses trobades",
+      "other": "%{count} converses trobades"
+    },
+    "moreMatches": {
+      "one": "+%{count} coincidència més",
+      "many": "+%{count} de coincidències més",
+      "other": "+%{count} coincidències més"
+    },
+    "moreMatchesAtLeast": {
+      "one": "Com a mínim %{count} coincidència més",
+      "many": "Com a mínim %{count} de coincidències més",
+      "other": "Com a mínim %{count} coincidències més"
+    },
     "searchRoleYou": "Tu",
     "downloadConversation": "Baixa aquesta conversa",
     "installFirstTitle": "Instal·la una IA primer",
@@ -263,7 +298,7 @@
     "preparingAnswer": "Preparant una resposta…",
     "answerComplete": "Resposta a punt. Revisa la resposta i les fonts.",
     "reviewOnline": "Revisa la petició en línia",
-    "queryLeaves": "Aquesta consulta exacta s'enviarà a Wikipedia, DuckDuckGo i You.com. Comprova que no contingui informació privada.",
+    "queryLeaves": "Aquesta consulta exacta s'enviarà a %{to}. Comprova que no contingui informació privada.",
     "urlLeaves": "Rebost es connectarà al lloc web per obrir aquesta adreça. Comprova que l'adreça completa no contingui informació privada.",
     "allowOnce": "Permet un cop",
     "keepLocal": "Fes servir només informació local",
@@ -292,18 +327,26 @@
     "writtenByRebost": "escrit per Rebost",
     "writtenByRebostTitle": "Rebost va escriure aquest fitxer a partir d'una resposta anterior. No és una prova independent.",
     "saveSourcesHeading": "Fonts",
-    "reviewMoves_one": "Rebost vol moure %{count} fitxer a %{shelf}",
-    "reviewMoves_few": "Rebost vol moure %{count} fitxers a %{shelf}",
-    "reviewMoves_other": "Rebost vol moure %{count} fitxers a %{shelf}",
-    "moved_one": "S'ha mogut %{count} fitxer.",
-    "moved_few": "S'han mogut %{count} fitxers.",
-    "moved_other": "S'han mogut %{count} fitxers.",
-    "movesUndone_one": "S'ha tornat %{count} fitxer al seu lloc.",
-    "movesUndone_few": "S'han tornat %{count} fitxers al seu lloc.",
-    "movesUndone_other": "S'han tornat %{count} fitxers al seu lloc.",
-    "movesLeft_one": "Rebost ha deixat %{count} fitxer on és, perquè el fitxer o el seu lloc anterior havien canviat.",
-    "movesLeft_few": "Rebost ha deixat %{count} fitxers on són, perquè els fitxers o el seu lloc anterior havien canviat.",
-    "movesLeft_other": "Rebost ha deixat %{count} fitxers on són, perquè els fitxers o el seu lloc anterior havien canviat.",
+    "reviewMoves": {
+      "one": "Rebost vol moure %{count} fitxer a %{shelf}",
+      "many": "Rebost vol moure %{count} de fitxers a %{shelf}",
+      "other": "Rebost vol moure %{count} fitxers a %{shelf}"
+    },
+    "moved": {
+      "one": "S'ha mogut %{count} fitxer.",
+      "many": "S'han mogut %{count} de fitxers.",
+      "other": "S'han mogut %{count} fitxers."
+    },
+    "movesUndone": {
+      "one": "S'ha tornat %{count} fitxer al seu lloc.",
+      "many": "S'han tornat %{count} de fitxers al seu lloc.",
+      "other": "S'han tornat %{count} fitxers al seu lloc."
+    },
+    "movesLeft": {
+      "one": "Rebost ha deixat %{count} fitxer on és, perquè el fitxer o el seu lloc anterior havien canviat.",
+      "many": "Rebost ha deixat %{count} de fitxers on són, perquè els fitxers o el seu lloc anterior havien canviat.",
+      "other": "Rebost ha deixat %{count} fitxers on són, perquè els fitxers o el seu lloc anterior havien canviat."
+    },
     "movesSafe": "No s'esborra res, i els fitxers es queden dins la carpeta d'aquest estant.",
     "moveFiles": "Mou els fitxers",
     "dontMove": "No els moguis",
@@ -436,8 +479,11 @@
     "removeSyncedHint": "Treu-la d'aquest estant (els fitxers es queden al disc)",
     "moreSynced": "Més carpetes sincronitzades",
     "showAllRows": "Mostra totes les files per llegir o navegar amb el teclat",
-    "addedOne": "S’ha afegit 1 fitxer.",
-    "addedMany": "S’han afegit %{count} fitxers.",
+    "added": {
+      "one": "S’ha afegit %{count} fitxer.",
+      "many": "S’han afegit %{count} de fitxers.",
+      "other": "S’han afegit %{count} fitxers."
+    },
     "options": "Opcions de l’estant"
   },
   "documents": {
@@ -500,7 +546,48 @@
     "resetAction": "Restableix aquesta Recipe",
     "resetConfirm": "Vols restablir el nom i el text originals d’aquesta Recipe?",
     "needsShelf": "Utilitza un estant",
-    "insertFile": "Insereix un camp de fitxer"
+    "insertFile": "Insereix un camp de fitxer",
+    "packsTitle": "Recipes per a la teva feina",
+    "addPack": "Afegeix",
+    "packAdded": "Afegit",
+    "packs": {
+      "law": {
+        "name": "Despatxos d'advocats",
+        "description": "Revisa contractes, reconstrueix la cronologia d'un assumpte i troba clàusules a tots els teus fitxers."
+      },
+      "advisory": {
+        "name": "Assessories fiscals i comptables",
+        "description": "Controla terminis, comprova la documentació d'un client i explica cartes oficials amb paraules senzilles."
+      },
+      "property": {
+        "name": "Administració de finques",
+        "description": "Redacta actes de juntes de propietaris, fes el seguiment de les reparacions pendents i no perdis de vista els terminis."
+      },
+      "health": {
+        "name": "Consultes de salut i teràpia",
+        "description": "Redacta notes de sessió, explica documents als pacients i resumeix l'historial d'un pacient."
+      },
+      "hr": {
+        "name": "Recursos humans",
+        "description": "Respon a partir del conveni col·lectiu, explica una política a la plantilla i planifica la primera setmana."
+      },
+      "research": {
+        "name": "Periodisme i recerca",
+        "description": "Identifica qui és qui, contrasta afirmacions amb les teves fonts i construeix cronologies."
+      },
+      "public": {
+        "name": "Ajuntaments i escoles",
+        "description": "Respon als veïns segons les teves normes, escriu avisos per a les famílies i resumeix expedients."
+      },
+      "compliance": {
+        "name": "Compliment normatiu (ISO 27001, ENS)",
+        "description": "Troba evidències d'un control, mantén el registre de polítiques i detecta mancances respecte dels requisits."
+      },
+      "communication": {
+        "name": "Màrqueting i comunicació",
+        "description": "Planifica campanyes, escriu anuncis i crea preguntes freqüents a partir dels teus documents."
+      }
+    }
   },
   "defaults": {
     "recipes": {
@@ -539,6 +626,102 @@
       "tidy-shelf": {
         "name": "Endreça aquest estant",
         "prompt": "Endreça els fitxers d'aquest estant: ordena'ls en unes quantes carpetes per tema i canvia el nom dels fitxers que tenen un nom que no diu què són."
+      },
+      "contract-checklist": {
+        "name": "Revisió de contracte",
+        "prompt": "Revisa «@ contracte» d'aquest estant punt per punt: parts, objecte, durada i renovació, preu i pagament, penalitzacions, límits de responsabilitat, resolució, llei aplicable i jurisdicció, i protecció de dades. A cada punt, cita el contracte i indica la clàusula o la pàgina. Escriu “No consta” on no digui res i acaba amb el que resulti inusual."
+      },
+      "timeline": {
+        "name": "Cronologia",
+        "prompt": "Elabora una cronologia de «tema o assumpte» a partir dels documents d'aquest estant: una taula cronològica amb la data exacta, què va passar, qui hi va intervenir i el document d'on surt. Assenyala les dates que no coincideixen entre documents i digues clarament quan alguna cosa important no té data."
+      },
+      "clause-finder": {
+        "name": "Cercar una clàusula",
+        "prompt": "Troba totes les clàusules sobre «tema» als documents d'aquest estant. Cita-les una per una amb el document i l'apartat, i explica en què es diferencien. Si cap document no en parla, digues-ho clarament."
+      },
+      "deadlines": {
+        "name": "Dates i terminis",
+        "prompt": "Enumera els terminis i venciments dels documents d'aquest estant en una taula cronològica: data exacta, què venç, qui ha d'actuar i el document. Si un termini es compta a partir d'una altra data, cita la regla en lloc de calcular la data. Si no n'hi ha cap, digues-ho clarament."
+      },
+      "missing-documents": {
+        "name": "Documents que falten",
+        "prompt": "Comprova quins d'aquests documents de «client» són en aquest estant. Per a cadascun, indica el fitxer i el període que cobreix, o escriu “Falta”. Acaba amb una llista del que falta.\n\nDocuments:\n«enganxa la llista aquí»"
+      },
+      "explain-letter": {
+        "name": "Explicar una carta al client",
+        "prompt": "Explica «@ carta o notificació» d'aquest estant al meu client amb paraules senzilles: què és, què ha de fer, en quin termini i què passa si no ho fa. Mantén exactes els imports, les dates i els números de referència. Si la carta no diu alguna cosa, indica-ho en lloc de suposar-ho."
+      },
+      "owners-meeting-minutes": {
+        "name": "Acta de la junta de propietaris",
+        "prompt": "Redacta l'acta d'aquesta junta de propietaris a partir de les meves notes: data i lloc, assistents i representats, i després cada punt tractat amb el que s'ha acordat i la votació (a favor, en contra, abstencions). Acaba amb les tasques pendents i qui se n'encarrega. Mantén els noms, imports i dates tal com surten a les notes, i marca com a “no consta” el que les notes no recullin.\n\nNotes:\n«enganxa les notes aquí»"
+      },
+      "open-repairs": {
+        "name": "Reparacions pendents",
+        "prompt": "Enumera les reparacions i incidències encara obertes als documents d'aquest estant, en una taula: què, on, des de quan, qui se n'encarrega i l'últim estat amb la data i el document. Deixa fora les que els documents donen per tancades i avisa quan no quedi clar."
+      },
+      "session-note": {
+        "name": "Nota de sessió",
+        "prompt": "Converteix les meves notes d'aquesta sessió en una nota estructurada: motiu de consulta, què hem treballat, les paraules textuals del pacient, tasques acordades i el pla per a la propera sessió. Fes servir només el que diuen les notes: cap diagnòstic ni consell que no hi aparegui. Escriu “no consta” a qualsevol apartat que les notes no cobreixin.\n\nNotes:\n«enganxa les notes aquí»"
+      },
+      "explain-to-patient": {
+        "name": "Explicar un document a un pacient",
+        "prompt": "Explica «@ document» d'aquest estant a un pacient amb un llenguatge senzill i tranquil: què diu, què ha de fer i quan. Mantén les dates, dosis i horaris tal com estan escrits. No afegeixis consells mèdics que no siguin al document i digues clarament el que no cobreix."
+      },
+      "patient-history": {
+        "name": "Historial del pacient",
+        "prompt": "Resumeix l'historial de «referència del pacient» a partir dels documents d'aquest estant, cronològicament: visites, motius, tractaments i dosis, resultats i propers passos acordats, cadascun amb la data exacta i el document d'on surt. Fes servir només el que diuen els documents i assenyala el que falti o no quedi clar."
+      },
+      "collective-agreement": {
+        "name": "Què diu el conveni",
+        "prompt": "Què diuen el conveni col·lectiu i les polítiques d'aquest estant sobre «tema»? Cita cada passatge rellevant amb el document i l'article, i indica els dies, imports i dates exactes. Si diuen coses diferents, mostra-les totes dues. Si no en parlen, digues-ho clarament."
+      },
+      "staff-note": {
+        "name": "Nota a la plantilla sobre una política",
+        "prompt": "Redacta una nota per a la plantilla sobre «@ política» d'aquest estant: què canvia, a qui afecta, des de quan i a qui cal preguntar. Llenguatge senzill, menys de 200 paraules i dates tal com figuren a la política. Si la política no indica alguna d'aquestes dades, escriu “per confirmar” en lloc de suposar-ho."
+      },
+      "onboarding-plan": {
+        "name": "Pla de la primera setmana",
+        "prompt": "Prepara un pla de primera setmana per a algú que s'incorpora com a «lloc de feina», a partir dels documents d'aquest estant: dia a dia, què ha de llegir, amb qui s'ha de reunir, què ha de configurar i quines polítiques ha de repassar, indicant el document de cada cosa. Acaba amb el que una persona nouvinguda necessita i els documents no cobreixen."
+      },
+      "whos-who": {
+        "name": "Qui és qui",
+        "prompt": "Fes un qui és qui sobre «tema» a partir dels documents d'aquest estant: cada persona, empresa i institució esmentada, el seu paper i els documents on apareix. Mantén els noms tal com estan escrits i avisa quan dos noms puguin ser la mateixa persona o entitat."
+      },
+      "claim-check": {
+        "name": "Contrastar una afirmació",
+        "prompt": "Contrasta aquesta afirmació amb els documents d'aquest estant: «afirmació». Digues si l'avalen, la contradiuen o no en parlen, i cita els passatges decisius amb el document. Si només se n'avala una part, digues quina."
+      },
+      "resident-reply": {
+        "name": "Resposta a un veí",
+        "prompt": "Redacta una resposta a aquesta sol·licitud d'un veí a partir de les normes d'aquest estant. Sigues clar i amable, cita la norma aplicable amb el document i l'article, i acaba amb el pas següent i el termini. Si les normes no cobreixen la sol·licitud, digues-ho clarament.\n\nSol·licitud:\n«enganxa la sol·licitud aquí»"
+      },
+      "family-note": {
+        "name": "Avís per a les famílies",
+        "prompt": "Escriu un avís breu per a les famílies sobre «tema» a partir dels documents d'aquest estant: què, quan, on, què cal portar o fer i a qui contactar. Menys de 150 paraules, proper i clar, amb dates i hores tal com estan escrites. Si els documents no indiquen alguna d'aquestes dades, escriu “per confirmar”."
+      },
+      "case-summary": {
+        "name": "Resum d'un expedient",
+        "prompt": "Resumeix «@ expedient» d'aquest estant: què se sol·licita i qui ho sol·licita, els tràmits fets fins ara amb les dates i el que queda pendent, amb qualsevol termini. Mantén exactes les dates i els números de referència, i digues clarament si alguna cosa no consta a l'expedient."
+      },
+      "control-evidence": {
+        "name": "Evidències d'un control",
+        "prompt": "Cerca en aquest estant les evidències del control «identificador i nom del control». Cita cada passatge que el justifiqui amb el document i l'apartat. Després indica si el control està cobert del tot, en part o gens, i enumera les evidències que falten."
+      },
+      "policy-register": {
+        "name": "Registre de polítiques",
+        "prompt": "Enumera les polítiques i els procediments d'aquest estant en una taula de registre: títol, responsable, versió, data d'aprovació, propera revisió i abast, amb el document de cadascun. Escriu “no consta” on un document no ho digui. Després assenyala els que tinguin la propera revisió abans de «data d'avui»."
+      },
+      "policy-gaps": {
+        "name": "Mancances d'una política",
+        "prompt": "Compara «@ política» d'aquest estant amb els requisits següents. Per a cada requisit, indica si la política el cobreix del tot, en part o gens, citant el passatge i l'apartat. Comença per les mancances.\n\nRequisits:\n«enganxa els requisits aquí»"
+      },
+      "announcement": {
+        "name": "Anunci",
+        "prompt": "Escriu un anunci sobre «tema» basat en «@ document» d'aquest estant: un titular, una primera frase que digui què hi ha de nou, les dades clau amb dates, preus i xifres exactes, i on trobar-ne més informació. Fes servir només dades del document i digues quines falten en lloc d'inventar-les."
+      },
+      "faq": {
+        "name": "Preguntes freqüents",
+        "prompt": "Escriu de 8 a 10 preguntes freqüents sobre «producte o servei» i respon-les només a partir dels documents d'aquest estant, citant on ho diuen. Mantén exactes els preus, les dates i les condicions. Si els documents no responen alguna pregunta, digues-ho clarament."
       }
     }
   },
@@ -584,8 +767,11 @@
     "nothingFound": "No hi ha resultats per a aquesta cerca.",
     "noneToShow": "Ara no hi ha IA per mostrar.",
     "showingOf": "Mostrant %{visible} de %{total}",
-    "oneAi": "1 IA",
-    "manyAis": "%{count} IA",
+    "aiCount": {
+      "one": "%{count} IA",
+      "many": "%{count} d’IA",
+      "other": "%{count} IA"
+    },
     "caption": "IA de catàlegs públics",
     "colName": "Nom",
     "colPublisher": "Autor",
@@ -679,7 +865,6 @@
     "recipeTooLong": "Aquesta Recipe és massa llarga. El límit és de 12.000 caràcters.",
     "typeDelete": "Escriu DELETE per confirmar.",
     "engineLogMissing": "Encara no hi ha registre en aquest ordinador.",
-    "folderNotFound": "No s'ha trobat la carpeta.",
     "promptTooLong": "Aquesta pregunta i les House rules són massa llargues perquè aquesta IA les llegeixi de cop. Escurça-les o tria una IA que admeti més text.",
     "attachmentsFailed": "No s'han pogut llegir alguns fitxers adjunts. Torna'ls a processar abans de fer preguntes sobre aquests fitxers.",
     "aiBusy": "Espera que acabi la baixada i torna-ho a provar.",
@@ -692,64 +877,67 @@
     "modelsFolderNameTaken": "En aquesta carpeta ja hi ha un altre fitxer amb el mateix nom que una de les teves IA. Tria una altra carpeta.",
     "modelsFolderNoAis": "Les teves IA no són en aquesta carpeta. Tria la carpeta on són o fes servir la de Rebost.",
     "modelsFolderNested": "Aquesta carpeta és dins de la carpeta actual de les IA, o la conté. Tria'n una de separada.",
+    "setByOrganization": "Ho ha configurat la teva organització i no es pot canviar aquí.",
     "openFailed": "Rebost no ho ha pogut obrir. Comprova quina aplicació obre aquest tipus de fitxer i torna-ho a provar.",
     "saveEmpty": "No hi ha text per desar.",
     "saveIncomplete": "Demana a la IA que escrigui el fitxer sencer en un sol bloc de codi.",
     "saveFailed": "Rebost no ha pogut desar el fitxer. Torna-ho a provar.",
     "saveUndoChanged": "Rebost ha conservat el fitxer perquè ha canviat des que es va desar.",
-    "selectionChanged": "La selecció ha canviat. Torna a obrir els fitxers per comprovar l’última versió."
+    "selectionChanged": "La selecció ha canviat. Torna a obrir els fitxers per comprovar l’última versió.",
+    "searchKey": "Escriu la clau de l'API del teu compte de Brave Search.",
+    "searchAddress": "Escriu l'adreça completa del teu servidor SearXNG, començant per http:// o https://.",
+    "fileChanged": "El fitxer ha canviat mentre revisaves la còpia. Torna a obrir la còpia anonimitzada."
   },
   "pii": {
     "heading": "Informació personal",
     "more": "Més informació personal",
     "filesContain": "Fitxers amb informació personal: %{count}",
     "empty": "Rebost no ha detectat informació personal que pugui reconèixer en aquest fitxer.",
-    "email_one": "adreça de correu",
-    "email_few": "adreces de correu",
-    "email_other": "adreces de correu",
-    "name_one": "nom",
-    "name_few": "noms",
-    "name_other": "noms",
-    "ssn_one": "número de la Seguretat Social dels EUA",
-    "ssn_few": "números de la Seguretat Social dels EUA",
-    "ssn_other": "números de la Seguretat Social dels EUA",
-    "phone_one": "telèfon",
-    "phone_few": "telèfons",
-    "phone_other": "telèfons",
-    "iban_one": "IBAN",
-    "iban_few": "IBAN",
-    "iban_other": "IBAN",
-    "nif_one": "NIF / NIE",
-    "nif_few": "NIF / NIE",
-    "nif_other": "NIF / NIE",
-    "nie_one": "NIE",
-    "nie_few": "NIE",
-    "nie_other": "NIE",
-    "credit_card_one": "número de targeta",
-    "credit_card_few": "números de targeta",
-    "credit_card_other": "números de targeta",
-    "ip_address_one": "adreça IP",
-    "ip_address_few": "adreces IP",
-    "ip_address_other": "adreces IP"
-  },
-  "when": {
-    "today": "Avui",
-    "yesterday": "Ahir",
-    "daysAgo": "Fa %{count} dies"
-  },
-  "calendar": {
-    "january": "Gener",
-    "february": "Febrer",
-    "march": "Març",
-    "april": "Abril",
-    "may": "Maig",
-    "june": "Juny",
-    "july": "Juliol",
-    "august": "Agost",
-    "september": "Setembre",
-    "october": "Octubre",
-    "november": "Novembre",
-    "december": "Desembre"
+    "email": {
+      "one": "adreça de correu",
+      "many": "adreces de correu",
+      "other": "adreces de correu"
+    },
+    "name": {
+      "one": "nom",
+      "many": "noms",
+      "other": "noms"
+    },
+    "ssn": {
+      "one": "número de la Seguretat Social dels EUA",
+      "many": "números de la Seguretat Social dels EUA",
+      "other": "números de la Seguretat Social dels EUA"
+    },
+    "phone": {
+      "one": "telèfon",
+      "many": "telèfons",
+      "other": "telèfons"
+    },
+    "iban": {
+      "one": "IBAN",
+      "many": "IBAN",
+      "other": "IBAN"
+    },
+    "nif": {
+      "one": "NIF / NIE",
+      "many": "NIF / NIE",
+      "other": "NIF / NIE"
+    },
+    "nie": {
+      "one": "NIE",
+      "many": "NIE",
+      "other": "NIE"
+    },
+    "credit_card": {
+      "one": "número de targeta",
+      "many": "números de targeta",
+      "other": "números de targeta"
+    },
+    "ip_address": {
+      "one": "adreça IP",
+      "many": "adreces IP",
+      "other": "adreces IP"
+    }
   },
   "catalog": {
     "blurbs": {
@@ -779,8 +967,11 @@
     }
   },
   "imports": {
-    "addedOne": "Afegit a aquesta conversa.",
-    "addedMany": "S'han afegit %{count} fitxers a aquesta conversa.",
+    "added": {
+      "one": "Afegit a aquesta conversa.",
+      "many": "S'han afegit %{count} de fitxers a aquesta conversa.",
+      "other": "S'han afegit %{count} fitxers a aquesta conversa."
+    },
     "unsupported": "El tipus d'aquests fitxers no és compatible.",
     "capFull": "Aquesta conversa ja té %{limit} fitxers adjunts. Treu-ne alguns per afegir-ne més.",
     "capRest": "Una conversa admet fins a %{limit} fitxers adjunts; la resta s'han quedat sense llegir.",
@@ -861,6 +1052,20 @@
           "lead": "Comença amb una carpeta buida.",
           "body": "Sincronitza-la ara i afegeix-hi fitxers més endavant. El xat pot continuar desant fitxers encara que s’arribi al límit d’escaneig."
         }
+      },
+      "v1_7": {
+        "packs": {
+          "lead": "Recipes per a la teva feina.",
+          "body": "Afegeix un pack de dret, assessoria, finques, salut, RH, recerca, administració pública, compliment o màrqueting. Les seves Recipes citen el document de cada punt."
+        },
+        "meaning": {
+          "lead": "Cerca per significat.",
+          "body": "Activa-la a Ajustos i les preguntes a un estant també trobaran fragments escrits amb altres paraules o en un altre idioma."
+        },
+        "anonymize": {
+          "lead": "Còpies anonimitzades.",
+          "body": "Obre un fitxer d’un estant i crea’n una còpia amb cada dada personal substituïda, com ara [Persona 1]. Llegeix-la i comparteix-la."
+        }
       }
     }
   },
@@ -892,10 +1097,26 @@
     "writing": "Escrivint el que has dit…",
     "nothingHeard": "Rebost no ha sentit res. Comprova el micròfon i torna-ho a provar.",
     "micDenied": "Rebost no pot fer servir el micròfon. Permet-ho a la configuració de privadesa del sistema.",
-    "readingAudio": "Llegint l’àudio: %{done} de %{total} minuts",
+    "readingAudio": {
+      "one": "Llegint l’àudio: %{done} de %{count} minut",
+      "many": "Llegint l’àudio: %{done} de %{count} de minuts",
+      "other": "Llegint l’àudio: %{done} de %{count} minuts"
+    },
     "unsupportedAudio": "Aquest format d’àudio no és compatible. Fes servir MP3, M4A, WAV, FLAC o OGG.",
     "failed": "Rebost no ha pogut convertir la veu en text. Torna-ho a provar.",
     "off": "La veu està desactivada. Activa-la a Ajustos."
+  },
+  "ocr": {
+    "heading": "Idiomes dels documents escanejats",
+    "included": "Inclòs amb Rebost",
+    "remove": "Elimina",
+    "add": "Afegeix un idioma",
+    "addHelp": "Es baixa del projecte Tesseract a GitHub. Cada idioma alenteix una mica la lectura dels documents escanejats.",
+    "choose": "Tria…",
+    "reread": "Torna a llegir els documents escanejats",
+    "rereadHelp": "Els fitxers llegits com a imatge poden captar text en l'idioma nou.",
+    "rereadButton": "Torna a llegir",
+    "rereadStarted": "S'estan tornant a llegir els documents escanejats."
   },
   "lookup": {
     "placeholder": "Cerca per nom o contingut",
@@ -920,5 +1141,39 @@
     "ready": "La transcripció està a punt",
     "hint": "Revisa la petició i prem Envia per obtenir l’acta.",
     "transcribing": "S’està transcrivint la gravació…"
+  },
+  "anonymize": {
+    "action": "Còpia anonimitzada…",
+    "title": "Còpia anonimitzada",
+    "warning": "La detecció automàtica pot passar per alt informació personal. Llegeix la còpia abans de compartir-la.",
+    "replace": "Substitueix a la còpia",
+    "times": {
+      "one": "%{count} vegada",
+      "many": "%{count} vegades",
+      "other": "%{count} vegades"
+    },
+    "preview": "Previsualització",
+    "save": "Desa la còpia",
+    "saved": "S’ha desat %{file} a l’estant.",
+    "fileName": "%{name} (anonimitzat)",
+    "labels": {
+      "name": "Persona",
+      "email": "Correu",
+      "phone": "Telèfon",
+      "iban": "IBAN",
+      "nif": "NIF",
+      "nie": "NIE",
+      "credit_card": "Targeta",
+      "ip_address": "IP",
+      "ssn": "SSN"
+    }
+  },
+  "search": {
+    "title": "Cerca per significat",
+    "help": "Rebost també troba fragments que responen una pregunta amb altres paraules o en un altre idioma. Fa servir dues IA petites que funcionen en aquest ordinador, amb una baixada única de %{size}.",
+    "download": "Baixa",
+    "remove": "Elimina",
+    "installed": "En aquest ordinador",
+    "pending": "Encara no s’ha baixat"
   }
 }

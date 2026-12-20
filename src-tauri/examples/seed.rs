@@ -219,16 +219,7 @@ async fn import_shelf(ctx: &Arc<Ctx>, name: &str, files: &[PathBuf]) -> anyhow::
             .strip_prefix(&shelf.managed_path)
             .map(|p| p.to_string_lossy().to_string())
             .unwrap_or_default();
-        let job = rebost::ingest::ProcessJob {
-            shelf_id: shelf.id.clone(),
-            source_id: rebost::shelf::Shelf::IMPORTED_SOURCE.to_string(),
-            source_type: rebost::types::SourceType::Imported,
-            source_label: "Imported".into(),
-            abs_path: file,
-            rel_path: rel,
-            force: false,
-            epoch: 0,
-        };
+        let job = rebost::ingest::ProcessJob::imported(&shelf.id, file, rel);
         rebost::ingest::process_file(ctx, &job).await?;
     }
     println!("shelf {name} ready");

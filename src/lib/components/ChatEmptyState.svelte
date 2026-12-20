@@ -1,7 +1,14 @@
 <script lang="ts">
   import { api, type Recipe, type DocumentMeta } from "$lib/api";
   import { t } from "$lib/i18n.svelte";
-  import { aiDidntStart, app, chatState, fillDraft } from "$lib/stores.svelte";
+  import {
+    app,
+    chatState,
+    fillDraft,
+    needsAiCopy,
+    organizationAiMissing,
+  } from "$lib/stores.svelte";
+  import { NEW_THREAD } from "$lib/chat-reducer";
   import RecordingActions from "./RecordingActions.svelte";
   import { FileAudio, FileText } from "@lucide/svelte";
   import ConversationFace from "./ConversationFace.svelte";
@@ -11,10 +18,10 @@
     avatarId = null,
     recording = null,
   }: { avatarId?: string | null; recording?: DocumentMeta | null } = $props();
-  const selection = $derived(chatState.selections[chatState.activeThreadId ?? "new"]);
+  const selection = $derived(chatState.selections[chatState.activeThreadId ?? NEW_THREAD]);
 
   let recipes = $state<Recipe[]>([]);
-  const hasModel = $derived(!!app.settings?.activeModel);
+  const hasModel = $derived(!!app.settings?.activeModel && !organizationAiMissing());
 
   $effect(() => {
     if (!hasModel || recording || selection) {
@@ -40,6 +47,7 @@
 
 <div class="flex min-h-full flex-col items-center justify-center px-4 py-4 min-[900px]:px-8">
   {#if recording}
+    {@const progress = app.audioProgress[recording.id]}
     <span
       class="mb-4 rounded-2xl bg-navy-100 p-4 text-navy-800 dark:bg-white/10 dark:text-navy-200 [@media(max-height:600px)]:hidden"
     >
@@ -58,9 +66,9 @@
           {t("recording.hint")}
         </p>
       {/if}
-    {:else if app.audioProgress[recording.id]}
+    {:else if progress}
       <p class="text-[13px] text-ink-soft" role="status">
-        {t("voice.readingAudio", app.audioProgress[recording.id])}
+        {t("voice.readingAudio", progress)}
       </p>
     {/if}
   {:else if selection && hasModel}
@@ -92,19 +100,17 @@
       <img src={mark} alt="Rebost" class="mb-3 w-[100px] rounded-2xl" />
     {/if}
     {#if !hasModel}
-      {@const failed = aiDidntStart()}
-      <h2 class="text-[19px] font-semibold text-ink">
-        {t(failed ? "chat.aiDidntStartTitle" : "chat.installFirstTitle")}
-      </h2>
+      {@const copy = needsAiCopy()}
+      <h2 class="text-[19px] font-semibold text-ink">{t(copy.title)}</h2>
       <p id="composer-needs-ai" class="mt-1 mb-6 max-w-md text-center text-[13px] text-ink-soft">
-        {t(failed ? "chat.aiDidntStart" : "chat.installFirstBody")}
+        {t(copy.body)}
       </p>
       <button
         type="button"
         class="btn-amber focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-800"
         onclick={() => (app.view = "settings")}
       >
-        {t(failed ? "nav.settings" : "chat.install")}
+        {t(copy.action)}
       </button>
     {:else}
       <h2 class="text-[19px] font-semibold text-ink">{t("chat.startTitle")}</h2>

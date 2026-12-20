@@ -168,17 +168,17 @@ pub fn build_passages(blocks: &[Block]) -> Vec<Passage> {
                 if title.is_empty() {
                     continue;
                 }
-                builder.set_section(Some(clip(title, 120)));
+                builder.set_section(Some(section_label(title)));
             }
             BlockKind::SheetStart { name } => {
-                builder.set_section(Some(clip(name, 120)));
+                builder.set_section(Some(section_label(name)));
             }
             BlockKind::SlideStart { number, title } => {
                 let label = match title {
                     Some(t) if !t.trim().is_empty() => format!("Slide {number} · {}", t.trim()),
                     _ => format!("Slide {number}"),
                 };
-                builder.set_section(Some(clip(&label, 120)));
+                builder.set_section(Some(section_label(&label)));
             }
             BlockKind::Paragraph | BlockKind::Table => {
                 builder.push_text(&block.text, block.page, block.page_end);
@@ -207,13 +207,9 @@ pub fn build_passages(blocks: &[Block]) -> Vec<Passage> {
     merged
 }
 
-fn clip(text: &str, max: usize) -> String {
+fn section_label(text: &str) -> String {
     let cleaned = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    if cleaned.chars().count() > max {
-        cleaned.chars().take(max).collect()
-    } else {
-        cleaned
-    }
+    crate::limits::clip_chars(&cleaned, 120)
 }
 
 #[cfg(test)]

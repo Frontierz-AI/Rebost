@@ -1,6 +1,7 @@
 import { api, type ChatImage } from "./api";
 import { app, chatState, ensureActiveThread, notify, notifyInvokeError } from "./stores.svelte";
 import { t } from "./i18n.svelte";
+import { NEW_THREAD } from "./chat-reducer";
 
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
@@ -39,14 +40,14 @@ export async function addChatImages(
     return;
   }
   const navigation = chatState.navigation;
-  const key = capturedThread ?? chatState.activeThreadId ?? "new";
+  const key = capturedThread ?? chatState.activeThreadId ?? NEW_THREAD;
   chatState.imports[key] = (chatState.imports[key] ?? 0) + 1;
   let remaining = inputs.length;
   chatState.imageImports[key] = (chatState.imageImports[key] ?? 0) + remaining;
   const work = queue
     .then(async () => {
-      if (key === "new" && navigation !== chatState.navigation) return;
-      const threadId = key === "new" ? await ensureActiveThread() : key;
+      if (key === NEW_THREAD && navigation !== chatState.navigation) return;
+      const threadId = key === NEW_THREAD ? await ensureActiveThread() : key;
       for (const input of inputs) {
         const limits = app.engine.vision;
         if (!limits) throw new Error("images.unavailable");

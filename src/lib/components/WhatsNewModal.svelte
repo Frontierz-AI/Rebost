@@ -1,11 +1,11 @@
 <script lang="ts">
   import { api } from "$lib/api";
-  import { dialogPanel, overlay } from "$lib/motion";
-  import { focusTrap } from "$lib/focus-trap";
+  import { dialogPanel } from "$lib/motion";
   import { i18n, t } from "$lib/i18n.svelte";
   import { notifyInvokeError } from "$lib/stores.svelte";
   import { lineVersion, publishedOn, whatsNewItems } from "$lib/whats-new";
   import icon from "../../assets/rebost-icon.png";
+  import Modal from "./Modal.svelte";
 
   let { line, onClose }: { line: string; onClose: () => void } = $props();
 
@@ -19,17 +19,7 @@
   });
 </script>
 
-<div
-  class="fixed inset-0 z-40 flex items-center justify-center bg-navy-950/25 p-6 dark:bg-black/50"
-  role="dialog"
-  aria-modal="true"
-  aria-labelledby="whats-new-title"
-  tabindex="-1"
-  use:focusTrap
-  transition:overlay
-  onclick={(e) => e.target === e.currentTarget && onClose()}
-  onkeydown={(e) => e.key === "Escape" && onClose()}
->
+<Modal class="items-center justify-center p-6" aria-labelledby="whats-new-title" {onClose}>
   <div
     class="card flex max-h-full w-full max-w-[520px] flex-col overflow-hidden shadow-pop dark:shadow-none"
     in:dialogPanel
@@ -81,4 +71,4 @@
       </button>
     </div>
   </div>
-</div>
+</Modal>

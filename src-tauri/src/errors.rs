@@ -36,6 +36,7 @@ pub(crate) fn code(message: &str) -> &str {
         ),
         ("errors.modelsFolderNoAis", &["models-folder-no-ais"]),
         ("errors.modelsFolderNested", &["models-folder-nested"]),
+        ("errors.setByOrganization", &["set-by-organization"]),
         ("voice.micDenied", &["mic-denied"]),
         ("voice.nothingHeard", &["mic-missing", "nothing-heard"]),
         ("voice.cpuUnsupported", &["voice-cpu"]),
@@ -149,6 +150,7 @@ mod tests {
             ("warmup-failed", "errors.warmupFailed"),
             ("image-start-failed", "images.startFailed"),
             ("image-unavailable", "images.unavailable"),
+            ("set-by-organization", "errors.setByOrganization"),
             ("Read /tmp/personal.txt.", "errors.fallback"),
         ] {
             assert_eq!(code(detail), key);

@@ -17,6 +17,7 @@ use serde_json::{json, Value};
 use super::save_doc::{self, DocFormat, SaveRequest};
 use crate::core::Ctx;
 use crate::engine::ToolCall;
+use crate::i18n::AppLocale;
 use crate::shelf::ThinkLevel;
 use crate::types::SourcePassage;
 
@@ -24,6 +25,7 @@ pub(crate) use open::{catalog, labels_for_schema, open_shelf_file, ShelfFile};
 pub(crate) use parse::{
     arg_string, merge_tool_calls, parse_tool_calls_from_text, requested_file_name,
 };
+pub(crate) use web::question_lang;
 
 pub(crate) const SEARCH_SHELF: &str = "search_shelf";
 pub(crate) const LOOK_AROUND: &str = "look_around";
@@ -327,7 +329,7 @@ impl ToolSet {
                 "type": "function",
                 "function": {
                     "name": SAVE_DOCUMENT,
-                    "description": "Create a file from your next answer. Pass only a short file name and the format, never the document text.",
+                    "description": "Save your next answer as a file. Call it only when the user asks for a file or a document. Pass only a short file name and the format, never the document text.",
                     "parameters": {
                         "type": "object",
                         "properties": {
@@ -415,6 +417,8 @@ pub(crate) struct ToolCtx<'a> {
     pub organize_shelf_id: Option<&'a str>,
     /// File formats named in the current request.
     pub user_formats: &'a [DocFormat],
+    /// Language of the question, whose Wikipedia a web search asks first.
+    pub question_lang: AppLocale,
 }
 
 impl ToolCtx<'_> {
@@ -531,36 +535,55 @@ pub(crate) async fn run_tool(call: &ToolCall, tool: &ToolCtx<'_>) -> ToolOutcome
         return ToolOutcome::reply(message);
     }
     match name {
-        ToolName::SearchShelf => search::search_shelf(tool, &query_arg(call)),
+        ToolName::SearchShelf => search::search_shelf(tool, &query_arg(call)).await,
         ToolName::LookAround => search::look_around(tool, &id_arg(call)),
         ToolName::OpenFile => open_shelf_file(tool, &requested_file_name(call).unwrap_or_default()),
         ToolName::SearchChats => search::search_chats(tool, &query_arg(call)),
         ToolName::SaveDocument => save_document(tool, call),
         ToolName::OrganizeFiles => organize::organize_files(tool, &call.function.arguments).await,
-        ToolName::SearchWeb | ToolName::ReadWebPage => {
-            let value = if name == ToolName::SearchWeb {
-                query_arg(call)
-            } else {
-                url_arg(call)
+        ToolName::SearchWeb => {
+            let search = crate::core::read_lock(&tool.ctx.settings)
+                .web_search
+                .clone();
+            let lookup = match web::Lookup::plan(&query_arg(call), tool.question_lang, &search) {
+                Ok(lookup) => lookup,
+                Err(message) => return ToolOutcome::reply(message),
             };
-            if !super::approval::request(
-                tool.ctx,
-                tool.thread_id,
-                json!({ "kind": "web", "action": name.as_str(), "value": value }),
-                || crate::core::read_lock(&tool.ctx.settings).allow_online_research,
-                tool.cancel,
-            )
-            .await
-            {
-                return ToolOutcome::reply("Online request was not approved. Continue using local information; do not claim to have searched the web.");
+            let review = json!({
+                "kind": "web",
+                "action": name.as_str(),
+                "value": lookup.query,
+                "to": lookup.hosts(),
+            });
+            if !online_approved(tool, review).await {
+                return ToolOutcome::reply(NOT_APPROVED);
             }
-            if name == ToolName::SearchWeb {
-                web::search_web(&value, tool.cancel).await
-            } else {
-                web::read_web_page(&value, tool.cancel).await
+            ToolOutcome::reply(lookup.run(tool.cancel).await)
+        }
+        ToolName::ReadWebPage => {
+            let url = url_arg(call);
+            let review = json!({ "kind": "web", "action": name.as_str(), "value": url });
+            if !online_approved(tool, review).await {
+                return ToolOutcome::reply(NOT_APPROVED);
             }
+            web::read_web_page(&url, tool.cancel).await
         }
     }
+}
+
+const NOT_APPROVED: &str = "Online request was not approved. Continue using local information; do not claim to have searched the web.";
+
+/// Ask before anything leaves this computer. False when the person keeps it
+/// local, Online is turned off, or the turn stops.
+async fn online_approved(tool: &ToolCtx<'_>, review: Value) -> bool {
+    super::approval::request(
+        tool.ctx,
+        tool.thread_id,
+        review,
+        || tool.ctx.online_allowed(),
+        tool.cancel,
+    )
+    .await
 }
 
 /// Record the save; the document itself is the next answer.

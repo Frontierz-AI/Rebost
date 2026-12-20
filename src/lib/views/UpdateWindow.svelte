@@ -9,7 +9,6 @@
     type AppUpdate,
     type UpdateProgress,
   } from "$lib/api";
-  import { focusTrap } from "$lib/focus-trap";
   import { isMac } from "$lib/platform";
   import icon from "../../assets/rebost-icon.png";
   import { i18n, t } from "$lib/i18n.svelte";
@@ -88,7 +87,7 @@
   }
 </script>
 
-<main class="flex h-full flex-col overflow-hidden bg-paper text-ink" use:focusTrap>
+<main class="flex h-full flex-col overflow-hidden bg-paper text-ink">
   {#if mac}
     <div data-tauri-drag-region class="h-[46px] shrink-0 bg-paper"></div>
   {/if}
@@ -177,7 +176,8 @@
   {/if}
 
   <div class="about-reveal mt-auto flex justify-end gap-2 px-7 py-6">
-    <button type="button" class="btn-ghost" disabled={installing} onclick={close}>
+    <!-- svelte-ignore a11y_autofocus (the window holds nothing else) -->
+    <button type="button" class="btn-ghost" disabled={installing} onclick={close} autofocus>
       {t("update.later")}
     </button>
     {#if info}

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { formatWhen, type ShelfView, type ThreadMeta } from "$lib/api";
+  import { daysAgo, formatDate, type ShelfView, type ThreadMeta } from "$lib/api";
   import { t } from "$lib/i18n.svelte";
   import { threadShelfSubtitle } from "$lib/shelf-label";
   import { Download } from "@lucide/svelte";
@@ -24,10 +24,11 @@
   const canDownload = $derived(thread.messageCount > 0);
 
   function startedLabel(iso: string): string {
-    const when = formatWhen(iso);
-    if (when === t("when.today")) return t("chat.startedToday");
-    if (when === t("when.yesterday")) return t("chat.startedYesterday");
-    return t("chat.startedOn", { when });
+    const created = new Date(iso);
+    const days = daysAgo(created);
+    if (days <= 0) return t("chat.startedToday");
+    if (days === 1) return t("chat.startedYesterday");
+    return t("chat.startedOn", { when: formatDate(created) });
   }
 </script>
 
@@ -37,9 +38,7 @@
     {#if messageCount > 0}
       <li class="flex items-center gap-2 whitespace-nowrap tabular-nums">
         <span aria-hidden="true">·</span>
-        {messageCount === 1
-          ? t("chat.oneMessage")
-          : t("chat.manyMessages", { count: messageCount })}
+        {t("chat.messageCount", { count: messageCount })}
       </li>
     {/if}
     {#if shelf}

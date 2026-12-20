@@ -5,6 +5,36 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-20
+
+### Added
+
+- Recipes for your work. The Recipes page offers packs for law firms, tax and accounting advisors, property managers, health and therapy practices, human resources, journalists and researchers, town halls and schools, compliance, and marketing. Each adds three Recipes, such as a contract checklist, a case timeline or owners' meeting minutes. They ask for exact dates and amounts, the document each point comes from, and a plain statement when the files don't cover something. Adding a pack only brings in the Recipes you don't have yet; edited ones stay as they are.
+- Read scanned documents in more languages. Settings → General adds Portuguese, French, German, Italian, Dutch, Swedish, Norwegian, Danish, Finnish, Czech, Greek, Japanese, Basque or Galician to Catalan, English and Spanish, downloads each once from the Tesseract project, and offers to read scanned documents again.
+- Choose where Chat's web searches go besides Wikipedia: You.com, the Brave Search API with your own key, or your own SearXNG server, even one on your network.
+- Make an anonymized copy of a Shelf file. Rebost shows the text with each personal value replaced by a placeholder such as [Person 1], the same one every time that value appears. Untick false positives, then save the copy as Word or Markdown next to the original. Everything happens on your computer. Read the copy before you share it: detection can miss things.
+- Search by meaning. Settings → Answers can download two small search AIs once. Shelf questions then also find passages that say the same thing in other words or in another language. Without them, search works as before.
+- Deploy Rebost across an organization. A policy file or a macOS configuration profile can turn off Online and update checks and point every computer at a shared, read-only folder holding the organization's AI. [docs/deployment.md](docs/deployment.md) explains it.
+
+### Changed
+
+- New installs no longer start with the "Five campaign ideas" Recipe. It is part of the marketing and communication pack, and existing copies stay.
+- Web searches ask Wikipedia in the language of your question, and English Wikipedia too. Approval shows every address a search goes to, and Chat names the source that answered.
+- Chat can save a file whenever you ask for one, in any language and wording. Emails and messages are still written in the chat.
+- Dialogs and menus all work the same way: Escape closes them, focus goes back to where it was, and error notices stay visible above them.
+- Numbers, dates and plurals follow each language's own rules.
+- Rebost deletes the AI engine folders that earlier versions left behind.
+- Updated pnpm 12.30.1, Node 22.24.0, TypeScript 7.1.2 and current Rust packages.
+
+### Removed
+
+- DuckDuckGo Instant Answers from web searches.
+
+### Fixed
+
+- A file whose text has accents next to a phone number no longer stops every other file from being read.
+- Web searches through You.com work again; its address had moved.
+
 ## [1.6.0] - 2026-12-18
 
 ### Changed
@@ -892,7 +922,8 @@ First release. Rebost is a desktop application that runs an AI on the machine wh
 - App data on Mac and Linux is readable only by the operating-system user account that installed it.
 - Diagnostics do not send log contents into the window.
 
-[Unreleased]: https://github.com/Frontierz-AI/Rebost/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/Frontierz-AI/Rebost/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/Frontierz-AI/Rebost/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/Frontierz-AI/Rebost/compare/v1.5.2...v1.6.0
 [1.5.2]: https://github.com/Frontierz-AI/Rebost/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/Frontierz-AI/Rebost/compare/v1.5.0...v1.5.1
