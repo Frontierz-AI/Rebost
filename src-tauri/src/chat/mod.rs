@@ -662,11 +662,7 @@ async fn generate_with_tools(
         }
 
         let calls = if offer_tools {
-            let mut calls = tools::merge_tool_calls(output.tool_calls.clone(), &output.answer);
-            if calls.is_empty() && !hidden.is_empty() {
-                calls = tools::parse_tool_calls_from_text(&hidden);
-            }
-            calls
+            tools::normalize_tool_calls(output.tool_calls.clone())
         } else {
             Vec::new()
         };

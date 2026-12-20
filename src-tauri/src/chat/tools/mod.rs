@@ -22,9 +22,7 @@ use crate::shelf::ThinkLevel;
 use crate::types::SourcePassage;
 
 pub(crate) use open::{catalog, labels_for_schema, open_shelf_file, ShelfFile};
-pub(crate) use parse::{
-    arg_string, merge_tool_calls, parse_tool_calls_from_text, requested_file_name,
-};
+pub(crate) use parse::{arg_string, normalize_tool_calls, requested_file_name};
 pub(crate) use web::question_lang;
 
 pub(crate) const SEARCH_SHELF: &str = "search_shelf";
@@ -663,10 +661,6 @@ pub(crate) fn normalize_tool_name(name: &str) -> String {
         .unwrap_or_else(|| name.trim().to_string())
 }
 
-fn is_known_tool(name: &str) -> bool {
-    ToolName::parse(name).is_some()
-}
-
 fn query_arg(call: &ToolCall) -> String {
     arg_string(
         &call.function.arguments,
@@ -861,7 +855,7 @@ impl AnswerHoldback {
         self.released
     }
 
-    /// Text the user should see. Drops withheld tool dumps that never parsed.
+    /// Text the user should see. Drops withheld tool dumps.
     pub(crate) fn visible_answer(&self, hidden: &str, output_answer: &str) -> String {
         if self.released {
             return output_answer.trim().to_string();
