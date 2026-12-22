@@ -73,6 +73,7 @@ pub(crate) fn code(message: &str) -> &str {
         ),
         ("errors.downloadStalled", &["stalled"]),
         ("errors.rateLimited", &["rate-limited", "rate limited"]),
+        ("errors.needsPermission", &["download failed (401"]),
         (
             "errors.downloadFailed",
             &[
@@ -146,6 +147,14 @@ mod tests {
             (
                 "The download stalled. Check your connection and try again.",
                 "errors.downloadStalled",
+            ),
+            (
+                "download failed (401 Unauthorized)",
+                "errors.needsPermission",
+            ),
+            (
+                "download failed (500 Internal Server Error)",
+                "errors.downloadFailed",
             ),
             ("warmup-failed", "errors.warmupFailed"),
             ("image-start-failed", "images.startFailed"),

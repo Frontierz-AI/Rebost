@@ -348,8 +348,8 @@
           </thead>
           <tbody class="divide-y divide-navy-950/10 dark:divide-white/10">
             {#each visible as result (result.source + result.reference)}
-              {@const fit = fitKind(result.fits)}
-              {@const owned = installedFor(result)}
+              {const fit = $derived(fitKind(result.fits))}
+              {const owned = $derived(installedFor(result))}
               <tr class="bg-surface">
                 <th scope="row" class="max-w-0 px-5 py-2.5 font-medium text-ink">
                   <div class="flex min-w-0 items-center gap-1.5">

@@ -313,7 +313,7 @@
                     {thread.title || t("chat.newConversation")}
                   </span>
                   {#if thread.shelfId}
-                    {@const subtitle = threadShelfSubtitle(thread, shelves)}
+                    {const subtitle = $derived(threadShelfSubtitle(thread, shelves))}
                     {#if subtitle}<span class="block truncate text-[11px] text-ink-faint">
                         {subtitle}
                       </span>{/if}

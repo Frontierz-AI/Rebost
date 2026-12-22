@@ -35,8 +35,8 @@
 </script>
 
 {#snippet option(row: SearchRow, index: number)}
-  {@const hit = row.hit}
-  {@const more = moreLabel(row)}
+  {const hit = $derived(row.hit)}
+  {const more = $derived(moreLabel(row))}
   <!-- Focus stays in the search field (aria-activedescendant); Enter there opens the option. -->
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <div
@@ -61,7 +61,7 @@
         {row.thread.title || t("chat.newConversation")}
       </span>
       {#if row.thread.shelfId}
-        {@const subtitle = threadShelfSubtitle(row.thread, shelves)}
+        {const subtitle = $derived(threadShelfSubtitle(row.thread, shelves))}
         {#if subtitle}<span class="block truncate text-[11px] text-ink-faint">{subtitle}</span>{/if}
       {/if}
       {#if hit && hit.snippet.length > 0}

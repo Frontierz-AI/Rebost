@@ -208,9 +208,10 @@ pub const CATALOG: &[CatalogEntry] = &[
         blurb: "Many languages. The strongest pick, for computers with 96 GB of memory or more.",
     },
     // 35B MoE with 3B active, so it answers faster than the dense 27B. Its
-    // 20B n-gram table makes the file large: 64 GB Macs, 96 GB PCs with
-    // Vulkan or CUDA. Unsloth and ggml-org split every quant in two; this
-    // repo has single files. Needs llama.cpp 1.1.1 (b12969 or newer).
+    // 20B n-gram table makes the files large: Q4_K_M for 64 GB Macs and
+    // 96 GB PCs, IQ4_XS where Q4_K_M misses (64 GB PCs with Vulkan or CUDA).
+    // Unsloth and ggml-org split every quant in two; this repo has single
+    // files. Needs llama.cpp 1.1.1 (b12969 or newer).
     CatalogEntry {
         name: "Qwen4 35B A3B",
         family: "Qwen",
@@ -220,6 +221,19 @@ pub const CATALOG: &[CatalogEntry] = &[
         quant: None,
         min_ram_gib: 0,
         approx_bytes: 35580 * MIB,
+        license: "Apache-2.0",
+        released: "2026-12",
+        blurb: "Many languages. Fast and strong on documents, for computers with 64 GB of memory or more.",
+    },
+    CatalogEntry {
+        name: "Qwen4 35B A3B",
+        family: "Qwen",
+        provider: "Alibaba",
+        standing: CatalogStanding::Scored(305),
+        hf_repo: "bartowski/Qwen4-35B-A3B-GGUF",
+        quant: Some("IQ4_XS"),
+        min_ram_gib: 0,
+        approx_bytes: 30734 * MIB,
         license: "Apache-2.0",
         released: "2026-12",
         blurb: "Many languages. Fast and strong on documents, for computers with 64 GB of memory or more.",
@@ -280,7 +294,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         name: "Ornith-1.5 9B",
         family: "Ornith",
         provider: "DeepReinforce",
-        standing: CatalogStanding::BenchLead { above: 231 },
+        standing: CatalogStanding::BenchLead { above: 232 },
         hf_repo: "ornith-ai/Ornith-1.5-9B-GGUF",
         quant: None,
         min_ram_gib: 0,
@@ -293,7 +307,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         name: "Gemma 4 12B",
         family: "Gemma",
         provider: "Google",
-        standing: CatalogStanding::Scored(231),
+        standing: CatalogStanding::Scored(232),
         hf_repo: "unsloth/gemma-4-12b-it-GGUF",
         quant: None,
         min_ram_gib: 0,
@@ -319,7 +333,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         name: "LFM3 1.7B",
         family: "LFM",
         provider: "Liquid AI",
-        standing: CatalogStanding::Scored(229),
+        standing: CatalogStanding::Scored(230),
         hf_repo: "LiquidAI/LFM3-1.7B-GGUF",
         quant: None,
         min_ram_gib: 0,
@@ -371,7 +385,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         name: "Magistral Small 1.2",
         family: "Mistral",
         provider: "Mistral",
-        standing: CatalogStanding::Scored(202),
+        standing: CatalogStanding::Scored(203),
         hf_repo: "unsloth/Magistral-Small-2509-GGUF",
         quant: None,
         min_ram_gib: 0,
@@ -384,7 +398,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         name: "Granite 4.2 3B",
         family: "Granite",
         provider: "IBM",
-        standing: CatalogStanding::Scored(196),
+        standing: CatalogStanding::Scored(197),
         hf_repo: "ibm-granite/granite-4.2-3b-GGUF",
         quant: None,
         min_ram_gib: 0,
@@ -397,7 +411,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         name: "Gemma 4 E4B",
         family: "Gemma",
         provider: "Google",
-        standing: CatalogStanding::Scored(187),
+        standing: CatalogStanding::Scored(188),
         hf_repo: "unsloth/gemma-4-E4B-it-GGUF",
         quant: None,
         min_ram_gib: 0,
@@ -554,9 +568,9 @@ fn forced_recommend() -> Option<&'static CatalogEntry> {
 
 /// Rows that only [`RAM_BAND_PICKS`] offer. Nanbeige4.3 3B is tagged English
 /// and Chinese only, so it is not a `CATALOG` row for mixed-language shelves,
-/// but nothing that fits 8–12 GB comes close: Progress Index 281 from a
-/// 2.6 GiB file. It answered the English, Spanish and Catalan quality gate
-/// correctly and with citations.
+/// but no scored row that fits up to 14 GiB comes close: Progress Index 281
+/// from a 2.6 GiB file. It answered the English, Spanish and Catalan quality
+/// gate correctly and with citations.
 pub const BAND_ONLY: &[CatalogEntry] = &[CatalogEntry {
     name: "Nanbeige4.3 3B",
     family: "Nanbeige",
@@ -568,20 +582,18 @@ pub const BAND_ONLY: &[CatalogEntry] = &[CatalogEntry {
     approx_bytes: 2664 * MIB,
     license: "Apache-2.0",
     released: "2026-12",
-    blurb: "Strong answers from a small file, for computers with 8 or 12 GB of memory.",
+    blurb: "Strong answers from a small file.",
 }];
 
 /// RAM bands with a fixed pick, even when a higher-scoring row would squeeze
 /// in or the pick itself is over the budget. Machines sold as 8 GB report a
-/// little more or less, so the bands sit half a GiB or more from them.
+/// little more or less, and 16 GB PCs that lend 2 GB to integrated graphics
+/// report under 14 GiB, so the bands end between those sizes.
 /// - Under 8 GB: LFM3 1.7B, so the OS and Shelves keep their room.
-/// - 8 and 12 GB: Nanbeige4.3 3B. At 8 GB it is over the budget, whose
+/// - 8 GB to 14 GiB: Nanbeige4.3 3B. At 8 GB it is over the budget, whose
 ///   2 GiB allowance assumes a wide context; with the 4k context these
 ///   machines get, weights, cache and buffers use about 3.1 GiB on Metal.
-const RAM_BAND_PICKS: &[(u64, &str)] = &[
-    (7 * GIB, "LFM3 1.7B"),
-    (12 * GIB + GIB / 2, "Nanbeige4.3 3B"),
-];
+const RAM_BAND_PICKS: &[(u64, &str)] = &[(7 * GIB, "LFM3 1.7B"), (14 * GIB, "Nanbeige4.3 3B")];
 
 fn band_pick(profile: &MachineProfile) -> Option<&'static CatalogEntry> {
     let (_, name) = RAM_BAND_PICKS
@@ -618,9 +630,11 @@ pub fn entry_for_file(file: &str) -> Option<&'static CatalogEntry> {
             .collect()
     };
     let file_key = squash(file);
+    // `max_by_key` keeps the last of equals: reversed, the largest file.
     CATALOG
         .iter()
         .chain(BAND_ONLY)
+        .rev()
         .filter_map(|entry| {
             let repo = entry.hf_repo.rsplit('/').next().unwrap_or(entry.hf_repo);
             let model_key = squash(repo.trim_end_matches("-GGUF"));
@@ -839,8 +853,17 @@ mod tests {
         };
         assert_eq!(recommend(&windows(16, "CUDA")).name, "Ornith-1.5 9B");
         assert_eq!(recommend(&windows(16, "Vulkan")).name, "Ornith-1.5 9B");
+        assert_eq!(recommend(&windows(48, "Vulkan")).name, "Qwen3.8 27B");
         assert_eq!(recommend(&mk(12)).name, "Nanbeige4.3 3B");
         assert_eq!(recommend(&windows(12, "CUDA")).name, "Nanbeige4.3 3B");
+        let shares_memory_with_graphics = MachineProfile {
+            total_ram_bytes: 14 * GIB - 100 * MIB,
+            ..windows(16, "Vulkan")
+        };
+        assert_eq!(
+            recommend(&shares_memory_with_graphics).name,
+            "Nanbeige4.3 3B"
+        );
 
         let reference = |profile: &MachineProfile| recommend(profile).reference;
         assert_eq!(reference(&mk(64)), "bartowski/Qwen4-35B-A3B-GGUF");
@@ -851,7 +874,7 @@ mod tests {
         );
         assert_eq!(
             reference(&windows(64, "Vulkan")),
-            "unsloth/Qwen3.8-27B-GGUF"
+            "bartowski/Qwen4-35B-A3B-GGUF:IQ4_XS"
         );
         assert_eq!(reference(&mk(128)), "ornith-ai/Ornith-1.5-122B-GGUF:Q4_K_M");
         assert_eq!(

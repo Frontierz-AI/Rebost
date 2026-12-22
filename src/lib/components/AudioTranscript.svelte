@@ -76,7 +76,7 @@
 {/if}
 <div bind:this={transcript} class="space-y-2 text-[13px] leading-relaxed select-text">
   {#each lines as line}
-    {@const current = !!line.time && line.time === (playing || cue)}
+    {const current = $derived(!!line.time && line.time === (playing || cue))}
     <p
       aria-current={current ? "time" : undefined}
       class="flex items-start gap-2 rounded-md p-1.5 {current

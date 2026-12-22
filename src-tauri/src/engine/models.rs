@@ -48,13 +48,22 @@ fn is_unusable_artifact(name: &str) -> bool {
 }
 
 /// Files shipped beside the quants that hold no model of their own:
-/// importance-matrix data (`imatrix-….gguf`) and standalone
-/// multi-token-prediction draft heads (`mtp-….gguf`, as ggml-org and Unsloth
-/// name them). Repo names may say "imatrix" or "mtp", so this only looks at
-/// file names.
+/// importance-matrix data (`imatrix-….gguf`) and draft models for
+/// speculative decoding (`mtp-….gguf`, `dflash-….gguf`, `…-DSpark.gguf`).
+/// MTP and Eagle also name full models, so those only count in front. Repo
+/// names may carry any of these words, so this only looks at file names.
 fn is_companion_file(name: &str) -> bool {
-    let base = name.rsplit('/').next().unwrap_or(name).to_ascii_lowercase();
-    base.starts_with("imatrix") || base.starts_with("mtp-") || base.starts_with("mtp_")
+    let base = name.rsplit('/').next().unwrap_or(name);
+    let mut tokens = alnum_tokens(base).peekable();
+    let leads = tokens
+        .peek()
+        .is_some_and(|first| matches!(first.as_str(), "imatrix" | "mtp" | "eagle3" | "draft"));
+    leads
+        || tokens.any(|token| {
+            ["dflash", "dspark", "lilicorr"]
+                .iter()
+                .any(|draft| token.starts_with(draft))
+        })
 }
 
 /// Builds that carry an extra multi-token-prediction head. Same answers,
@@ -875,6 +884,28 @@ mod tests {
         .collect();
         assert!(pick_gguf(&split_with_draft).is_none());
         assert!(pick_gguf_with(&split_with_draft, Some("Q8_0")).is_none());
+
+        // unsloth/Muse-Glimmer-1.5-30B-GGUF: only the draft is a Q4_K_M.
+        let with_draft: Vec<(String, Option<u64>)> = [
+            "dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf",
+            "dflash/dflash-Muse-Glimmer-1.5-30B-Q8_0.gguf",
+            "Muse-Glimmer-1.5-30B-UD-Q4_K_XL.gguf",
+        ]
+        .into_iter()
+        .map(|name| (name.to_string(), None))
+        .collect();
+        assert_eq!(
+            pick_gguf(&with_draft).unwrap().0,
+            "Muse-Glimmer-1.5-30B-UD-Q4_K_XL.gguf"
+        );
+        for draft in [
+            "LFM3-1.7B-DSpark-Q4_K_M.gguf",
+            "Qwen3.8-27B-DFlash2-Q4_K_M.gguf",
+            "eagle3-gpt-oss-20b-Q8_0.gguf",
+        ] {
+            assert!(pick_gguf(&[(draft.into(), None)]).is_none(), "{draft}");
+        }
+
         let xxs = vec![
             ("m-IQ3_XXS.gguf".to_string(), None),
             ("m-IQ3_XS.gguf".to_string(), None),
@@ -1084,7 +1115,20 @@ mod tests {
             downloads: None,
             downloads_all_time: None,
             siblings: None,
+            gated: serde_json::Value::Bool(false),
         }
+    }
+
+    #[test]
+    fn gated_repos_need_permission() {
+        for (gated, expected) in [(r#""manual""#, true), (r#""auto""#, true), ("false", false)] {
+            let model: HfModel =
+                serde_json::from_str(&format!(r#"{{"id":"google/model","gated":{gated}}}"#))
+                    .unwrap();
+            assert_eq!(model.needs_permission(), expected, "{gated}");
+        }
+        let model: HfModel = serde_json::from_str(r#"{"id":"google/model"}"#).unwrap();
+        assert!(!model.needs_permission());
     }
 
     fn search_hit(

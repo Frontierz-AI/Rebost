@@ -167,7 +167,7 @@
       {#if installed?.inUse}
         <button type="button" class="btn-primary" disabled>{t("settings.inUse")}</button>
       {:else if installed && onUse}
-        {@const file = installed.model.file}
+        {const file = $derived(installed.model.file)}
         <button type="button" class="btn-primary" onclick={() => onUse(file)} disabled={installing}>
           {t("settings.useAi")}
         </button>

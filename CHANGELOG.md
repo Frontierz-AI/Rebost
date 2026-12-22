@@ -5,6 +5,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-12-22
+
+### Changed
+
+- PCs with 64 GB of memory and graphics acceleration now get Qwen4 35B A3B as the suggested AI. It scores higher than Qwen3.8 27B and answers faster.
+- PCs with 16 GB that lend 2 GB to integrated graphics now get Nanbeige4.3 3B, the higher-scoring pick that 8 and 12 GB computers already had.
+- Updated Svelte 5.63.0, Vite 8.4.5, DOMPurify 3.5.2, Tokio 1.55.0, .NET 10.0.405 and current Rust packages, including a security fix in rustix.
+
+### Fixed
+
+- Explore no longer lists AIs whose publisher requires an account and permission to download them, such as Google's own Gemma 3 files. They came first and marked Official, and Install failed at once with "The download didn't finish". If a publisher adds that requirement later, the error says so.
+- Explore installs the AI itself when its publisher also ships small helper files for faster answers, as with Muse Glimmer 1.5. It could pick one of those files, which can't chat on their own.
+
 ## [1.7.0] - 2026-12-20
 
 ### Added
@@ -922,7 +935,8 @@ First release. Rebost is a desktop application that runs an AI on the machine wh
 - App data on Mac and Linux is readable only by the operating-system user account that installed it.
 - Diagnostics do not send log contents into the window.
 
-[Unreleased]: https://github.com/Frontierz-AI/Rebost/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/Frontierz-AI/Rebost/compare/v1.7.1...HEAD
+[1.7.1]: https://github.com/Frontierz-AI/Rebost/compare/v1.7.0...v1.7.1
 [1.7.0]: https://github.com/Frontierz-AI/Rebost/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/Frontierz-AI/Rebost/compare/v1.5.2...v1.6.0
 [1.5.2]: https://github.com/Frontierz-AI/Rebost/compare/v1.5.1...v1.5.2

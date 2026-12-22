@@ -331,7 +331,7 @@
 <div class="px-3 pt-3 pb-4 min-[900px]:px-6">
   <div class="mx-auto max-w-[760px]">
     {#if !hasModel && (!showUploads || chatState.messages.length > 0 || generating)}
-      {@const copy = needsAiCopy()}
+      {const copy = $derived(needsAiCopy())}
       <button
         type="button"
         id="composer-needs-ai"
@@ -384,7 +384,7 @@
         </summary>
         <ul class="mt-2 max-h-32 overflow-auto">
           {#each uploadDocs as doc (doc.id)}
-            {@const progress = app.audioProgress[doc.id]}
+            {const progress = $derived(app.audioProgress[doc.id])}
             <li class="flex flex-wrap items-center justify-between gap-2 py-1">
               <span class="min-w-0 flex-1 basis-24 truncate" title={doc.relPath}>
                 {doc.fileName}

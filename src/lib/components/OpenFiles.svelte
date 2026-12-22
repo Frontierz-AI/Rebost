@@ -70,7 +70,7 @@
       <h2 id="open-title" class="text-[16px] font-semibold text-ink">{t("imports.openTitle")}</h2>
       <ul class="my-3 max-h-[35vh] space-y-2 overflow-auto text-[13px]">
         {#each files as file}
-          {@const name = fileNameFromPath(file)}
+          {const name = $derived(fileNameFromPath(file))}
           <li class="flex items-center gap-2" title={file}>
             <FileText size={15} class="shrink-0 text-ink-soft" aria-hidden="true" />
             <span class="min-w-0 flex-1 truncate font-medium">{name}</span>

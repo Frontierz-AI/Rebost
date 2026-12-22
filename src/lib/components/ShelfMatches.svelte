@@ -126,7 +126,7 @@
   {:else}
     <ul class="mt-1 divide-y divide-paper-line">
       {#each hits as { source, snippet }}
-        {@const location = sourceLocation(source)}
+        {const location = $derived(sourceLocation(source))}
         <li>
           <button
             type="button"

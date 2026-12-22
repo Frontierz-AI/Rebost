@@ -168,7 +168,7 @@
         <CopyActions text={excerpt?.text ?? source.anchor?.quote ?? ""} />
       {/if}
       {#if excerpt?.path}
-        {@const path = excerpt.path}
+        {const path = $derived(excerpt.path)}
         <div class="grid grid-cols-2 gap-1.5">
           <button
             type="button"
