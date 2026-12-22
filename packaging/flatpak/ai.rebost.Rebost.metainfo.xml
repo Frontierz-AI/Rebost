@@ -93,6 +93,9 @@
   </keywords>
 
   <releases>
+    <release version="1.7.1" date="2026-12-22">
+      <description><p>Explore only lists AIs that Rebost can download without an account. Computers with 64 GB of memory and graphics acceleration get a stronger suggested AI.</p></description>
+    </release>
     <release version="1.7.0" date="2026-12-20">
       <description><p>Recipe packs for nine kinds of work, search that also finds passages written in other words or in another language, and anonymized copies of Shelf files. Organizations can set Rebost up for every computer with a policy file.</p></description>
     </release>

@@ -70,8 +70,8 @@
 </script>
 
 {#snippet folderChip(linked: LinkedView)}
-  {@const name = linkedFolderName(linked)}
-  {@const selected = isSelected(linked)}
+  {const name = $derived(linkedFolderName(linked))}
+  {const selected = $derived(isSelected(linked))}
   <span
     data-synced-chip
     class="chip !cursor-default border py-1 pr-1 pl-2.5 {selected

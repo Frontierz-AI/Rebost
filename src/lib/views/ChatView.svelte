@@ -244,7 +244,7 @@
           </button>
         {/if}
         {#if activeThread}
-          {@const thread = activeThread}
+          {const thread = $derived(activeThread)}
           <ChatThreadHeader
             variant="toolbar"
             {thread}
@@ -308,7 +308,7 @@
           class="mx-auto flex max-w-[760px] flex-col gap-4 px-3 pt-4 pb-6 min-[900px]:px-6"
         >
           {#if activeThread && !mac}
-            {@const thread = activeThread}
+            {const thread = $derived(activeThread)}
             <ChatThreadHeader
               {thread}
               shelves={app.shelves}
@@ -342,7 +342,7 @@
                 </div>
               </div>
             {:else}
-              {@const contents = answerText(message)}
+              {const contents = $derived(answerText(message))}
               <div data-chat-message={message.id} class="group flex items-start gap-2.5">
                 {#if activeThread}
                   <ConversationFace avatarId={activeThread.avatarId} />

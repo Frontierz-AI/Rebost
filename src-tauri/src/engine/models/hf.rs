@@ -36,6 +36,9 @@ pub(super) struct HfModel {
     pub(super) downloads_all_time: Option<u64>,
     #[serde(default)]
     pub(super) siblings: Option<Vec<HfSibling>>,
+    /// `false`, or how the publisher grants access (`"auto"`, `"manual"`).
+    #[serde(default)]
+    pub(super) gated: serde_json::Value,
 }
 
 impl HfModel {
@@ -45,6 +48,12 @@ impl HfModel {
 
     fn download_count(&self) -> Option<u64> {
         self.downloads_all_time.or(self.downloads)
+    }
+
+    /// Downloads need a Hugging Face account the publisher has accepted.
+    /// Rebost has no account, so these always answer 401.
+    pub(super) fn needs_permission(&self) -> bool {
+        self.gated.is_string()
     }
 
     fn released_on(&self) -> Option<String> {
@@ -388,6 +397,7 @@ const HF_EXPAND: &[&str] = &[
     "createdAt",
     "downloads",
     "downloadsAllTime",
+    "gated",
     "pipeline_tag",
     "siblings",
     "tags",
@@ -616,7 +626,7 @@ pub(super) async fn search_huggingface(
         let Some(repo) = model.repo_id() else {
             continue;
         };
-        if is_hidden_catalog_name(&repo) {
+        if model.needs_permission() || is_hidden_catalog_name(&repo) {
             continue;
         }
         let files: Vec<(String, Option<u64>)> = model

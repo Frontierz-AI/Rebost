@@ -293,7 +293,9 @@
       </h2>
       <ul class="card mt-3 divide-y divide-paper-line" role="list">
         {#each packs as pack (pack.id)}
-          {@const added = pack.recipes.every((id) => recipes.some((recipe) => recipe.id === id))}
+          {const added = $derived(
+            pack.recipes.every((id) => recipes.some((recipe) => recipe.id === id)),
+          )}
           <li class="flex items-center gap-4 px-5 py-4">
             <div class="min-w-0 flex-1">
               <p id="recipe-pack-{pack.id}" class="text-[13.5px] font-semibold text-ink">

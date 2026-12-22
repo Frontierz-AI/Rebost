@@ -127,7 +127,7 @@
 </script>
 
 {#if active}
-  {@const model = active}
+  {const model = $derived(active)}
   <div
     class="flex flex-wrap items-center gap-3 rounded-xl border border-paper-line bg-paper-soft/50 py-3 pr-2 pl-4"
   >

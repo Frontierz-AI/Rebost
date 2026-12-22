@@ -71,6 +71,36 @@ async fn search_merges_catalogs_and_labels_fit() {
 
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "network"]
+async fn search_only_lists_repos_that_download_without_an_account() {
+    // Google gates its Gemma 3 GGUFs; both a search and the exact repo hit them.
+    for query in ["Gemma 3", "google/gemma-3-4b-it-qat-q4_0-gguf"] {
+        let results = models::search_models(&client(), query, &profile())
+            .await
+            .expect("search");
+        assert!(!results.is_empty(), "{query}");
+        for result in results.iter().filter(|r| r.source != "ollama") {
+            let file = result.file.as_deref().expect("file");
+            let status = client()
+                .get(format!(
+                    "https://huggingface.co/{}/resolve/main/{file}",
+                    result.reference
+                ))
+                .header("range", "bytes=0-9")
+                .send()
+                .await
+                .expect("request")
+                .status();
+            assert!(
+                status.is_success(),
+                "{} answered {status}",
+                result.reference
+            );
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "network"]
 async fn search_looks_up_owner_repo_and_page_url() {
     for query in [
         "unsloth/Qwen3-0.6B-GGUF",

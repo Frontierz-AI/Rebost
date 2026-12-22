@@ -353,7 +353,7 @@
       {:else}
         <div class="grid grid-cols-1 gap-4 min-[900px]:grid-cols-2">
           {#each app.shelves as shelfCard (shelfCard.id)}
-            {@const status = shelfListStatus(shelfCard.stats)}
+            {const status = $derived(shelfListStatus(shelfCard.stats))}
             <div class="card group flex items-stretch hover:shadow-pop dark:hover:shadow-none">
               {#if renamingId === shelfCard.id}
                 <div class="flex min-w-0 flex-1 items-center gap-3 px-5 py-4">

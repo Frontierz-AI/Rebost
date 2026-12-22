@@ -171,8 +171,7 @@
       <img
         src={icon}
         alt="Rebost"
-        class="h-20 w-20 rounded-[22%]"
-        class:animate-pulse={!app.bootstrapError}
+        class={["h-20 w-20 rounded-[22%]", !app.bootstrapError && "animate-pulse"]}
       />
       {#if app.bootstrapError}
         <p role="alert" class="max-w-sm px-4 text-center text-white">{t("bootstrap.failed")}</p>
@@ -204,7 +203,7 @@
       class="flex w-[76px] shrink-0 flex-col items-center pb-4 {navClass()}"
     >
       {#each nav as item (item.view)}
-        {@const Icon = item.icon}
+        {const Icon = $derived(item.icon)}
         <button
           type="button"
           aria-label={item.label}

@@ -29,14 +29,13 @@
 
   function citeClicks(node: HTMLElement) {
     node.addEventListener("click", handleClick);
-    return {
-      destroy() {
-        node.removeEventListener("click", handleClick);
-      },
-    };
+    return () => node.removeEventListener("click", handleClick);
   }
 </script>
 
-<div class="md-body {streaming ? 'stream-caret' : ''} {compact ? 'md-compact' : ''}" use:citeClicks>
+<div
+  class="md-body {streaming ? 'stream-caret' : ''} {compact ? 'md-compact' : ''}"
+  {@attach citeClicks}
+>
   {#each blocks as html, index (index)}<div class="md-block">{@html html}</div>{/each}
 </div>

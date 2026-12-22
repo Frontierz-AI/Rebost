@@ -24,7 +24,7 @@
     <p class="mt-1 max-w-[48ch] text-[0.8125rem] text-pretty text-ink-soft">{lede}</p>
     <ul class="mt-3 grid grid-cols-1 gap-3 @min-[28rem]:grid-cols-2" role="list">
       {#each suggestions as rec, index (rec.reference)}
-        {@const featured = index === 0}
+        {const featured = $derived(index === 0)}
         <li
           class="flex flex-col justify-between gap-4 rounded-xl bg-surface p-4 ring-1 ring-navy-950/10 dark:ring-white/10"
         >

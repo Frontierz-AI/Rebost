@@ -47,7 +47,7 @@
 
 <div class="flex min-h-full flex-col items-center justify-center px-4 py-4 min-[900px]:px-8">
   {#if recording}
-    {@const progress = app.audioProgress[recording.id]}
+    {const progress = $derived(app.audioProgress[recording.id])}
     <span
       class="mb-4 rounded-2xl bg-navy-100 p-4 text-navy-800 dark:bg-white/10 dark:text-navy-200 [@media(max-height:600px)]:hidden"
     >
@@ -100,7 +100,7 @@
       <img src={mark} alt="Rebost" class="mb-3 w-[100px] rounded-2xl" />
     {/if}
     {#if !hasModel}
-      {@const copy = needsAiCopy()}
+      {const copy = $derived(needsAiCopy())}
       <h2 class="text-[19px] font-semibold text-ink">{t(copy.title)}</h2>
       <p id="composer-needs-ai" class="mt-1 mb-6 max-w-md text-center text-[13px] text-ink-soft">
         {t(copy.body)}
