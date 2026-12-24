@@ -13,6 +13,10 @@ updates:
         patterns:
           - "tokio"
           - "tokio-*"
+    ignore:
+      # Follows the minor version Xberg is built against (src-tauri/Cargo.toml).
+      - dependency-name: "html-to-markdown-rs"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
   - package-ecosystem: npm
     directory: /
     schedule:

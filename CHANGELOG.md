@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Updated marked 18.4.4, Lucide 1.95 and current Rust packages.
+
 ## [1.7.1] - 2026-12-22
 
 ### Changed
