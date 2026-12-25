@@ -11,3 +11,6 @@
 
 Cargo.lock merge=binary
 pnpm-lock.yaml merge=binary
+
+# whisper.cpp as released (scripts/vendor-whisper.sh).
+src-tauri/whisper/whisper.cpp/** -text linguist-vendored

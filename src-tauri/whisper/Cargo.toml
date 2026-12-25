@@ -1,0 +1,15 @@
+[package]
+name = "rebost-whisper"
+version = "0.1.0"
+edition = "2021"
+description = "Speech to text with whisper.cpp, compiled into Rebost"
+license = "MIT"
+publish = false
+links = "whisper"
+
+[dependencies]
+anyhow = "1"
+log = "0.4"
+
+[build-dependencies]
+cmake = "0.1"

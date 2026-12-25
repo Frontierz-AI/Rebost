@@ -20,6 +20,11 @@ OCR itself is provided by the `xberg` crate (vendored Tesseract, statically link
 - Downloaded on first need from the pinned official llama.cpp release in `src-tauri/src/engine/pin.rs` (`ENGINE_RELEASE`, archive tag `ENGINE_BUILD`, URL, SHA-256).
 - License: MIT (ggml-org/llama.cpp)
 
+### whisper.cpp
+
+- Compiled into the Rebost binary from `src-tauri/whisper/whisper.cpp`, with the ggml library it includes. The release is in its `VERSION` file.
+- License: MIT (`src-tauri/whisper/whisper.cpp/LICENSE`)
+
 ## Direct Rust dependencies (high level)
 
 | Crate | Role | License (as declared) |
@@ -27,9 +32,7 @@ OCR itself is provided by the `xberg` crate (vendored Tesseract, statically link
 | tauri and Tauri plugins | Desktop shell | MIT OR Apache-2.0 |
 | xberg | Document extraction / OCR | MIT |
 | tantivy / tantivy-stemmers | Local search | MIT |
-| pii-vault | Privacy Lens | MIT |
 | reqwest, tokio, serde, anyhow | Plumbing | MIT OR Apache-2.0 |
-| whisper-rs (compiles whisper.cpp and ggml in) | Speech to text | Unlicense (whisper.cpp: MIT) |
 | cpal | Microphone | Apache-2.0 |
 | symphonia | Audio file decoding | MPL-2.0 |
 
