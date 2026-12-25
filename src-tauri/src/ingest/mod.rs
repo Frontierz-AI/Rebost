@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! file → size+mtime (hash only when those changed) → Xberg extraction
-//!      (audio: Whisper transcript) → pii-vault scan → Card + extracted-text
+//!      (audio: Whisper transcript) → Privacy Lens scan → Card + extracted-text
 //!      cache → structure-aware passages → Tantivy → Ready
 //! ```
 //!

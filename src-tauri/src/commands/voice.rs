@@ -101,7 +101,7 @@ pub fn voice_remove(ctx: State<'_, Arc<Ctx>>) -> CmdResult<SettingsView> {
 pub fn voice_set_language(ctx: State<'_, Arc<Ctx>>, language: Option<String>) -> CmdResult<()> {
     if language
         .as_deref()
-        .is_some_and(|code| whisper_rs::get_lang_id(code).is_none())
+        .is_some_and(|code| rebost_whisper::language_id(code).is_none())
     {
         return Err(friendly("unknown language"));
     }

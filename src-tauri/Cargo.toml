@@ -76,9 +76,6 @@ tantivy-stemmers = { version = "0.4.0", default-features = false, features = [
     "yiddish_urieli",
 ] }
 
-# Privacy
-pii-vault = "0.2.0"
-
 # Core plumbing
 notify = "9.0.0"
 tokio = { version = "1.55.0", features = ["full"] }
@@ -114,8 +111,7 @@ url = "2.5.8"
 rust-i18n = "4.2.4"
 
 # Voice: whisper.cpp for speech to text, the microphone, and audio files.
-# Metal is switched on per target below; elsewhere whisper.cpp runs on the CPU.
-whisper-rs = "0.16.0"
+rebost-whisper = { version = "0.1.0", path = "whisper" }
 cpal = "0.18.2"
 symphonia = { version = "0.6.1", default-features = false, features = [
     "aac",
@@ -129,7 +125,6 @@ symphonia = { version = "0.6.1", default-features = false, features = [
 ] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-whisper-rs = { version = "0.16.0", features = ["metal"] }
 objc2 = "0.6.5"
 objc2-foundation = { version = "0.3.2", features = ["NSData", "NSDictionary"] }
 objc2-app-kit = { version = "0.3.2", features = [

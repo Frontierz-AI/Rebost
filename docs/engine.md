@@ -96,13 +96,13 @@ Calibration is tied to the model file, engine build, active accelerator, and con
 
 ## Voice engine
 
-Speech to text is whisper.cpp, compiled into the Rebost binary by `whisper-rs` (not a child process). It uses Metal on macOS and the CPU on Windows and Linux: whisper-rs's Vulkan backend needs the Vulkan SDK at build time, which the CI images do not have. Platform differences live in the target sections of `src-tauri/Cargo.toml`.
+Speech to text is whisper.cpp, compiled into the Rebost binary by the `src-tauri/whisper` crate (not a child process). Its source is in the repository: `scripts/vendor-whisper.sh <tag>` replaces it with another release and keeps only the library and ggml's CPU, BLAS and Metal backends. It uses Metal on macOS and the CPU on Windows and Linux: ggml's Vulkan backend needs the Vulkan SDK at build time, which the CI images do not have. Rust calls whisper.cpp through `src/shim.cpp`, which fills in the settings that whisper.cpp takes as structs, so the build needs no binding generator.
 
-ggml would otherwise compile for the build machine's processor (`-march=native`); `src-tauri/.cargo/config.toml` sets `GGML_NATIVE=OFF`, so x86_64 builds target AVX2/FMA/F16C and `voice::cpu_supported` hides voice on processors without them. Windows on Arm builds whisper.cpp with Visual Studio's ClangCL toolset (`release-windows.yml`), because ggml refuses MSVC on ARM.
+ggml would otherwise compile for the build machine's processor (`-march=native`); `src-tauri/whisper/build.rs` sets `GGML_NATIVE=OFF` and turns on AVX2/FMA/F16C for x86_64, and `voice::cpu_supported` hides voice on processors without them. Windows on Arm builds whisper.cpp with Visual Studio's ClangCL toolset (`release-windows.yml`), because ggml refuses MSVC on ARM.
 
 The model is OpenAI Whisper `small`, multilingual, from whisper.cpp's own GGML conversion. `voice::MODEL` in `src-tauri/src/voice/mod.rs` pins a Hugging Face commit, with its size and SHA-256; `Engine::download_pinned` reuses the AI download (resume, stall detection, SHA-256 check, `rebost://download` with id `voice`) into the models folder, so a chosen folder, a move, and Reset treat it like an AI file (`Settings::model_files`). A model file that goes missing turns voice off at the next start.
 
-The Whisper context loads on the first dictation or audio file and is dropped after a minute idle. Dictation transcribes the whole recording in one pass; audio files go five minutes at a time on their own ingest worker. Language is detected per recording unless Settings → Voice → Spoken language pins one.
+The model loads on the first dictation or audio file and is dropped after a minute idle. Dictation transcribes the whole recording in one pass; audio files go five minutes at a time on their own ingest worker. Language is detected per recording unless Settings → Voice → Spoken language pins one.
 
 ## Search engines
 

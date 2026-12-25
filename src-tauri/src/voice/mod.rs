@@ -1,21 +1,19 @@
 //! Voice: speech to text on this computer with whisper.cpp.
 //!
 //! One pinned multilingual model lives in the models folder, so it moves and
-//! resets with the AI models. The Whisper context loads when dictation or an
+//! resets with the AI models. The model loads when dictation or an
 //! audio file needs it and is dropped after a minute idle. Recordings and
 //! decoded audio stay in memory and are gone once the text is written.
 
 pub mod audio;
 pub mod mic;
 
-use anyhow::{anyhow, Result};
+use anyhow::{anyhow, Context as _, Result};
+use rebost_whisper::{language_code, language_id, Model, Session};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
-use whisper_rs::{
-    FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters, WhisperState,
-};
 
 use crate::engine::download::PinnedFile;
 use crate::ingest::extract::{self, Block, BlockKind, Extraction};
@@ -47,7 +45,7 @@ pub fn is_audio_file(path: &Path) -> bool {
         .is_some_and(|e| AUDIO_EXTENSIONS.iter().any(|a| e.eq_ignore_ascii_case(a)))
 }
 
-/// whisper.cpp is built for AVX2/FMA/F16C on x86_64 (see `.cargo/config.toml`);
+/// whisper.cpp is built for AVX2/FMA/F16C on x86_64 (see `whisper/build.rs`);
 /// an older processor would crash on the first instruction it lacks.
 pub fn cpu_supported() -> bool {
     #[cfg(target_arch = "x86_64")]
@@ -75,7 +73,7 @@ pub struct Transcript {
 }
 
 struct Loaded {
-    context: Arc<WhisperContext>,
+    model: Arc<Model>,
     used: Instant,
 }
 
@@ -88,23 +86,18 @@ pub struct Voice {
 }
 
 impl Voice {
-    fn context(&self, model: &Path) -> Result<Arc<WhisperContext>> {
+    fn model(&self, path: &Path) -> Result<Arc<Model>> {
         let mut slot = crate::core::mutex_lock(&self.model);
         if let Some(loaded) = slot.as_mut() {
             loaded.used = Instant::now();
-            return Ok(loaded.context.clone());
+            return Ok(loaded.model.clone());
         }
-        // whisper.cpp prints every layer to stderr otherwise.
-        whisper_rs::install_logging_hooks();
-        let context = Arc::new(
-            WhisperContext::new_with_params(model, WhisperContextParameters::default())
-                .map_err(|error| anyhow!("load voice model: {error}"))?,
-        );
+        let model = Arc::new(Model::load(path).context("load voice model")?);
         *slot = Some(Loaded {
-            context: context.clone(),
+            model: model.clone(),
             used: Instant::now(),
         });
-        Ok(context)
+        Ok(model)
     }
 
     /// Free the model once nothing has used it for a minute.
@@ -112,7 +105,7 @@ impl Voice {
         let mut slot = crate::core::mutex_lock(&self.model);
         if slot
             .as_ref()
-            .is_some_and(|l| l.used.elapsed() >= IDLE && Arc::strong_count(&l.context) == 1)
+            .is_some_and(|l| l.used.elapsed() >= IDLE && Arc::strong_count(&l.model) == 1)
         {
             *slot = None;
             log::info!("voice model unloaded after a minute idle");
@@ -127,7 +120,7 @@ impl Voice {
         self.shutting_down.load(Ordering::Acquire)
     }
 
-    /// Release every Whisper state and its model before Metal tears down the device.
+    /// Release every Whisper session and its model before Metal tears down the device.
     pub(crate) fn shutdown(&self) {
         self.shutting_down.store(true, Ordering::Release);
         let _exclusive = crate::core::write_lock(&self.sessions);
@@ -146,45 +139,22 @@ impl Voice {
         if self.is_shutting_down() {
             return Err(anyhow!("voice stopped"));
         }
-        let context = self.context(model)?;
-        let mut state = context
-            .create_state()
-            .map_err(|error| anyhow!("voice state: {error}"))?;
-        let language = language.or_else(|| heard_language(&mut state, samples));
-        let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
-        unsafe extern "C" fn should_abort(data: *mut std::ffi::c_void) -> bool {
-            // SAFETY: data points to the atomic borrowed for the synchronous call below.
-            unsafe { &*data.cast::<AtomicBool>() }.load(Ordering::Acquire)
-        }
-        // SAFETY: the callback only reads self.shutting_down during state.full().
-        unsafe {
-            params.set_abort_callback_user_data(
-                std::ptr::from_ref(&self.shutting_down).cast_mut().cast(),
-            );
-            params.set_abort_callback(Some(should_abort));
-        }
-        params.set_language(Some(language.unwrap_or("auto")));
-        params.set_n_threads(threads());
-        params.set_suppress_nst(true);
-        params.set_print_progress(false);
-        params.set_print_realtime(false);
-        params.set_print_special(false);
-        params.set_print_timestamps(false);
-        state
-            .full(params, samples)
-            .map_err(|error| anyhow!("transcribe: {error}"))?;
-        let segments = state
-            .as_iter()
-            .filter_map(|segment| {
-                let text = segment.to_str_lossy().ok()?.trim().to_string();
+        let model = self.model(model)?;
+        let mut session = model.session()?;
+        let language = language.or_else(|| heard_language(&mut session, samples));
+        session.transcribe(samples, language, threads(), &self.shutting_down)?;
+        let segments = session
+            .segments()
+            .filter_map(|(start_ms, text)| {
+                let text = text.trim();
                 let marker = text.starts_with('[') && text.ends_with(']');
                 (!text.is_empty() && !marker).then(|| Segment {
-                    start_ms: offset_ms + segment.start_timestamp().max(0) as u64 * 10,
-                    text,
+                    start_ms: offset_ms + start_ms,
+                    text: text.to_owned(),
                 })
             })
             .collect();
-        let language = whisper_rs::get_lang_str(state.full_lang_id_from_state()).map(String::from);
+        let language = session.language().map(String::from);
         if let Some(loaded) = crate::core::mutex_lock(&self.model).as_mut() {
             loaded.used = Instant::now();
         }
@@ -261,16 +231,13 @@ impl Voice {
 const CATALAN_OVER_SPANISH: f32 = 0.2;
 
 /// The language Whisper hears in `samples`, as its code.
-fn heard_language(state: &mut WhisperState, samples: &[f32]) -> Option<&'static str> {
-    state.pcm_to_mel(samples, threads() as usize).ok()?;
-    let (top, probabilities) = state.lang_detect(0, threads() as usize).ok()?;
-    whisper_rs::get_lang_str(likely_language(top, &probabilities))
+fn heard_language(session: &mut Session, samples: &[f32]) -> Option<&'static str> {
+    let (top, probabilities) = session.detect_language(samples, threads())?;
+    language_code(likely_language(top, &probabilities))
 }
 
 fn likely_language(top: i32, probabilities: &[f32]) -> i32 {
-    let (Some(catalan), Some(spanish)) =
-        (whisper_rs::get_lang_id("ca"), whisper_rs::get_lang_id("es"))
-    else {
+    let (Some(catalan), Some(spanish)) = (language_id("ca"), language_id("es")) else {
         return top;
     };
     let catalan_heard = probabilities.get(catalan as usize).copied().unwrap_or(0.0);
@@ -396,8 +363,8 @@ mod tests {
 
     #[test]
     fn spanish_with_this_much_catalan_is_catalan() {
-        let catalan = whisper_rs::get_lang_id("ca").unwrap();
-        let spanish = whisper_rs::get_lang_id("es").unwrap();
+        let catalan = language_id("ca").unwrap();
+        let spanish = language_id("es").unwrap();
         let heard = |es: f32, ca: f32| {
             let mut probabilities = vec![0.0; 100];
             probabilities[spanish as usize] = es;

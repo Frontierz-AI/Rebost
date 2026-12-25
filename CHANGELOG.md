@@ -8,6 +8,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - Updated marked 18.4.4, Lucide 1.95 and current Rust packages.
+- Voice is built on whisper.cpp 1.9.6. Transcriptions read the same, and short recordings finish sooner on a Mac.
+
+### Fixed
+
+- The Flatpak on Intel and AMD computers now builds voice with the AVX2 processor instructions that the other Linux packages use.
 
 ## [1.7.1] - 2026-12-22
 

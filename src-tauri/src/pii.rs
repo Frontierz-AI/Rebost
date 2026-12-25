@@ -1,13 +1,10 @@
-//! Privacy Lens detection layer, built on `pii-vault`.
+//! Privacy Lens: finds personal values with patterns, checksums and nearby words.
 //!
 //! Rebost records categories and counts, never the sensitive values:
 //! email, phone, iban, nif, nie, credit_card, ip_address, ssn, name.
 //! An anonymized copy reads the values only to replace them.
 
-use pii_vault::{
-    recognizer::{PatternDef, RecognizerDef, RegexRecognizer},
-    Analyzer, EntityType, Recognizer, RecognizerResult,
-};
+use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 use tantivy::tokenizer::{
@@ -23,22 +20,6 @@ pub struct PiiSummary {
 }
 
 const SCORE_THRESHOLD: f64 = 0.5;
-
-/// Map a pii-vault entity type to the Rebost category key.
-fn category_of(entity: &str) -> Option<&'static str> {
-    match entity {
-        "EMAIL_ADDRESS" => Some("email"),
-        "PHONE_NUMBER" => Some("phone"),
-        "IBAN_CODE" => Some("iban"),
-        "ES_NIF" => Some("nif"),
-        "ES_NIE" => Some("nie"),
-        "CREDIT_CARD" => Some("credit_card"),
-        "IP_ADDRESS" => Some("ip_address"),
-        "US_SSN" => Some("ssn"),
-        "PERSON_NAME" => Some("name"),
-        _ => None,
-    }
-}
 
 /// Placeholder used by "Copy without personal information".
 fn placeholder_of(category: &str) -> &'static str {
@@ -148,32 +129,71 @@ impl Anonymized {
     }
 }
 
-/// A one-pattern pii-vault recognizer. It never gets context words: pii-vault
-/// cuts its context window at byte offsets and panics inside multibyte text,
-/// so recognizers that need context check it with [`near_any`].
-fn regex_recognizer(
-    name: &str,
-    entity: &str,
-    regex: &str,
+/// A value a recognizer reads in the text, and how sure it is of it.
+struct Found {
+    category: &'static str,
+    start: usize,
+    end: usize,
     score: f64,
-    validators: &[&str],
-) -> RegexRecognizer {
-    let def = RecognizerDef {
-        name: name.to_string(),
-        entity_type: entity.to_string(),
-        version: "1".to_string(),
-        patterns: vec![PatternDef {
-            name: name.to_string(),
-            regex: regex.to_string(),
+}
+
+impl Found {
+    fn new(category: &'static str, found: regex::Match, score: f64) -> Self {
+        Self {
+            category,
+            start: found.start(),
+            end: found.end(),
             score,
-        }],
-        context_words: Vec::new(),
-        context_score_boost: 0.0,
-        deny_list: Vec::new(),
-        validators: validators.iter().map(|v| v.to_string()).collect(),
-        supported_languages: None,
-    };
-    RegexRecognizer::from_def(def).expect("built-in recognizer regex must compile")
+        }
+    }
+}
+
+/// Values one pattern settles, with a checksum where the format has one.
+struct PatternRecognizer {
+    category: &'static str,
+    pattern: Regex,
+    score: f64,
+    valid: fn(&str) -> bool,
+}
+
+impl PatternRecognizer {
+    fn find(&self, text: &str, out: &mut Vec<Found>) {
+        out.extend(
+            self.pattern
+                .find_iter(text)
+                .filter(|m| (self.valid)(m.as_str()))
+                .map(|m| Found::new(self.category, m, self.score)),
+        );
+    }
+}
+
+/// Card numbers: every second digit from the right counts double.
+fn luhn_valid(number: &str) -> bool {
+    let sum: u32 = number
+        .chars()
+        .rev()
+        .filter_map(|c| c.to_digit(10))
+        .enumerate()
+        .map(|(i, d)| match i % 2 {
+            0 => d,
+            _ => d * 2 / 10 + d * 2 % 10,
+        })
+        .sum();
+    sum.is_multiple_of(10)
+}
+
+/// ISO 13616: country and check digits moved to the end, letters read as
+/// 10–35, the whole number leaves 1 when divided by 97.
+fn iban_valid(iban: &str) -> bool {
+    let compact: Vec<u32> = iban.chars().filter_map(|c| c.to_digit(36)).collect();
+    compact.len() <= 34
+        && compact[4..]
+            .iter()
+            .chain(&compact[..4])
+            .fold(0, |rest, &d| {
+                (rest * if d < 10 { 10 } else { 100 } + d) % 97
+            })
+            == 1
 }
 
 /// Whether one of `words` appears within `radius` bytes of a match, widened
@@ -183,16 +203,6 @@ fn near_any(text: &str, start: usize, end: usize, radius: usize, words: &[&str])
     let hi = text.ceil_char_boundary(end + radius);
     let window = text[lo..hi].to_lowercase();
     words.iter().any(|word| window.contains(word))
-}
-
-/// Spanish NIF (DNI + control letter), NIE and CIF with real checksum
-/// validation — pii-vault has no built-in Spanish validators, so this is a
-/// custom `Recognizer`.
-struct SpanishIdRecognizer {
-    entities: Vec<EntityType>,
-    nif_re: regex::Regex,
-    nie_re: regex::Regex,
-    cif_re: regex::Regex,
 }
 
 const DNI_LETTERS: &[u8] = b"TRWAGMYFPDXBNJZSQVHLCKE";
@@ -268,77 +278,10 @@ fn cif_valid(candidate: &str) -> bool {
     }
 }
 
-impl SpanishIdRecognizer {
-    fn new() -> Self {
-        Self {
-            entities: vec![EntityType::new("ES_NIF"), EntityType::new("ES_NIE")],
-            nif_re: regex::Regex::new(r"\b[0-9]{8}[A-HJ-NP-TV-Z]\b").unwrap(),
-            nie_re: regex::Regex::new(r"\b[XYZ][0-9]{7}[A-HJ-NP-TV-Z]\b").unwrap(),
-            cif_re: regex::Regex::new(r"\b[ABCDEFGHJKLMNPQRSUVW][0-9]{7}[0-9A-J]\b").unwrap(),
-        }
-    }
-}
-
-impl Recognizer for SpanishIdRecognizer {
-    fn name(&self) -> &str {
-        "spanish_id"
-    }
-
-    fn supported_entities(&self) -> &[EntityType] {
-        &self.entities
-    }
-
-    fn analyze(&self, text: &str, entities: &[EntityType]) -> Vec<RecognizerResult> {
-        let want_nif = entities.is_empty() || entities.iter().any(|e| e.as_str() == "ES_NIF");
-        let want_nie = entities.is_empty() || entities.iter().any(|e| e.as_str() == "ES_NIE");
-        let mut out = Vec::new();
-        if want_nif {
-            for m in self.nif_re.find_iter(text) {
-                if nif_valid(m.as_str()) {
-                    out.push(RecognizerResult {
-                        entity_type: EntityType::new("ES_NIF"),
-                        start: m.start(),
-                        end: m.end(),
-                        score: 0.95,
-                        recognizer_name: Some("es_nif".into()),
-                    });
-                }
-            }
-            // Company NIF (formerly CIF) counts under the nif category.
-            for m in self.cif_re.find_iter(text) {
-                if cif_valid(m.as_str()) {
-                    out.push(RecognizerResult {
-                        entity_type: EntityType::new("ES_NIF"),
-                        start: m.start(),
-                        end: m.end(),
-                        score: 0.85,
-                        recognizer_name: Some("es_cif".into()),
-                    });
-                }
-            }
-        }
-        if want_nie {
-            for m in self.nie_re.find_iter(text) {
-                if nie_valid(m.as_str()) {
-                    out.push(RecognizerResult {
-                        entity_type: EntityType::new("ES_NIE"),
-                        start: m.start(),
-                        end: m.end(),
-                        score: 0.95,
-                        recognizer_name: Some("es_nie".into()),
-                    });
-                }
-            }
-        }
-        out
-    }
-}
-
 /// Phone numbers. International and North American forms count on their own;
 /// a Spanish nine-digit number only beside a phone word.
 struct PhoneRecognizer {
-    entities: Vec<EntityType>,
-    patterns: [(regex::Regex, f64); 3],
+    patterns: [(Regex, f64); 3],
 }
 
 const PHONE_CONTEXT: &[&str] = &[
@@ -364,9 +307,8 @@ const PHONE_CONTEXT: &[&str] = &[
 
 impl PhoneRecognizer {
     fn new() -> Self {
-        let pattern = |re: &str| regex::Regex::new(re).unwrap();
+        let pattern = |re: &str| Regex::new(re).unwrap();
         Self {
-            entities: vec![EntityType::new("PHONE_NUMBER")],
             patterns: [
                 (
                     pattern(
@@ -387,49 +329,25 @@ impl PhoneRecognizer {
             ],
         }
     }
-}
-
-impl Recognizer for PhoneRecognizer {
-    fn name(&self) -> &str {
-        "phone"
-    }
-
-    fn supported_entities(&self) -> &[EntityType] {
-        &self.entities
-    }
-
-    fn analyze(&self, text: &str, entities: &[EntityType]) -> Vec<RecognizerResult> {
-        let want = entities.is_empty() || entities.iter().any(|e| e.as_str() == "PHONE_NUMBER");
-        if !want {
-            return Vec::new();
-        }
-        let mut out = Vec::new();
-        for (re, base) in &self.patterns {
-            for m in re.find_iter(text) {
-                let context = near_any(text, m.start(), m.end(), 100, PHONE_CONTEXT);
-                out.push(RecognizerResult {
-                    entity_type: EntityType::new("PHONE_NUMBER"),
-                    start: m.start(),
-                    end: m.end(),
-                    score: if context {
-                        (base + 0.35).min(1.0)
-                    } else {
-                        *base
-                    },
-                    recognizer_name: Some("phone".into()),
-                });
+    fn find(&self, text: &str, out: &mut Vec<Found>) {
+        for (pattern, base) in &self.patterns {
+            for m in pattern.find_iter(text) {
+                let score = if near_any(text, m.start(), m.end(), 100, PHONE_CONTEXT) {
+                    (base + 0.35).min(1.0)
+                } else {
+                    *base
+                };
+                out.push(Found::new("phone", m, score));
             }
         }
-        out
     }
 }
 
 /// US Social Security numbers and ITINs (`AAA-GG-SSSS`). Dashed or spaced
 /// forms count on their own; nine digits only with nearby context.
 struct UsSsnRecognizer {
-    entities: Vec<EntityType>,
-    dashed: regex::Regex,
-    compact: regex::Regex,
+    dashed: Regex,
+    compact: Regex,
 }
 
 const SSN_CONTEXT: &[&str] = &["ssn", "ss#", "social security", "itin", "taxpayer id"];
@@ -467,73 +385,36 @@ fn ssn_candidate_valid(raw: &str) -> bool {
 impl UsSsnRecognizer {
     fn new() -> Self {
         Self {
-            entities: vec![EntityType::new("US_SSN")],
-            dashed: regex::Regex::new(r"\b([0-9]{3})[- ]([0-9]{2})[- ]([0-9]{4})\b").unwrap(),
-            compact: regex::Regex::new(r"\b[0-9]{9}\b").unwrap(),
+            dashed: Regex::new(r"\b([0-9]{3})[- ]([0-9]{2})[- ]([0-9]{4})\b").unwrap(),
+            compact: Regex::new(r"\b[0-9]{9}\b").unwrap(),
         }
     }
-}
 
-impl Recognizer for UsSsnRecognizer {
-    fn name(&self) -> &str {
-        "us_ssn"
-    }
-
-    fn supported_entities(&self) -> &[EntityType] {
-        &self.entities
-    }
-
-    fn analyze(&self, text: &str, entities: &[EntityType]) -> Vec<RecognizerResult> {
-        let want = entities.is_empty() || entities.iter().any(|e| e.as_str() == "US_SSN");
-        if !want {
-            return Vec::new();
-        }
-        let mut out = Vec::new();
-        for m in self.dashed.find_iter(text) {
-            if ssn_candidate_valid(m.as_str()) {
-                out.push(RecognizerResult {
-                    entity_type: EntityType::new("US_SSN"),
-                    start: m.start(),
-                    end: m.end(),
-                    score: 0.95,
-                    recognizer_name: Some("us_ssn".into()),
-                });
-            }
-        }
-        for m in self.compact.find_iter(text) {
-            if !ssn_candidate_valid(m.as_str()) {
-                continue;
-            }
-            if !near_any(text, m.start(), m.end(), 48, SSN_CONTEXT) {
-                continue;
-            }
-            // Skip nine digits that are already covered by a dashed/spaced hit.
-            let overlaps = out
-                .iter()
-                .any(|hit| hit.start < m.end() && m.start() < hit.end);
-            if overlaps {
-                continue;
-            }
-            out.push(RecognizerResult {
-                entity_type: EntityType::new("US_SSN"),
-                start: m.start(),
-                end: m.end(),
-                score: 0.85,
-                recognizer_name: Some("us_ssn_compact".into()),
-            });
-        }
-        out
+    fn find(&self, text: &str, out: &mut Vec<Found>) {
+        let valid = |m: &regex::Match| ssn_candidate_valid(m.as_str());
+        out.extend(
+            self.dashed
+                .find_iter(text)
+                .filter(valid)
+                .map(|m| Found::new("ssn", m, 0.95)),
+        );
+        out.extend(
+            self.compact
+                .find_iter(text)
+                .filter(valid)
+                .filter(|m| near_any(text, m.start(), m.end(), 48, SSN_CONTEXT))
+                .map(|m| Found::new("ssn", m, 0.85)),
+        );
     }
 }
 
 /// Labeled or honorific person names, plus a name sitting next to an SSN.
 /// Title-case headings ("Staff Handbook") are not counted.
 struct PersonNameRecognizer {
-    entities: Vec<EntityType>,
-    honorific: regex::Regex,
-    labeled: regex::Regex,
-    before_ssn: regex::Regex,
-    after_ssn: regex::Regex,
+    honorific: Regex,
+    labeled: Regex,
+    before_ssn: Regex,
+    after_ssn: Regex,
 }
 
 /// The words of a name share a line: the next line ("Director") is not a surname.
@@ -592,7 +473,8 @@ fn name_blocked(name: &str) -> bool {
 
 /// A last word followed by a colon is the next field's label ("Email:"), not a
 /// surname.
-fn push_name(out: &mut Vec<(usize, usize, f64)>, text: &str, start: usize, end: usize, score: f64) {
+fn push_name(names: &mut Vec<Found>, text: &str, name: regex::Match, score: f64) {
+    let (start, end) = (name.start(), name.end());
     let end = if text[end..].trim_start_matches([' ', '\t']).starts_with(':') {
         text[start..end]
             .rfind(char::is_whitespace)
@@ -601,97 +483,72 @@ fn push_name(out: &mut Vec<(usize, usize, f64)>, text: &str, start: usize, end: 
         end
     };
     if name_blocked(&text[start..end])
-        || out
+        || names
             .iter()
-            .any(|&(existing_start, existing_end, _)| existing_start < end && start < existing_end)
+            .any(|other| other.start < end && start < other.end)
     {
         return;
     }
-    out.push((start, end, score));
+    names.push(Found {
+        category: "name",
+        start,
+        end,
+        score,
+    });
 }
 
 impl PersonNameRecognizer {
     fn new() -> Self {
         let person = PERSON_NAME;
         Self {
-            entities: vec![EntityType::new("PERSON_NAME")],
-            honorific: regex::Regex::new(&format!(
+            honorific: Regex::new(&format!(
                 r"\b(?:Mr|Mrs|Ms|Miss|Dr|Prof|Sr|Sra|Srta|Mx)\.?\s+({person})\b"
             ))
             .unwrap(),
-            labeled: regex::Regex::new(&format!(
+            labeled: Regex::new(&format!(
                 r"(?i)\b(?:full\s+name|employee(?:\s+name)?|patient(?:\s+name)?|applicant(?:\s+name)?|signed\s+by|prepared\s+by|nombre(?:\s+completo|\s+y\s+apellidos)?|nom|name)\s*[:\-]\s*(?-i:({person}))\b"
             ))
             .unwrap(),
-            before_ssn: regex::Regex::new(&format!(
+            before_ssn: Regex::new(&format!(
                 r"({person})\s+[0-9]{{3}}[- ][0-9]{{2}}[- ][0-9]{{4}}\b"
             ))
             .unwrap(),
-            after_ssn: regex::Regex::new(&format!(
+            after_ssn: Regex::new(&format!(
                 r"\b[0-9]{{3}}[- ][0-9]{{2}}[- ][0-9]{{4}}\s+({person})\b"
             ))
             .unwrap(),
         }
     }
-}
-
-impl Recognizer for PersonNameRecognizer {
-    fn name(&self) -> &str {
-        "person_name"
-    }
-
-    fn supported_entities(&self) -> &[EntityType] {
-        &self.entities
-    }
-
-    fn analyze(&self, text: &str, entities: &[EntityType]) -> Vec<RecognizerResult> {
-        let want = entities.is_empty() || entities.iter().any(|e| e.as_str() == "PERSON_NAME");
-        if !want {
-            return Vec::new();
-        }
-        let mut spans: Vec<(usize, usize, f64)> = Vec::new();
-        for caps in self.honorific.captures_iter(text) {
-            let Some(name) = caps.get(1) else { continue };
-            push_name(&mut spans, text, name.start(), name.end(), 0.9);
-        }
-        for caps in self.labeled.captures_iter(text) {
-            let Some(name) = caps.get(1) else { continue };
-            push_name(&mut spans, text, name.start(), name.end(), 0.85);
-        }
-        for caps in self.before_ssn.captures_iter(text) {
-            let Some(name) = caps.get(1) else { continue };
-            let full = caps.get(0).unwrap();
-            let ssn = &text[name.end()..full.end()];
-            if !ssn_candidate_valid(ssn.trim()) {
-                continue;
+    fn find(&self, text: &str, out: &mut Vec<Found>) {
+        let mut names = Vec::new();
+        for (pattern, score) in [(&self.honorific, 0.9), (&self.labeled, 0.85)] {
+            for caps in pattern.captures_iter(text) {
+                push_name(&mut names, text, caps.get(1).unwrap(), score);
             }
-            push_name(&mut spans, text, name.start(), name.end(), 0.8);
         }
-        for caps in self.after_ssn.captures_iter(text) {
-            let Some(name) = caps.get(1) else { continue };
-            let full = caps.get(0).unwrap();
-            let ssn = &text[full.start()..name.start()];
-            if !ssn_candidate_valid(ssn.trim()) {
-                continue;
+        for pattern in [&self.before_ssn, &self.after_ssn] {
+            for caps in pattern.captures_iter(text) {
+                let (beside, name) = (caps.get(0).unwrap(), caps.get(1).unwrap());
+                let ssn = [
+                    &text[beside.start()..name.start()],
+                    &text[name.end()..beside.end()],
+                ]
+                .concat();
+                if ssn_candidate_valid(&ssn) {
+                    push_name(&mut names, text, name, 0.8);
+                }
             }
-            push_name(&mut spans, text, name.start(), name.end(), 0.8);
         }
-        spans
-            .into_iter()
-            .map(|(start, end, score)| RecognizerResult {
-                entity_type: EntityType::new("PERSON_NAME"),
-                start,
-                end,
-                score,
-                recognizer_name: Some("person_name".into()),
-            })
-            .collect()
+        out.extend(names);
     }
 }
 
 /// The Rebost PII scanner. Cheap to construct; hold one per app.
 pub struct PiiScanner {
-    analyzer: Analyzer,
+    patterns: [PatternRecognizer; 7],
+    phone: PhoneRecognizer,
+    ssn: UsSsnRecognizer,
+    name: PersonNameRecognizer,
 }
 
 impl Default for PiiScanner {
@@ -702,59 +559,87 @@ impl Default for PiiScanner {
 
 impl PiiScanner {
     pub fn new() -> Self {
-        let recognizers: Vec<Box<dyn Recognizer>> = vec![
-            Box::new(regex_recognizer(
-                "email",
-                "EMAIL_ADDRESS",
-                r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b",
-                0.9,
-                &[],
-            )),
-            Box::new(PhoneRecognizer::new()),
-            Box::new(regex_recognizer(
-                "iban",
-                "IBAN_CODE",
-                r"\b[A-Z]{2}[0-9]{2}(?:[ ]?[A-Z0-9]){10,30}\b",
-                0.9,
-                &["iban"],
-            )),
-            Box::new(regex_recognizer(
-                "credit_card",
-                "CREDIT_CARD",
-                r"\b(?:[0-9][ \-]?){12,18}[0-9]\b",
-                0.75,
-                &["luhn"],
-            )),
-            Box::new(regex_recognizer(
-                "ip",
-                "IP_ADDRESS",
-                r"\b(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\b",
-                0.6,
-                &[],
-            )),
-            Box::new(SpanishIdRecognizer::new()),
-            Box::new(UsSsnRecognizer::new()),
-            Box::new(PersonNameRecognizer::new()),
-        ];
+        let pattern = |category, re: &str, score, valid| PatternRecognizer {
+            category,
+            pattern: Regex::new(re).unwrap(),
+            score,
+            valid,
+        };
         Self {
-            analyzer: Analyzer::new(recognizers),
+            patterns: [
+                pattern(
+                    "email",
+                    r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b",
+                    0.9,
+                    |_| true,
+                ),
+                pattern(
+                    "iban",
+                    r"\b[A-Z]{2}[0-9]{2}(?:[ ]?[A-Z0-9]){10,30}\b",
+                    0.9,
+                    iban_valid,
+                ),
+                pattern(
+                    "credit_card",
+                    r"\b(?:[0-9][ \-]?){12,18}[0-9]\b",
+                    0.75,
+                    luhn_valid,
+                ),
+                pattern(
+                    "ip_address",
+                    r"\b(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\b",
+                    0.6,
+                    |_| true,
+                ),
+                pattern("nif", r"\b[0-9]{8}[A-HJ-NP-TV-Z]\b", 0.95, nif_valid),
+                // A company's NIF, formerly CIF.
+                pattern(
+                    "nif",
+                    r"\b[ABCDEFGHJKLMNPQRSUVW][0-9]{7}[0-9A-J]\b",
+                    0.85,
+                    cif_valid,
+                ),
+                pattern("nie", r"\b[XYZ][0-9]{7}[A-HJ-NP-TV-Z]\b", 0.95, nie_valid),
+            ],
+            phone: PhoneRecognizer::new(),
+            ssn: UsSsnRecognizer::new(),
+            name: PersonNameRecognizer::new(),
         }
     }
 
-    /// Every recognized value in `text`, in order. A value that overlaps the
-    /// one before it joins it, so spans never overlap.
+    /// Every recognized value in `text`, in order. Of two readings of the same
+    /// characters the surer one counts, and values that partly overlap join
+    /// into one, so spans never overlap.
     pub fn find(&self, text: &str) -> Vec<PiiSpan> {
+        let mut found = Vec::new();
+        for pattern in &self.patterns {
+            pattern.find(text, &mut found);
+        }
+        self.phone.find(text, &mut found);
+        self.ssn.find(text, &mut found);
+        self.name.find(text, &mut found);
+        found.retain(|value| value.score >= SCORE_THRESHOLD);
+        found.sort_by(|a, b| a.start.cmp(&b.start).then(b.score.total_cmp(&a.score)));
+
+        let covers = |outer: &Found, inner: &Found| {
+            outer.start <= inner.start && outer.end >= inner.end && outer.score >= inner.score
+        };
+        let mut kept: Vec<Found> = Vec::new();
+        for value in found {
+            if !kept.iter().any(|other| covers(other, &value)) {
+                kept.retain(|other| !covers(&value, other));
+                kept.push(value);
+            }
+        }
+
         let mut spans: Vec<PiiSpan> = Vec::new();
-        for entity in self.analyzer.analyze(text, &[], SCORE_THRESHOLD).entities {
-            let Some(category) = category_of(entity.entity_type.as_str()) else {
-                continue;
-            };
+        for value in kept {
             match spans.last_mut() {
-                Some(last) if entity.start < last.end => last.end = last.end.max(entity.end),
+                Some(last) if value.start < last.end => last.end = last.end.max(value.end),
                 _ => spans.push(PiiSpan {
-                    category,
-                    start: entity.start,
-                    end: entity.end,
+                    category: value.category,
+                    start: value.start,
+                    end: value.end,
                 }),
             }
         }
