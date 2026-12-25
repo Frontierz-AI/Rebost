@@ -93,6 +93,9 @@
   </keywords>
 
   <releases>
+    <release version="1.7.2" date="2026-12-26">
+      <description><p>Voice runs on a newer version of whisper.cpp, and the components inside Rebost are up to date.</p></description>
+    </release>
     <release version="1.7.1" date="2026-12-22">
       <description><p>Explore only lists AIs that Rebost can download without an account. Computers with 64 GB of memory and graphics acceleration get a stronger suggested AI.</p></description>
     </release>
