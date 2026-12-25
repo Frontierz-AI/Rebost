@@ -18,6 +18,9 @@ fn main() {
         // On, a release would only run on processors like the one it was
         // built on.
         .define("GGML_NATIVE", "OFF")
+        // ggml picks them by the C++ compiler and also passes them to the C
+        // one, which can be another (GCC with Clang in release-linux.yml).
+        .define("GGML_ALL_WARNINGS", "OFF")
         .define("GGML_OPENMP", "OFF")
         .define("GGML_METAL_NDEBUG", "ON")
         .build();
