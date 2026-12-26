@@ -5,9 +5,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.7.2] - 2026-12-26
+
 ### Changed
 
-- Updated marked 18.4.4, Lucide 1.95 and current Rust packages.
+- Updated marked 18.4.4, Lucide 1.96, Vite 8.4.6 and current Rust packages.
 - Voice is built on whisper.cpp 1.9.6. Transcriptions read the same, and short recordings finish sooner on a Mac.
 
 ### Fixed
@@ -944,7 +946,8 @@ First release. Rebost is a desktop application that runs an AI on the machine wh
 - App data on Mac and Linux is readable only by the operating-system user account that installed it.
 - Diagnostics do not send log contents into the window.
 
-[Unreleased]: https://github.com/Frontierz-AI/Rebost/compare/v1.7.1...HEAD
+[Unreleased]: https://github.com/Frontierz-AI/Rebost/compare/v1.7.2...HEAD
+[1.7.2]: https://github.com/Frontierz-AI/Rebost/compare/v1.7.1...v1.7.2
 [1.7.1]: https://github.com/Frontierz-AI/Rebost/compare/v1.7.0...v1.7.1
 [1.7.0]: https://github.com/Frontierz-AI/Rebost/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/Frontierz-AI/Rebost/compare/v1.5.2...v1.6.0
