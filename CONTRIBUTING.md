@@ -45,7 +45,7 @@ CI runs frontend checks and `cargo deny` on every push. The Rust job runs only w
 
 ## TypeScript
 
-`pnpm check` runs `svelte-check --tsgo`, which type-checks with **TypeScript 7**'s native compiler (`@typescript/native` in `package.json`, an alias of `typescript@7`). `contentMappers` in `tsconfig.json` brings `.svelte` files into that program through `@sveltejs/ts-content-mapper`. svelte-check still needs **TypeScript 6** (`typescript`) installed beside it for its language-service API, and editors use that one too. Keep both until svelte-check supports TypeScript 7 on its own.
+`pnpm check` runs `svelte-check` with **TypeScript 7**. `contentMappers` in `tsconfig.json` brings `.svelte` files into that program through `@sveltejs/ts-content-mapper`.
 
 ## Verification
 
